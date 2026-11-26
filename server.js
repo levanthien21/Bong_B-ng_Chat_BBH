@@ -3493,7 +3493,7 @@ function sendJSON(res, statusCode, data) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-User-AI-Key, X-User-AI-Model'
   });
   res.end(JSON.stringify(data));
 }
@@ -3961,6 +3961,27 @@ async function handleRequest(req, res) {
       return sendJSON(res, 401, { ok: false, message: 'Vui lòng đăng nhập để tiếp tục.' });
     }
 
+    // Self-healing AI key hydration from client vault headers (survives Vercel cold starts without env vars)
+    if (auth && auth.user) {
+      const hdrKey = String(req.headers['x-user-ai-key'] || '').trim().replace(/^["']|["']$/g, '');
+      const hdrModel = String(req.headers['x-user-ai-model'] || '').trim();
+      if (hdrKey && !hdrKey.startsWith('••••') && !hdrKey.includes('•')) {
+        if (hdrKey.startsWith('AIzaSy') && !auth.user.gemini_api_key) {
+          auth.user.gemini_api_key = hdrKey;
+          if (!auth.user.ai_api_key) auth.user.ai_api_key = hdrKey;
+        } else if (hdrKey.startsWith('gsk_') && !auth.user.groq_api_key) {
+          auth.user.groq_api_key = hdrKey;
+          if (!auth.user.ai_api_key) auth.user.ai_api_key = hdrKey;
+        } else if (hdrKey.startsWith('sk-') && !auth.user.deepseek_api_key) {
+          auth.user.deepseek_api_key = hdrKey;
+          if (!auth.user.ai_api_key) auth.user.ai_api_key = hdrKey;
+        }
+      }
+      if (hdrModel && !auth.user.ai_model) {
+        auth.user.ai_model = hdrModel;
+      }
+    }
+
     // User personal settings (API Key & Botbanhang Embed Code / Page ID)
     if (pathname === '/api/user/config' && req.method === 'PATCH') {
       const body = await parseBody(req);
@@ -4275,12 +4296,79 @@ async function handleRequest(req, res) {
       });
     }
 
-    // 5B. Reconcile Client Master Vault -> Server + Cloud DB (Prevents ANY loss of embeds or history across reloads)
+    // 5B. Reconcile Client Master Vault -> Server + Cloud DB (Prevents ANY loss of API keys, files, embeds, or history across reloads)
     if (pathname === '/api/workspace/reconcile' && req.method === 'POST') {
       const body = await parseBody(req);
       const delSet = new Set(Array.isArray(db.deleted_ids) ? db.deleted_ids : []);
       let mutated = false;
 
+      // 1. Reconcile AI Keys & Model Config
+      if (body.ai_config && typeof body.ai_config === 'object') {
+        const ac = body.ai_config;
+        const cleanK = (v) => {
+          const s = String(v || '').trim().replace(/^["']|["']$/g, '');
+          return (s && !s.startsWith('••••') && !s.includes('•')) ? s : '';
+        };
+        const gKey = cleanK(ac.gemini_api_key);
+        const dKey = cleanK(ac.deepseek_api_key);
+        const grKey = cleanK(ac.groq_api_key);
+        const aKey = cleanK(ac.ai_api_key);
+        const clientAiTs = ac.updated_at ? new Date(ac.updated_at).getTime() : 0;
+        const serverTs = auth.user.updated_at ? new Date(auth.user.updated_at).getTime() : 0;
+        const clientNewer = clientAiTs >= serverTs;
+
+        if (gKey && (!auth.user.gemini_api_key || (clientNewer && auth.user.gemini_api_key !== gKey))) {
+          auth.user.gemini_api_key = gKey;
+          auth.user.ai_api_key = gKey;
+          if (auth.user.role === 'admin' && !db.config.gemini_api_key) db.config.gemini_api_key = gKey;
+          mutated = true;
+        }
+        if (dKey && (!auth.user.deepseek_api_key || (clientNewer && auth.user.deepseek_api_key !== dKey))) {
+          auth.user.deepseek_api_key = dKey;
+          if (!auth.user.ai_api_key) auth.user.ai_api_key = dKey;
+          mutated = true;
+        }
+        if (grKey && (!auth.user.groq_api_key || (clientNewer && auth.user.groq_api_key !== grKey))) {
+          auth.user.groq_api_key = grKey;
+          if (!auth.user.ai_api_key) auth.user.ai_api_key = grKey;
+          mutated = true;
+        }
+        if (aKey && !auth.user.ai_api_key) {
+          auth.user.ai_api_key = aKey;
+          if (aKey.startsWith('AIzaSy') && !auth.user.gemini_api_key) auth.user.gemini_api_key = aKey;
+          mutated = true;
+        }
+        if (ac.ai_model && (!auth.user.ai_model || clientNewer)) {
+          if (auth.user.ai_model !== ac.ai_model) {
+            auth.user.ai_model = String(ac.ai_model).trim();
+            mutated = true;
+          }
+        }
+        if (ac.ollama_base_url && !auth.user.ollama_base_url) { auth.user.ollama_base_url = ac.ollama_base_url; mutated = true; }
+        if (ac.ollama_model && !auth.user.ollama_model) { auth.user.ollama_model = ac.ollama_model; mutated = true; }
+        if (ac.auto_wait_seconds && clientNewer) { db.config.auto_wait_seconds = Math.max(5, parseInt(ac.auto_wait_seconds, 10) || 30); mutated = true; }
+      }
+
+      // 2. Reconcile 3 Training Files (pick newer updated_at so edits never vanish)
+      const reconcileFile = (cur, inc) => {
+        if (!inc || typeof inc !== 'object' || !String(inc.content || '').trim()) return false;
+        if (!cur || !String(cur.content || '').trim()) return true;
+        return new Date(inc.updated_at || 0).getTime() > new Date(cur.updated_at || 0).getTime();
+      };
+      if (reconcileFile(auth.user.productKnowledge, body.productKnowledge)) {
+        auth.user.productKnowledge = body.productKnowledge;
+        mutated = true;
+      }
+      if (reconcileFile(auth.user.promptRules, body.promptRules)) {
+        auth.user.promptRules = body.promptRules;
+        mutated = true;
+      }
+      if (reconcileFile(auth.user.qaDataset, body.qaDataset)) {
+        auth.user.qaDataset = body.qaDataset;
+        mutated = true;
+      }
+
+      // 3. Reconcile Chatbots & Active Embed
       if (Array.isArray(body.embeds) && body.embeds.length > 0) {
         const beforeLen = (auth.user.embed_list || []).length;
         auth.user.embed_list = mergeEmbedLists(auth.user.embed_list, body.embeds, delSet);
@@ -4304,6 +4392,7 @@ async function handleRequest(req, res) {
         }
       }
 
+      // 4. Reconcile Evaluations, Chat Sessions, QA Reports, QA Plan & Checklist
       if (Array.isArray(body.evaluations) && body.evaluations.length > 0) {
         const beforeLen = (db.evaluations || []).length;
         db.evaluations = mergeRecordsById(db.evaluations, body.evaluations, delSet, 600);
@@ -4322,8 +4411,12 @@ async function handleRequest(req, res) {
         if (db.qa_reports.length !== beforeLen) mutated = true;
       }
 
-      if (body.qaDataset && body.qaDataset.content && (!auth.user.qaDataset || !auth.user.qaDataset.content)) {
-        auth.user.qaDataset = body.qaDataset;
+      if (Array.isArray(body.qa_plan) && body.qa_plan.length > 0 && (!Array.isArray(auth.user.qa_plan) || auth.user.qa_plan.length === 0)) {
+        auth.user.qa_plan = body.qa_plan;
+        mutated = true;
+      }
+      if (typeof body.manual_questions === 'string' && body.manual_questions.trim() && !auth.user.manual_questions) {
+        auth.user.manual_questions = body.manual_questions;
         mutated = true;
       }
 
@@ -4332,6 +4425,8 @@ async function handleRequest(req, res) {
         await saveDB(db);
       }
 
+      const aiConfig = getEffectiveAIConfig(auth.user);
+      const userFiles = getUserTrainingFiles(auth.user);
       const userEvals = (auth.user?.role === 'admin')
         ? (db.evaluations || [])
         : (db.evaluations || []).filter(e => e.tester_id === auth.user?.id);
@@ -4347,6 +4442,19 @@ async function handleRequest(req, res) {
         mutated,
         token: issueFreshSessionToken(auth.user),
         user: sanitizeUser(auth.user),
+        config: {
+          ...db.config,
+          ai_model: aiConfig.model,
+          ai_provider: aiConfig.provider,
+          ai_display_name: aiConfig.displayName,
+          has_ai_key: aiConfig.hasKey,
+          has_deepseek_key: aiConfig.hasKey,
+          masked_ai_key: aiConfig.apiKey ? '••••••••' + aiConfig.apiKey.slice(-4) : '',
+          deepseek_api_key: aiConfig.apiKey ? '••••••••' + aiConfig.apiKey.slice(-4) : ''
+        },
+        productKnowledge: userFiles.pk,
+        promptRules: userFiles.pr,
+        qaDataset: userFiles.qa,
         voucher: generateAccountVoucher(auth.user),
         evaluations: userEvals,
         chat_sessions: userChatSessions,
@@ -4968,7 +5076,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
             else if (cleanKey.startsWith('gsk_')) db.config.groq_api_key = cleanKey;
             else db.config.deepseek_api_key = cleanKey;
           }
-        } else if (cleanKey === '') {
+        } else if (cleanKey === '' && body.clearKey === true) {
           if (auth.user) {
             auth.user.ai_api_key = '';
             auth.user.gemini_api_key = '';
@@ -4978,6 +5086,12 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
               u.ai_api_key = '';
               u.gemini_api_key = '';
               u.deepseek_api_key = '';
+              u.groq_api_key = '';
+            }
+            if (auth.user.role === 'admin') {
+              db.config.gemini_api_key = '';
+              db.config.deepseek_api_key = '';
+              db.config.groq_api_key = '';
             }
           }
         }
@@ -5025,6 +5139,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
 
       return sendJSON(res, 200, {
         ok: true,
+        token: issueFreshSessionToken(auth.user),
         message: `Đã lưu cấu hình mô hình ${aiConfig.displayName} thành công!`,
         has_deepseek_key: aiConfig.hasKey,
         has_ai_key: aiConfig.hasKey,

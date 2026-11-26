@@ -608,6 +608,20 @@
       state.token = token;
       headers['Authorization'] = `Bearer ${token}`;
     }
+    // Self-healing AI key & model headers from client Master Vault (survives Vercel cold starts)
+    try {
+      const vault = typeof getMasterAiVault === 'function' ? getMasterAiVault(state.user && state.user.email) : null;
+      if (vault) {
+        const activeModel = (state.user && state.user.ai_model) || (state.config && state.config.ai_model) || vault.ai_model || '';
+        const activeKey = typeof getActiveVaultApiKey === 'function' ? getActiveVaultApiKey(activeModel, vault) : '';
+        if (activeKey && !activeKey.includes('•')) {
+          headers['X-User-AI-Key'] = activeKey;
+        }
+        if (activeModel) {
+          headers['X-User-AI-Model'] = activeModel;
+        }
+      }
+    } catch (e) {}
     const opts = { method, headers };
     if (body) opts.body = JSON.stringify(body);
 
@@ -653,22 +667,27 @@
     el.viewModeControl.querySelectorAll('.seg-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.mode === mode);
     });
+    if (typeof saveUiPrefs === 'function') saveUiPrefs({ viewMode: mode });
   }
 
   el.viewModeControl.querySelectorAll('.seg-btn').forEach(btn => {
     btn.addEventListener('click', () => setViewMode(btn.dataset.mode));
   });
 
-  el.zoomControl.querySelectorAll('.seg-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      el.zoomControl.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const scale = btn.dataset.scale;
-      el.body.classList.remove('scale-90', 'scale-80');
-      if (scale === '90') el.body.classList.add('scale-90');
-      if (scale === '80') el.body.classList.add('scale-80');
-      showToast(`Thu phóng khung chat: ${scale}%`);
+  function applyZoomScale(scale, silent = false) {
+    const cleanScale = String(scale || '100');
+    el.zoomControl.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.scale === cleanScale);
     });
+    el.body.classList.remove('scale-90', 'scale-80');
+    if (cleanScale === '90') el.body.classList.add('scale-90');
+    if (cleanScale === '80') el.body.classList.add('scale-80');
+    if (typeof saveUiPrefs === 'function') saveUiPrefs({ zoomScale: cleanScale });
+    if (!silent) showToast(`Thu phóng khung chat: ${cleanScale}%`);
+  }
+
+  el.zoomControl.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyZoomScale(btn.dataset.scale, false));
   });
 
   // ==========================================================================
@@ -790,16 +809,150 @@
     }
   }
 
+  // ==========================================================================
+  // MASTER CLIENT VAULT: AI KEYS, 3 TRAINING FILES, QA PLANS & UI PREFS
+  // Survives page reloads (F5), browser restarts & Vercel serverless cold starts
+  // ==========================================================================
+  function cleanRawApiKey(val) {
+    const s = String(val || '').trim().replace(/^["']|["']$/g, '');
+    if (!s || s.startsWith('••••') || s.includes('•')) return '';
+    return s;
+  }
+
+  function getMasterAiVault(identifier) {
+    const fallback = {
+      gemini_api_key: '',
+      deepseek_api_key: '',
+      groq_api_key: '',
+      ai_api_key: '',
+      ai_model: '',
+      ollama_base_url: '',
+      ollama_model: '',
+      auto_wait_seconds: 0,
+      updated_at: ''
+    };
+    const keysToTry = [];
+    const target = (identifier || (state.user && state.user.email) || localStorage.getItem('bbh_saved_email') || '').toLowerCase().trim();
+    if (target) {
+      keysToTry.push('bbh_ai_vault_' + target);
+      if (target.includes('@')) keysToTry.push('bbh_ai_vault_' + target.split('@')[0]);
+    }
+    keysToTry.push('bbh_ai_vault_global');
+
+    let merged = { ...fallback };
+    for (let i = keysToTry.length - 1; i >= 0; i--) {
+      try {
+        const raw = localStorage.getItem(keysToTry[i]);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (cleanRawApiKey(parsed.gemini_api_key)) merged.gemini_api_key = cleanRawApiKey(parsed.gemini_api_key);
+            if (cleanRawApiKey(parsed.deepseek_api_key)) merged.deepseek_api_key = cleanRawApiKey(parsed.deepseek_api_key);
+            if (cleanRawApiKey(parsed.groq_api_key)) merged.groq_api_key = cleanRawApiKey(parsed.groq_api_key);
+            if (cleanRawApiKey(parsed.ai_api_key)) merged.ai_api_key = cleanRawApiKey(parsed.ai_api_key);
+            if (parsed.ai_model) merged.ai_model = String(parsed.ai_model).trim();
+            if (parsed.ollama_base_url) merged.ollama_base_url = String(parsed.ollama_base_url).trim();
+            if (parsed.ollama_model) merged.ollama_model = String(parsed.ollama_model).trim();
+            if (parsed.auto_wait_seconds) merged.auto_wait_seconds = Number(parsed.auto_wait_seconds) || 0;
+            if (parsed.updated_at && (!merged.updated_at || new Date(parsed.updated_at) > new Date(merged.updated_at))) {
+              merged.updated_at = parsed.updated_at;
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    return merged;
+  }
+
+  function saveMasterAiVault(patch = {}, email = '') {
+    try {
+      const target = (email || (state.user && state.user.email) || localStorage.getItem('bbh_saved_email') || '').toLowerCase().trim();
+      const cur = getMasterAiVault(target);
+      const next = { ...cur };
+
+      const incomingKey = cleanRawApiKey(patch.apiKey || patch.ai_api_key);
+      if (incomingKey) {
+        next.ai_api_key = incomingKey;
+        if (incomingKey.startsWith('AIzaSy')) next.gemini_api_key = incomingKey;
+        else if (incomingKey.startsWith('gsk_')) next.groq_api_key = incomingKey;
+        else if (incomingKey.startsWith('sk-')) next.deepseek_api_key = incomingKey;
+      }
+      if (cleanRawApiKey(patch.gemini_api_key)) {
+        next.gemini_api_key = cleanRawApiKey(patch.gemini_api_key);
+        next.ai_api_key = next.gemini_api_key;
+      }
+      if (cleanRawApiKey(patch.deepseek_api_key)) {
+        next.deepseek_api_key = cleanRawApiKey(patch.deepseek_api_key);
+        if (!next.ai_api_key) next.ai_api_key = next.deepseek_api_key;
+      }
+      if (cleanRawApiKey(patch.groq_api_key)) {
+        next.groq_api_key = cleanRawApiKey(patch.groq_api_key);
+        if (!next.ai_api_key) next.ai_api_key = next.groq_api_key;
+      }
+      if (patch.ai_model || patch.model) {
+        next.ai_model = String(patch.ai_model || patch.model).trim();
+      }
+      if (patch.ollama_base_url) next.ollama_base_url = String(patch.ollama_base_url).trim();
+      if (patch.ollama_model) next.ollama_model = String(patch.ollama_model).trim();
+      if (patch.auto_wait_seconds) next.auto_wait_seconds = Number(patch.auto_wait_seconds) || 30;
+      next.updated_at = patch.updated_at || new Date().toISOString();
+
+      const serialized = JSON.stringify(next);
+      localStorage.setItem('bbh_ai_vault_global', serialized);
+      if (target) {
+        localStorage.setItem('bbh_ai_vault_' + target, serialized);
+        if (target.includes('@')) localStorage.setItem('bbh_ai_vault_' + target.split('@')[0], serialized);
+      }
+      return next;
+    } catch (e) {
+      console.warn('[VAULT] Could not save AI vault:', e);
+      return null;
+    }
+  }
+
+  function getActiveVaultApiKey(model = '', vaultObj = null) {
+    const v = vaultObj || getMasterAiVault();
+    if (!v) return '';
+    const m = String(model || v.ai_model || '').toLowerCase();
+    if (m.startsWith('gemini')) return v.gemini_api_key || (v.ai_api_key && v.ai_api_key.startsWith('AIzaSy') ? v.ai_api_key : '') || v.ai_api_key || '';
+    if (m.startsWith('groq')) return v.groq_api_key || (v.ai_api_key && v.ai_api_key.startsWith('gsk_') ? v.ai_api_key : '') || v.ai_api_key || '';
+    if (m.startsWith('deepseek')) return v.deepseek_api_key || (v.ai_api_key && v.ai_api_key.startsWith('sk-') ? v.ai_api_key : '') || v.ai_api_key || '';
+    return v.gemini_api_key || v.ai_api_key || v.deepseek_api_key || v.groq_api_key || '';
+  }
+
+  function saveUiPrefs(patch = {}) {
+    try {
+      const cur = getUiPrefs();
+      const next = { ...cur, ...patch, updated_at: new Date().toISOString() };
+      localStorage.setItem('bbh_ui_prefs_v1', JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  function getUiPrefs() {
+    try {
+      const raw = localStorage.getItem('bbh_ui_prefs_v1');
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+
   function saveHistoryToLocalVault(email) {
-    const targetEmail = email || (state.user && state.user.email);
+    const targetEmail = email || (state.user && state.user.email) || localStorage.getItem('bbh_saved_email');
     if (!targetEmail) return;
     try {
       const clean = targetEmail.toLowerCase().trim();
+      const manualQEl = document.getElementById('manual-questions-input');
+      const manualQVal = manualQEl ? manualQEl.value : '';
       const payload = {
         evaluations: (state.evaluations || []).slice(0, 300),
         chatSessions: (state.chatSessions || []).slice(0, 150),
         qaReports: (state.qaReports || []).slice(0, 80),
+        activeQaReportId: state.activeQaReportId || null,
+        productKnowledge: state.productKnowledge || null,
+        promptRules: state.promptRules || null,
         qaDataset: state.qaDataset || null,
+        qaPlan: (state.qaStudio && Array.isArray(state.qaStudio.plan)) ? state.qaStudio.plan.slice(0, 60) : [],
+        manualQuestions: manualQVal,
         updated_at: new Date().toISOString()
       };
       localStorage.setItem('bbh_history_vault_' + clean, JSON.stringify(payload));
@@ -809,7 +962,18 @@
   }
 
   function getHistoryFromLocalVault(identifier) {
-    if (!identifier) return { evaluations: [], chatSessions: [], qaReports: [], qaDataset: null };
+    const empty = {
+      evaluations: [],
+      chatSessions: [],
+      qaReports: [],
+      activeQaReportId: null,
+      productKnowledge: null,
+      promptRules: null,
+      qaDataset: null,
+      qaPlan: [],
+      manualQuestions: ''
+    };
+    if (!identifier) return empty;
     const clean = identifier.toLowerCase().trim();
     try {
       const raw = localStorage.getItem('bbh_history_vault_' + clean);
@@ -819,11 +983,16 @@
           evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
           chatSessions: Array.isArray(parsed.chatSessions) ? parsed.chatSessions : [],
           qaReports: Array.isArray(parsed.qaReports) ? parsed.qaReports : [],
-          qaDataset: parsed.qaDataset || null
+          activeQaReportId: parsed.activeQaReportId || null,
+          productKnowledge: parsed.productKnowledge || null,
+          promptRules: parsed.promptRules || null,
+          qaDataset: parsed.qaDataset || null,
+          qaPlan: Array.isArray(parsed.qaPlan) ? parsed.qaPlan : [],
+          manualQuestions: typeof parsed.manualQuestions === 'string' ? parsed.manualQuestions : ''
         };
       }
     } catch (e) {}
-    return { evaluations: [], chatSessions: [], qaReports: [], qaDataset: null };
+    return empty;
   }
 
   function getEmbedsFromLocalVault(identifier) {
@@ -1824,15 +1993,24 @@
       if (el.groupApiKey) el.groupApiKey.style.display = 'block';
       el.dsApiKeyInput.placeholder = meta.keyPlaceholder;
 
+      const localVault = getMasterAiVault();
+      const localKeyForModel = getActiveVaultApiKey(selectedModel, localVault);
       const hasKey = Boolean(
+        localKeyForModel ||
         (state.user && (state.user.has_ai_key || state.user.has_deepseek_key)) ||
         (state.config && (state.config.has_ai_key || state.config.has_deepseek_key))
       );
 
+      if (el.dsApiKeyInput && localKeyForModel && !el.dsApiKeyInput.value) {
+        el.dsApiKeyInput.value = localKeyForModel;
+      }
+
       if (hasKey) {
-        const masked = (state.config && state.config.masked_ai_key) || (state.config && state.config.deepseek_api_key) || '••••••••';
-        el.dsStatusText.innerHTML = `🟢 <b>Đã có Key:</b> <code>${masked}</code> (${meta.badge})`;
-        if (el.dsKeyHint) el.dsKeyHint.textContent = `(Đã lưu key ${masked} - để trống nếu không đổi)`;
+        const masked = localKeyForModel
+          ? ('••••••••' + localKeyForModel.slice(-4))
+          : ((state.config && state.config.masked_ai_key) || (state.config && state.config.deepseek_api_key) || '••••••••');
+        el.dsStatusText.innerHTML = `🟢 <b>Đã nhớ Key:</b> <code>${masked}</code> (${meta.badge})`;
+        if (el.dsKeyHint) el.dsKeyHint.textContent = `(Đã lưu vĩnh viễn ${masked} - tự nhớ khi tải lại trang)`;
         if (el.btnTestSavedKey) {
           el.btnTestSavedKey.style.display = 'inline-flex';
           el.btnTestSavedKey.textContent = '🟢 Test Model này';
@@ -2509,6 +2687,8 @@
         content: el.file1ContentInput.value.trim()
       });
       state.productKnowledge = data.productKnowledge;
+      saveHistoryToLocalVault();
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
       showToast(data.message, 'success');
     } catch (err) {
       showToast(err.message, 'error');
@@ -2537,6 +2717,7 @@
         content: el.file2ContentInput.value.trim()
       });
       state.promptRules = data.promptRules;
+      saveHistoryToLocalVault();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
       showToast(data.message, 'success');
     } catch (err) {
@@ -2645,9 +2826,9 @@
     });
   }
 
-  // Test AI Connection (with current input)
+  // Test AI Connection (with current input — auto-saves on success so key is never lost on reload!)
   el.btnTestDeepseekConn.addEventListener('click', async () => {
-    let apiKey = el.dsApiKeyInput.value.trim().replace(/^["']|["']$/g, '');
+    let apiKey = cleanRawApiKey(el.dsApiKeyInput.value);
     const model = el.dsModelSelect.value;
     const meta = MODEL_META[model] || MODEL_META['gemini-1.5-flash'];
     const ollama_base_url = (el.ollamaHostInput && el.ollamaHostInput.value.trim()) || 'http://localhost:11434';
@@ -2664,17 +2845,37 @@
     el.deepseekTestFeedback.innerHTML = `⏳ Đang gửi yêu cầu kiểm tra kết nối tới mô hình <b>${meta.name}</b>...`;
 
     try {
-      const res = await api('/api/deepseek/test', 'POST', { apiKey, model, ollama_base_url, ollama_model, save: false });
+      const res = await api('/api/deepseek/test', 'POST', { apiKey, model, ollama_base_url, ollama_model, save: true });
+      if (apiKey) {
+        saveMasterAiVault({ apiKey, model, ollama_base_url, ollama_model });
+      } else {
+        saveMasterAiVault({ model, ollama_base_url, ollama_model });
+      }
       el.deepseekTestFeedback.style.background = 'var(--success-soft)';
       el.deepseekTestFeedback.style.color = 'var(--success)';
-      el.deepseekTestFeedback.innerHTML = `✅ <b>Thành công!</b> ${res.message} (Mô hình: ${res.model})`;
-      showToast('Kết nối AI Model thành công!', 'success');
+      el.deepseekTestFeedback.innerHTML = `✅ <b>Thành công &amp; Đã ghi nhớ Key!</b> ${res.message} (Mô hình: ${res.model})`;
+      showToast('✅ Kết nối AI Model thành công & đã ghi nhớ Key vĩnh viễn!', 'success');
       state.config.has_ai_key = res.has_ai_key;
       state.config.has_deepseek_key = res.has_ai_key;
       state.config.ai_model = model;
       state.config.deepseek_model = model;
+      if (apiKey) {
+        const masked = '••••••••' + apiKey.slice(-4);
+        state.config.masked_ai_key = masked;
+        state.config.deepseek_api_key = masked;
+      }
+      if (state.user) {
+        state.user.ai_model = model;
+        state.user.has_ai_key = res.has_ai_key;
+        state.user.has_deepseek_key = res.has_ai_key;
+        if (apiKey && apiKey.startsWith('AIzaSy')) {
+          state.user.has_gemini_key = true;
+          state.user.masked_gemini_key = '••••••••' + apiKey.slice(-4);
+        }
+      }
       applyAuthState();
       updateDeepSeekModalStatus();
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
     } catch (err) {
       el.deepseekTestFeedback.style.background = 'var(--danger-soft)';
       el.deepseekTestFeedback.style.color = 'var(--danger)';
@@ -2685,25 +2886,45 @@
   // Save AI Config (Model & Key)
   el.formDeepseekSave.addEventListener('submit', async (e) => {
     e.preventDefault();
-    let apiKey = el.dsApiKeyInput.value.trim().replace(/^["']|["']$/g, '');
+    let apiKey = cleanRawApiKey(el.dsApiKeyInput.value);
     const model = el.dsModelSelect.value;
     const auto_wait_seconds = Number(el.dsWaitSecondsInput.value) || 30;
-    const meta = MODEL_META[model] || MODEL_META['gemini-1.5-flash'];
     const ollama_base_url = (el.ollamaHostInput && el.ollamaHostInput.value.trim()) || 'http://localhost:11434';
     const ollama_model = (el.ollamaModelInput && el.ollamaModelInput.value.trim()) || 'qwen2.5:latest';
 
+    // Persist immediately to Client Master Vault so even offline/cold-start reload keeps it
+    saveMasterAiVault({
+      apiKey: apiKey || undefined,
+      model,
+      auto_wait_seconds,
+      ollama_base_url,
+      ollama_model
+    });
+
+    const payload = { model, auto_wait_seconds, ollama_base_url, ollama_model };
+    if (apiKey) payload.apiKey = apiKey;
+
     try {
-      const res = await api('/api/deepseek/config', 'POST', { apiKey, model, auto_wait_seconds, ollama_base_url, ollama_model });
+      const res = await api('/api/deepseek/config', 'POST', payload);
+      if (res.token) {
+        state.token = res.token;
+        localStorage.setItem('bbh_auth_token', res.token);
+      }
       state.config.has_ai_key = res.has_ai_key;
       state.config.has_deepseek_key = res.has_deepseek_key;
       state.config.ai_model = res.model || model;
       state.config.deepseek_model = res.model || model;
+      state.config.auto_wait_seconds = auto_wait_seconds;
       if (state.user) {
         state.user.ai_model = res.model || model;
         state.user.has_ai_key = res.has_ai_key;
         state.user.has_deepseek_key = res.has_deepseek_key;
         state.user.ollama_base_url = ollama_base_url;
         state.user.ollama_model = ollama_model;
+        if (apiKey && apiKey.startsWith('AIzaSy')) {
+          state.user.has_gemini_key = true;
+          state.user.masked_gemini_key = '••••••••' + apiKey.slice(-4);
+        }
       }
       if (res.masked_key) {
         state.config.masked_ai_key = res.masked_key;
@@ -2712,7 +2933,8 @@
       setRunnerDelaySeconds(auto_wait_seconds);
       applyAuthState();
       updateDeepSeekModalStatus();
-      showToast(res.message, 'success');
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+      showToast(res.message || '✅ Đã lưu & ghi nhớ cấu hình AI Key!', 'success');
       el.modalTraining.classList.remove('open');
       el.body.classList.remove('modal-open');
     } catch (err) {
@@ -2723,7 +2945,34 @@
   // Dynamic Model Select Handler in Modal
   if (el.dsModelSelect) {
     el.dsModelSelect.addEventListener('change', () => {
+      const selectedModel = el.dsModelSelect.value;
+      const savedKey = getActiveVaultApiKey(selectedModel);
+      if (el.dsApiKeyInput) el.dsApiKeyInput.value = savedKey || '';
       updateDeepSeekModalStatus();
+    });
+  }
+
+  // Auto-remember API Key even if user pastes it in modal input and reloads without clicking Save
+  if (el.dsApiKeyInput) {
+    el.dsApiKeyInput.addEventListener('change', async () => {
+      const rawK = cleanRawApiKey(el.dsApiKeyInput.value);
+      if (rawK && rawK.length >= 16) {
+        const model = (el.dsModelSelect && el.dsModelSelect.value) || (state.config && state.config.ai_model) || 'gemini-2.5-flash';
+        saveMasterAiVault({ apiKey: rawK, model });
+        if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+        try {
+          const res = await api('/api/deepseek/config', 'POST', { apiKey: rawK, model });
+          if (res.token) {
+            state.token = res.token;
+            localStorage.setItem('bbh_auth_token', res.token);
+          }
+          state.config.has_ai_key = res.has_ai_key;
+          if (res.masked_key) state.config.masked_ai_key = res.masked_key;
+          applyAuthState();
+          updateDeepSeekModalStatus();
+          if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+        } catch (e) {}
+      }
     });
   }
 
@@ -2732,11 +2981,16 @@
     el.agentQuickModelSelect.addEventListener('change', async () => {
       const selectedModel = el.agentQuickModelSelect.value;
       const meta = MODEL_META[selectedModel] || MODEL_META['gemini-1.5-flash'];
+      saveMasterAiVault({ model: selectedModel });
       try {
         const res = await api('/api/deepseek/config', 'POST', {
           model: selectedModel,
           auto_wait_seconds: Number(state.config.auto_wait_seconds) || 30
         });
+        if (res.token) {
+          state.token = res.token;
+          localStorage.setItem('bbh_auth_token', res.token);
+        }
         state.config.ai_model = selectedModel;
         state.config.deepseek_model = selectedModel;
         state.config.has_ai_key = res.has_ai_key;
@@ -2753,6 +3007,7 @@
         if (el.dsModelSelect) el.dsModelSelect.value = selectedModel;
         applyAuthState();
         updateDeepSeekModalStatus();
+        if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
         showToast(`Đã chuyển sang mô hình: ${meta.name}`, 'success');
       } catch (err) {
         showToast('Lỗi khi đổi mô hình: ' + err.message, 'error');
@@ -2765,7 +3020,7 @@
   // ==========================================================================
 
   // Left Panel View Switcher (QA Gemini Studio vs Manual vs Agent)
-  function switchLeftView(viewKey) {
+  function switchLeftView(viewKey, persist = true) {
     const btnQa = document.getElementById('tab-btn-qa-studio');
     const viewQa = document.getElementById('view-qa-studio');
     if (btnQa) btnQa.classList.toggle('active', viewKey === 'qa-studio');
@@ -2774,6 +3029,7 @@
     if (viewQa) viewQa.style.display = viewKey === 'qa-studio' ? 'block' : 'none';
     if (el.viewManualQa) el.viewManualQa.style.display = viewKey === 'manual' ? 'block' : 'none';
     if (el.viewAgentQa) el.viewAgentQa.style.display = viewKey === 'agent' ? 'block' : 'none';
+    if (persist) saveUiPrefs({ activeLeftView: viewKey });
     if (viewKey === 'qa-studio' && typeof updateQaContextReadiness === 'function') {
       updateQaContextReadiness();
     }
@@ -2785,7 +3041,7 @@
   if (el.tabBtnAgent) el.tabBtnAgent.addEventListener('click', () => switchLeftView('agent'));
 
   // Right Panel Tab Switcher (Eval vs QA Report vs Transcript vs History)
-  function switchRightTab(tabKey) {
+  function switchRightTab(tabKey, persist = true) {
     const rtabQareport = document.getElementById('rtab-qareport');
     const paneQareport = document.getElementById('pane-qareport');
     [el.rtabEval, rtabQareport, el.rtabTranscript, el.rtabHistory].forEach(btn => {
@@ -2795,6 +3051,7 @@
     if (paneQareport) paneQareport.style.display = tabKey === 'qareport' ? 'block' : 'none';
     if (el.paneTranscript) el.paneTranscript.style.display = tabKey === 'transcript' ? 'block' : 'none';
     if (el.paneHistory) el.paneHistory.style.display = tabKey === 'history' ? 'block' : 'none';
+    if (persist) saveUiPrefs({ activeRightTab: tabKey });
     if (tabKey === 'qareport' && typeof renderQAReportSidebar === 'function') {
       renderQAReportSidebar();
     }
@@ -6101,11 +6358,32 @@
 
       const deletedSet = new Set(Array.isArray(data.deleted_ids) ? data.deleted_ids : []);
 
-      // Master Vault reconciliation for Chatbots + Evaluations + Chat Sessions + QA Reports + File 3 Q&A
-      // Guarantees newly created chatbots and history NEVER disappear across page reloads or Vercel cold starts!
+      // Master Vault reconciliation for AI Keys + 3 Training Files + Chatbots + Evaluations + Chat Sessions + QA Reports + QA Plans
+      // Guarantees NOTHING disappears across page reloads (F5) or Vercel serverless cold starts!
       if (state.user && state.user.email) {
+        const localAiVault = getMasterAiVault(state.user.email);
         const localEmbedVault = getEmbedsFromLocalVault(state.user.email);
         const localHistVault = getHistoryFromLocalVault(state.user.email);
+
+        const isNewerFile = (localFile, serverFile) => {
+          if (!localFile || !String(localFile.content || '').trim()) return false;
+          if (!serverFile || !String(serverFile.content || '').trim()) return true;
+          return new Date(localFile.updated_at || 0).getTime() > new Date(serverFile.updated_at || 0).getTime();
+        };
+
+        const hasLocalAnyKey = Boolean(localAiVault.gemini_api_key || localAiVault.deepseek_api_key || localAiVault.groq_api_key || localAiVault.ai_api_key);
+        const serverHasKey = Boolean(state.user.has_ai_key || state.config?.has_ai_key);
+        const serverHasGemini = Boolean(state.user.has_gemini_key);
+        const localAiTs = localAiVault.updated_at ? new Date(localAiVault.updated_at).getTime() : 0;
+        const serverUserTs = state.user.updated_at ? new Date(state.user.updated_at).getTime() : 0;
+        const needAiConfigRestore = Boolean(
+          (hasLocalAnyKey && (!serverHasKey || (localAiVault.gemini_api_key && !serverHasGemini) || localAiTs > serverUserTs)) ||
+          (localAiVault.ai_model && localAiVault.ai_model !== state.user.ai_model && localAiTs > serverUserTs)
+        );
+
+        const needFile1Restore = isNewerFile(localHistVault.productKnowledge, state.productKnowledge);
+        const needFile2Restore = isNewerFile(localHistVault.promptRules, state.promptRules);
+        const needFile3Restore = isNewerFile(localHistVault.qaDataset, state.qaDataset);
 
         const serverEmbeds = state.user.embed_list || [];
         const missingEmbeds = (localEmbedVault.embeds || []).filter(b => {
@@ -6123,24 +6401,34 @@
         const missingReports = (localHistVault.qaReports || []).filter(r =>
           r && r.id && !deletedSet.has(String(r.id)) && !state.qaReports.some(sr => sr.id === r.id)
         );
-        const needQaDatasetRestore = Boolean(localHistVault.qaDataset?.content && !state.qaDataset?.content);
         const needActiveEmbedRestore = Boolean(
           localEmbedVault.active_embed_id &&
           !deletedSet.has(String(localEmbedVault.active_embed_id)) &&
           localEmbedVault.active_embed_id !== state.user.active_embed_id &&
           (missingEmbeds.length > 0 || (localEmbedVault.updated_at && (!state.user.updated_at || new Date(localEmbedVault.updated_at) > new Date(state.user.updated_at))))
         );
+        const needQaPlanRestore = Boolean(Array.isArray(localHistVault.qaPlan) && localHistVault.qaPlan.length > 0);
+        const needManualQRestore = Boolean(localHistVault.manualQuestions && localHistVault.manualQuestions.trim());
 
-        if (missingEmbeds.length > 0 || missingEvals.length > 0 || missingSessions.length > 0 || missingReports.length > 0 || needQaDatasetRestore || needActiveEmbedRestore) {
+        if (
+          needAiConfigRestore || needFile1Restore || needFile2Restore || needFile3Restore ||
+          missingEmbeds.length > 0 || missingEvals.length > 0 || missingSessions.length > 0 ||
+          missingReports.length > 0 || needActiveEmbedRestore
+        ) {
           try {
             const rec = await api('/api/workspace/reconcile', 'POST', {
+              ai_config: needAiConfigRestore ? localAiVault : null,
+              productKnowledge: needFile1Restore ? localHistVault.productKnowledge : null,
+              promptRules: needFile2Restore ? localHistVault.promptRules : null,
+              qaDataset: needFile3Restore ? localHistVault.qaDataset : null,
               embeds: localEmbedVault.embeds || [],
               active_embed_id: needActiveEmbedRestore ? localEmbedVault.active_embed_id : state.user.active_embed_id,
               vault_updated_at: localEmbedVault.updated_at || null,
               evaluations: missingEvals,
               chat_sessions: missingSessions,
               qa_reports: missingReports,
-              qaDataset: needQaDatasetRestore ? localHistVault.qaDataset : null
+              qa_plan: needQaPlanRestore ? localHistVault.qaPlan : null,
+              manual_questions: needManualQRestore ? localHistVault.manualQuestions : null
             });
             if (rec && rec.ok) {
               if (rec.token) {
@@ -6148,18 +6436,63 @@
                 localStorage.setItem('bbh_auth_token', rec.token);
               }
               if (rec.user) state.user = rec.user;
+              if (rec.config) state.config = rec.config;
               if (rec.voucher && rec.user) saveAccountToVault(rec.user, rec.voucher);
+              if (rec.productKnowledge && rec.productKnowledge.content) state.productKnowledge = rec.productKnowledge;
+              if (rec.promptRules && rec.promptRules.content) state.promptRules = rec.promptRules;
+              if (rec.qaDataset && rec.qaDataset.content) state.qaDataset = rec.qaDataset;
               if (Array.isArray(rec.evaluations)) state.evaluations = rec.evaluations;
               if (Array.isArray(rec.chat_sessions)) state.chatSessions = rec.chat_sessions;
               if (Array.isArray(rec.qa_reports)) state.qaReports = rec.qa_reports;
-              if (needQaDatasetRestore && localHistVault.qaDataset) state.qaDataset = localHistVault.qaDataset;
             }
           } catch (recErr) {
             console.warn('[VAULT] Reconcile notice:', recErr.message);
+            if (needFile1Restore) state.productKnowledge = localHistVault.productKnowledge;
+            if (needFile2Restore) state.promptRules = localHistVault.promptRules;
+            if (needFile3Restore) state.qaDataset = localHistVault.qaDataset;
             if (missingEmbeds.length > 0) state.user.embed_list = [...serverEmbeds, ...missingEmbeds];
             if (missingEvals.length > 0) state.evaluations = [...missingEvals, ...state.evaluations];
             if (missingSessions.length > 0) state.chatSessions = [...missingSessions, ...state.chatSessions];
             if (missingReports.length > 0) state.qaReports = [...missingReports, ...state.qaReports];
+          }
+        }
+
+        // Restore QA Plan, Manual Questions & active report selection from vault
+        const restoredPlan = (Array.isArray(localHistVault.qaPlan) && localHistVault.qaPlan.length > 0)
+          ? localHistVault.qaPlan
+          : (Array.isArray(state.user.qa_plan) ? state.user.qa_plan : []);
+        if (restoredPlan.length > 0 && state.qaStudio) {
+          state.qaStudio.plan = restoredPlan.map(c => ({ ...c, _status: c.evaluation ? 'done' : 'pending' }));
+        }
+
+        const manualQEl = document.getElementById('manual-questions-input');
+        const restoredManualQ = localHistVault.manualQuestions || state.user.manual_questions || '';
+        if (manualQEl && restoredManualQ && !manualQEl.value.trim()) {
+          manualQEl.value = restoredManualQ;
+        }
+
+        if (localHistVault.activeQaReportId && state.qaReports.some(r => r.id === localHistVault.activeQaReportId)) {
+          state.activeQaReportId = localHistVault.activeQaReportId;
+        }
+
+        // Sync remembered AI model into vault without overwriting raw keys
+        if (state.user.ai_model && !localAiVault.ai_model) {
+          saveMasterAiVault({ ai_model: state.user.ai_model, auto_wait_seconds: state.config?.auto_wait_seconds }, state.user.email);
+        }
+
+        // If client vault has a key, ensure UI state reflects it immediately
+        const activeLocalKey = getActiveVaultApiKey(state.user.ai_model || state.config?.ai_model, localAiVault);
+        if (activeLocalKey) {
+          const masked = '••••••••' + activeLocalKey.slice(-4);
+          if (state.config) {
+            state.config.has_ai_key = true;
+            state.config.has_deepseek_key = true;
+            if (!state.config.masked_ai_key) state.config.masked_ai_key = masked;
+          }
+          state.user.has_ai_key = true;
+          if (localAiVault.gemini_api_key) {
+            state.user.has_gemini_key = true;
+            state.user.masked_gemini_key = '••••••••' + localAiVault.gemini_api_key.slice(-4);
           }
         }
 
@@ -6172,6 +6505,19 @@
         state.activeQaReportId = state.qaReports[0].id;
       }
 
+      // Restore remembered UI preferences (active tabs, view mode, zoom, QA Studio settings)
+      const uiPrefs = getUiPrefs();
+      if (uiPrefs.viewMode) setViewMode(uiPrefs.viewMode);
+      if (uiPrefs.zoomScale) applyZoomScale(uiPrefs.zoomScale, true);
+      if (uiPrefs.activeLeftView) switchLeftView(uiPrefs.activeLeftView, false);
+      if (uiPrefs.activeRightTab) switchRightTab(uiPrefs.activeRightTab, false);
+      const sampleSel = document.getElementById('qa-sample-count-select');
+      const waitInp = document.getElementById('qa-max-wait-sec');
+      const autoResetChk = document.getElementById('qa-auto-reset-case');
+      if (sampleSel && uiPrefs.qaSampleCount) sampleSel.value = String(uiPrefs.qaSampleCount);
+      if (waitInp && uiPrefs.qaMaxWaitSec) waitInp.value = String(uiPrefs.qaMaxWaitSec);
+      if (autoResetChk && typeof uiPrefs.qaAutoResetCase === 'boolean') autoResetChk.checked = uiPrefs.qaAutoResetCase;
+
       applyAuthState();
       syncRunnerPreferences();
       loadMultiFlowChecklist();
@@ -6180,6 +6526,7 @@
       renderEvaluations();
       renderChatSessions();
       updateMetrics();
+      if (typeof renderQaPlanCases === 'function') renderQaPlanCases();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
       if (typeof renderQAReportSidebar === 'function') renderQAReportSidebar();
     } catch (err) {
@@ -6936,10 +7283,20 @@
     if (qaEl.pillF3) qaEl.pillF3.classList.toggle('has-data', f3Len > 0);
 
     if (qaEl.geminiStatusPill) {
-      const hasGem = Boolean(state.user?.has_gemini_key || state.user?.has_ai_key || state.config?.has_ai_key);
-      const masked = state.user?.masked_gemini_key || state.user?.masked_ai_key || state.config?.masked_ai_key || '';
+      const localAi = getMasterAiVault();
+      const savedGemKey = localAi.gemini_api_key || (localAi.ai_api_key && localAi.ai_api_key.startsWith('AIzaSy') ? localAi.ai_api_key : '') || '';
+      const hasGem = Boolean(savedGemKey || state.user?.has_gemini_key || state.user?.has_ai_key || state.config?.has_ai_key);
+      const masked = savedGemKey
+        ? ('••••••••' + savedGemKey.slice(-4))
+        : (state.user?.masked_gemini_key || state.user?.masked_ai_key || state.config?.masked_ai_key || '');
+
+      // Keep remembered Gemini key visible (masked as password dots) so F5 never looks empty!
+      if (qaEl.quickGeminiKey && savedGemKey && document.activeElement !== qaEl.quickGeminiKey && !qaEl.quickGeminiKey.value) {
+        qaEl.quickGeminiKey.value = savedGemKey;
+      }
+
       if (hasGem && masked) {
-        qaEl.geminiStatusPill.textContent = `🟢 Đã gắn (${masked})`;
+        qaEl.geminiStatusPill.textContent = `🟢 Đã nhớ Key (${masked})`;
         qaEl.geminiStatusPill.classList.remove('off');
         qaEl.geminiStatusPill.classList.add('on');
       } else {
@@ -7065,39 +7422,135 @@
     });
   }
 
-  // ---- 1-Click Quick Attach Gemini API Key ----
+  // ---- 1-Click Quick Attach Gemini API Key (Persists permanently to Master Vault + Server) ----
+  async function attachAndRememberQuickGeminiKey(rawKey, silent = false) {
+    const cleanKey = cleanRawApiKey(rawKey);
+    if (!cleanKey) return false;
+    // Save immediately to Client Master Vault so even an instant F5 remembers it!
+    saveMasterAiVault({ apiKey: cleanKey, model: 'gemini-2.5-flash' });
+    if (qaEl.quickGeminiKey) qaEl.quickGeminiKey.value = cleanKey;
+    updateQaContextReadiness();
+
+    try {
+      const res = await api('/api/ai/quick-key', 'POST', { apiKey: cleanKey, model: 'gemini-2.5-flash' });
+      if (res.token) {
+        state.token = res.token;
+        localStorage.setItem('bbh_auth_token', res.token);
+      }
+      if (res.user) state.user = res.user;
+      if (state.config) {
+        state.config.ai_model = res.model || 'gemini-2.5-flash';
+        state.config.has_ai_key = true;
+        state.config.masked_ai_key = res.masked_key || ('••••••••' + cleanKey.slice(-4));
+      }
+      saveMasterAiVault({ apiKey: cleanKey, model: res.model || 'gemini-2.5-flash' });
+      applyAuthState();
+      updateDeepSeekModalStatus();
+      updateQaContextReadiness();
+      if (!silent) showToast(res.message || '🟢 Đã gắn & ghi nhớ Gemini API Key vĩnh viễn!', 'success');
+      return true;
+    } catch (err) {
+      if (!silent) showToast(err.message, 'error');
+      return false;
+    }
+  }
+
   if (qaEl.btnSaveGeminiKey) {
     qaEl.btnSaveGeminiKey.addEventListener('click', async () => {
-      const rawKey = qaEl.quickGeminiKey ? qaEl.quickGeminiKey.value.trim() : '';
+      const rawKey = qaEl.quickGeminiKey ? cleanRawApiKey(qaEl.quickGeminiKey.value) : '';
       if (!rawKey) {
         showToast('Vui lòng dán Google Gemini API Key (AIzaSy...) vào ô nhập.', 'warning');
         if (qaEl.quickGeminiKey) qaEl.quickGeminiKey.focus();
         return;
       }
       qaEl.btnSaveGeminiKey.disabled = true;
-      qaEl.btnSaveGeminiKey.textContent = '⏳ Đang test...';
+      qaEl.btnSaveGeminiKey.textContent = '⏳ Đang lưu...';
       try {
-        const res = await api('/api/ai/quick-key', 'POST', { apiKey: rawKey, model: 'gemini-2.5-flash' });
-        if (res.token) {
-          state.token = res.token;
-          localStorage.setItem('bbh_auth_token', res.token);
-        }
-        if (res.user) state.user = res.user;
-        if (state.config) {
-          state.config.ai_model = res.model || 'gemini-2.5-flash';
-          state.config.has_ai_key = true;
-          state.config.masked_ai_key = res.masked_key || '';
-        }
-        if (qaEl.quickGeminiKey) qaEl.quickGeminiKey.value = '';
-        applyAuthState();
-        updateQaContextReadiness();
-        showToast(res.message || '🟢 Kết nối Gemini API Key thành công!', 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
+        await attachAndRememberQuickGeminiKey(rawKey, false);
       } finally {
         qaEl.btnSaveGeminiKey.disabled = false;
         qaEl.btnSaveGeminiKey.textContent = '⚡ Gắn & Test';
       }
+    });
+  }
+
+  // Auto-remember quick Gemini Key immediately when pasted/edited (even without clicking button!)
+  if (qaEl.quickGeminiKey) {
+    qaEl.quickGeminiKey.addEventListener('change', () => {
+      const rawKey = cleanRawApiKey(qaEl.quickGeminiKey.value);
+      if (rawKey && rawKey.length >= 16) {
+        saveMasterAiVault({ apiKey: rawKey, model: 'gemini-2.5-flash' });
+        updateQaContextReadiness();
+        api('/api/deepseek/config', 'POST', { apiKey: rawKey, model: 'gemini-2.5-flash' }).then(res => {
+          if (res && res.token) {
+            state.token = res.token;
+            localStorage.setItem('bbh_auth_token', res.token);
+          }
+          if (state.config) {
+            state.config.has_ai_key = true;
+            state.config.masked_ai_key = res.masked_key || ('••••••••' + rawKey.slice(-4));
+          }
+          applyAuthState();
+          updateQaContextReadiness();
+        }).catch(() => {});
+      }
+    });
+  }
+
+  // Auto-persist QA Studio settings & Manual Questions & Training File drafts on edit
+  if (qaEl.sampleCountSelect) {
+    qaEl.sampleCountSelect.addEventListener('change', () => saveUiPrefs({ qaSampleCount: qaEl.sampleCountSelect.value }));
+  }
+  if (qaEl.maxWaitSec) {
+    qaEl.maxWaitSec.addEventListener('change', () => saveUiPrefs({ qaMaxWaitSec: qaEl.maxWaitSec.value }));
+  }
+  if (qaEl.autoResetCase) {
+    qaEl.autoResetCase.addEventListener('change', () => saveUiPrefs({ qaAutoResetCase: qaEl.autoResetCase.checked }));
+  }
+
+  let draftSaveTimer = null;
+  function scheduleVaultDraftSave() {
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => {
+      saveHistoryToLocalVault();
+    }, 600);
+  }
+
+  const manualQInputAuto = document.getElementById('manual-questions-input');
+  if (manualQInputAuto) {
+    manualQInputAuto.addEventListener('input', scheduleVaultDraftSave);
+  }
+  if (el.file1ContentInput) {
+    el.file1ContentInput.addEventListener('input', () => {
+      state.productKnowledge = {
+        ...(state.productKnowledge || {}),
+        title: (el.file1TitleInput && el.file1TitleInput.value.trim()) || 'File 1: Kiến thức Sản phẩm',
+        content: el.file1ContentInput.value,
+        updated_at: new Date().toISOString()
+      };
+      scheduleVaultDraftSave();
+    });
+  }
+  if (el.file2ContentInput) {
+    el.file2ContentInput.addEventListener('input', () => {
+      state.promptRules = {
+        ...(state.promptRules || {}),
+        title: (el.file2TitleInput && el.file2TitleInput.value.trim()) || 'File 2: Quy tắc Prompt',
+        content: el.file2ContentInput.value,
+        updated_at: new Date().toISOString()
+      };
+      scheduleVaultDraftSave();
+    });
+  }
+  if (qaEl.file3ContentInput) {
+    qaEl.file3ContentInput.addEventListener('input', () => {
+      state.qaDataset = {
+        ...(state.qaDataset || { files: [] }),
+        title: (qaEl.file3TitleInput && qaEl.file3TitleInput.value.trim()) || 'File 3: Bộ Q&A Chuẩn',
+        content: qaEl.file3ContentInput.value,
+        updated_at: new Date().toISOString()
+      };
+      scheduleVaultDraftSave();
     });
   }
 
@@ -7222,6 +7675,7 @@
           bot_replies: [],
           evaluation: null
         }));
+        saveHistoryToLocalVault();
         renderQaPlanCases();
         showToast(res.message || `Đã sinh ${state.qaStudio.plan.length} ca kiểm thử!`, 'success');
       } catch (err) {
@@ -7330,10 +7784,10 @@
       item._status = 'done';
       if (res.record) {
         state.evaluations.unshift(res.record);
-        saveHistoryToLocalVault();
         renderEvaluations();
         updateMetrics();
       }
+      saveHistoryToLocalVault();
       renderQaPlanCases();
       return res.evaluation;
     } catch (err) {
