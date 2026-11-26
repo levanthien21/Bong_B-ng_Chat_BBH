@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=3.1">
+  <link rel="stylesheet" href="/styles.css?v=4.0">
   <!-- SheetJS: Instant client-side Excel (.xlsx, .xls) and CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -25,9 +25,9 @@
         <div class="brand-text-column">
           <div class="brand-title-row">
             <span class="brand-title">Thiện BBH</span>
-            <span class="mono-badge page-id-badge" id="header-page-id-badge" title="Click để sao chép Page ID: 095817282564177">
+            <span class="mono-badge page-id-badge" id="header-page-id-badge" title="Click để sao chép Page ID: 161229837938141">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span>ID: 095817282564177</span>
+              <span>ID: 161229837938141</span>
             </span>
           </div>
           <div class="brand-subtitle-row">
@@ -102,19 +102,118 @@
       <!-- LEFT PANEL: BỘ ĐIỀU KHIỂN KIỂM THỬ (2 CHẾ ĐỘ RÕ RÀNG) -->
       <aside class="side-panel left-panel">
         <div class="panel-header" style="padding: 8px 10px;">
-          <div class="qa-mode-nav">
+          <div class="qa-mode-nav" style="grid-template-columns: 1.05fr 1fr 0.95fr;">
+            <button type="button" class="qa-nav-btn" id="tab-btn-qa-studio" data-view="qa-studio" title="Chế độ QA Tester thực thụ: gắn Gemini Key, đọc 3 file SP/Prompt/Q&A, test nhanh & xuất báo cáo 7 nhóm lỗi">
+              <span>⚡ QA Gemini</span>
+            </button>
             <button type="button" class="qa-nav-btn active" id="tab-btn-manual" data-view="manual">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-              <span>Tự Soạn Câu Hỏi</span>
+              <span>✍️ Tự Soạn</span>
             </button>
             <button type="button" class="qa-nav-btn" id="tab-btn-agent" data-view="agent">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 3.31 2.01 6.16 5 7.37V21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-3.63c2.99-1.21 5-4.06 5-7.37a8 8 0 0 0-8-8z"/><line x1="9" y1="18" x2="15" y2="18"/></svg>
-              <span>Agent Ngữ Cảnh</span>
+              <span>🤖 Agent</span>
             </button>
           </div>
         </div>
 
         <div class="panel-body">
+          <!-- CÁCH 0: QA TESTER THỰC THỤ (GEMINI AUTO-QA & BÁO CÁO 7 NHÓM LỖI A→G) -->
+          <div id="view-qa-studio" class="qa-view-pane" style="display: none;">
+            <!-- Card 1: Gắn nhanh Gemini API Key & Trạng thái 3 File ngữ cảnh -->
+            <div class="clean-card qa-gemini-hero-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
+                <div style="font-size: 12px; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
+                  <span>💎 Gemini QA Tester</span>
+                </div>
+                <span id="qa-gemini-status-pill" class="badge-pill-xs off">⚪ Chưa gắn Key</span>
+              </div>
+              <div style="display: flex; gap: 4px; margin-bottom: 7px;">
+                <input type="password" class="input input-xs" id="qa-quick-gemini-key" placeholder="Dán Gemini API Key (AIzaSy...)..." style="flex: 1; font-family: var(--font-mono); font-size: 11px;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-qa-save-gemini-key" style="white-space: nowrap; font-weight: 700; padding: 4px 9px;">⚡ Gắn &amp; Test</button>
+              </div>
+              <!-- 3-File Context Readiness Strip -->
+              <div style="font-size: 10px; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+                <span>📚 3 Nguồn Ngữ Cảnh Bàn Giao:</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-open-file3" style="font-size: 9.5px; padding: 1px 6px; color: var(--teal); font-weight: 700;">➕ Nạp File Q&amp;A</button>
+              </div>
+              <div class="qa-context-pills">
+                <button type="button" class="qa-ctx-pill" id="qa-pill-file1" title="Bấm để mở File 1: Kiến thức Sản phẩm">📁 F1 SP: <b id="qa-pill-f1-len">0</b></button>
+                <button type="button" class="qa-ctx-pill" id="qa-pill-file2" title="Bấm để mở File 2: Quy tắc Prompt">📋 F2 Prompt: <b id="qa-pill-f2-len">0</b></button>
+                <button type="button" class="qa-ctx-pill" id="qa-pill-file3" title="Bấm để mở File 3: Bộ Q&A chuẩn">❓ F3 Q&amp;A: <b id="qa-pill-f3-len">0</b></button>
+              </div>
+            </div>
+
+            <!-- Card 2: Cấu hình Test Nhanh & Khởi chạy Auto-QA -->
+            <div class="clean-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-size: 12px; font-weight: 800; color: var(--text-primary);">⚡ Test Nhanh Toàn Diện (A→G)</span>
+                <span class="count-pill" id="qa-plan-count-badge">0 ca</span>
+              </div>
+
+              <div class="form-row-compact" style="margin-bottom: 5px;">
+                <span class="label-muted">Quy mô mẫu rà:</span>
+                <select class="select select-xs" id="qa-sample-count-select" style="font-weight: 600; max-width: 170px;">
+                  <option value="5">⚡ Siêu nhanh (5 hội thoại)</option>
+                  <option value="8" selected>🎯 Tiêu chuẩn (8 hội thoại)</option>
+                  <option value="10">📋 Đầy đủ (10 hội thoại)</option>
+                  <option value="15">🔬 Chuyên sâu (15 hội thoại)</option>
+                </select>
+              </div>
+
+              <div class="form-row-compact" style="margin-bottom: 5px;">
+                <span class="label-muted">Chờ tối đa / ca:</span>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <input type="number" class="input input-xs" id="qa-max-wait-sec" value="22" min="8" max="90" style="width: 52px; text-align: center; font-weight: 700;">
+                  <span class="label-muted">giây (tự đọc ngay khi Bot trả lời)</span>
+                </div>
+              </div>
+
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; margin-bottom: 4px;">
+                <input type="checkbox" id="qa-auto-reset-case" checked style="accent-color: var(--teal);">
+                <span>Tự gửi <b>/reset</b> làm sạch hội thoại giữa các ca test</span>
+              </label>
+
+              <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-generate-plan" style="width: 100%; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217,119,87,0.45); background: rgba(217,119,87,0.06);">
+                  <span>✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test (Gemini)</span>
+                </button>
+                <div style="display: flex; gap: 5px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-qa-run-all" style="flex: 1; justify-content: center; font-weight: 800; background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%); border-color: #0D9488;">
+                    <span>🚀 Bước 2: Chạy Test Nhanh &amp; Xuất Báo Cáo</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-stop-run" style="display: none; color: var(--danger); font-weight: 700;">⏹ Dừng</button>
+                </div>
+              </div>
+
+              <!-- Live Running Progress Box -->
+              <div id="qa-running-progress-box" style="display: none; flex-direction: column; gap: 6px; margin-top: 8px; padding: 9px 10px; border-radius: 8px; background: rgba(13,148,136,0.08); border: 1.5px solid rgba(13,148,136,0.4);">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                  <span id="qa-run-status-text" style="font-size: 11px; font-weight: 700; color: var(--teal);">Đang khởi chạy...</span>
+                  <span id="qa-run-step-badge" class="mono-badge" style="background: var(--teal); color: #fff; font-size: 10px;">0/0</span>
+                </div>
+                <div style="height: 5px; border-radius: 99px; background: rgba(13,148,136,0.18); overflow: hidden;">
+                  <div id="qa-run-progress-bar" style="height: 100%; width: 0%; background: var(--teal); transition: width 0.3s ease;"></div>
+                </div>
+                <div id="qa-run-manual-override" style="display: flex; gap: 4px; margin-top: 2px;">
+                  <input type="text" class="input input-xs" id="qa-manual-bot-reply-input" placeholder="Nếu muốn ghi đè nhanh: dán câu trả lời của Bot vào đây..." style="flex: 1; font-size: 10.5px;">
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-qa-submit-manual-reply" style="white-space: nowrap; font-weight: 700;">✅ Chấm ngay</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: Danh sách Ca Test Đã Sinh (Có thể sửa / chạy từng ca / xem kết quả tức thì) -->
+            <div class="clean-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-size: 11.5px; font-weight: 700; color: var(--text-primary);">📋 Danh Sách Ca Test (7 Nhóm A→G)</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-compile-now" style="font-size: 10px; padding: 2px 7px; color: var(--teal); font-weight: 700;">📊 Tổng hợp Báo cáo</button>
+              </div>
+              <div id="qa-plan-cases-list" class="qa-plan-cases-list">
+                <div style="text-align: center; padding: 16px 10px; font-size: 11px; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: 8px;">
+                  Bấm <b>"✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test"</b> để Gemini đọc File 1 (Sản phẩm), File 2 (Prompt), File 3 (Q&amp;A) và tạo bộ ca kiểm thử thực chiến.
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- CÁCH 1: TỰ SOẠN CÂU HỎI THỦ CÔNG (CÓ TÍNH NĂNG BẬT/TẮT TEST ĐA LUỒNG & CHECKLIST HẬU KIỂM) -->
           <div id="view-manual-qa" class="qa-view-pane active">
             <!-- QUICK TEST USER MANAGER CARD (TẠO MỚI USER / KHÁCH HÀNG TEST ĐA LUỒNG) -->
@@ -452,10 +551,11 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
                 </div>
                 <select class="select select-xs" id="agent-quick-model-select" style="font-weight: 600; width: 100%;">
                   <optgroup label="🌟 Miễn Phí (Tiết kiệm 100% chi phí)">
-                    <option value="gemini-1.5-flash" selected>🌟 Google Gemini 1.5 Flash (Free 100%)</option>
+                    <option value="gemini-2.5-flash" selected>🌟 Google Gemini 2.5 Flash (Khuyên dùng - Chuẩn nhất)</option>
+                    <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc)</option>
+                    <option value="gemini-1.5-flash">🌟 Google Gemini Flash (Tự động chọn bản mới)</option>
                     <option value="local-free">🛡️ Smart Local AI (0đ - Không cần Key)</option>
                     <option value="ollama">🦙 Ollama Local LLM (0đ - Qwen / Llama / DeepSeek)</option>
-                    <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc)</option>
                     <option value="llama-3.3-70b-versatile">🚀 Groq Llama 3.3 70B (Free)</option>
                   </optgroup>
                   <optgroup label="🧠 DeepSeek (Trả phí)">
@@ -654,7 +754,8 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
         <!-- Right Panel View Tabs -->
         <div class="right-tabs-nav">
           <button type="button" class="tab-pill active" id="rtab-eval" data-tab="eval">🎯 Đánh Giá</button>
-          <button type="button" class="tab-pill" id="rtab-transcript" data-tab="transcript">💬 Luồng & Hậu Kiểm</button>
+          <button type="button" class="tab-pill" id="rtab-qareport" data-tab="qareport">📊 Báo Cáo QA</button>
+          <button type="button" class="tab-pill" id="rtab-transcript" data-tab="transcript">💬 Luồng</button>
           <button type="button" class="tab-pill" id="rtab-history" data-tab="history">📋 Lịch Sử</button>
         </div>
 
@@ -689,6 +790,29 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <div style="display: flex; gap: 6px; margin-top: 4px;">
                 <button class="btn btn-primary btn-xs" id="btn-auto-evaluate" style="flex: 1;">✨ Chấm điểm lại</button>
                 <button class="btn btn-secondary btn-xs" id="btn-submit-eval">💾 Lưu báo cáo</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 1B: BÁO CÁO NGHIỆM THU QA (CHỈ SỐ, ẢO GIÁC, 7 NHÓM LỖI, NGƯỠNG, KHUYẾN NGHỊ) -->
+          <div id="pane-qareport" class="right-pane-content" style="display: none;">
+            <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 8px;">
+              <select id="qa-report-history-select" class="select select-xs" style="flex: 1; font-size: 11px; font-weight: 600;">
+                <option value="">-- Chưa có báo cáo QA --</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-open-full-qa-report" title="Mở Báo cáo Nghiệm thu QA đầy đủ toàn màn hình" style="white-space: nowrap; font-weight: 700;">📊 Xem Đầy Đủ</button>
+            </div>
+            <div style="display: flex; gap: 5px; margin-bottom: 8px;">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-compile-from-evals" style="flex: 1; justify-content: center; font-weight: 700; color: var(--teal); border-color: rgba(13,148,136,0.35);">
+                ⚡ Tổng hợp Báo cáo từ Lịch sử Đánh giá
+              </button>
+            </div>
+            <div id="qa-report-sidebar-summary">
+              <div class="empty-state-card">
+                <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">📊 Chưa có Báo cáo Nghiệm thu QA</div>
+                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.45;">
+                  Chuyển sang tab <b>"⚡ QA Gemini"</b> bên trái để chạy Test Nhanh, hoặc bấm <b>"Tổng hợp Báo cáo từ Lịch sử Đánh giá"</b> ở trên.
+                </div>
               </div>
             </div>
           </div>
@@ -788,8 +912,8 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
         <div style="display: flex; align-items: center; gap: 9px;">
           <div class="brand-logo" style="width: 26px; height: 26px; font-size: 15px;">🧠</div>
           <div>
-            <h2 style="font-size: 14.5px; font-weight: 700;">Hệ thống Huấn luyện 2 File & Cấu hình Model AI</h2>
-            <p style="font-size: 11px; color: var(--text-muted);">Cung cấp File Kiến thức + File Prompt và chọn Model AI (Google Gemini Free, Smart Local AI 0đ, hoặc DeepSeek)</p>
+            <h2 style="font-size: 14.5px; font-weight: 700;">Hệ thống Huấn luyện 3 File (Sản phẩm • Prompt • Q&amp;A) &amp; Model AI</h2>
+            <p style="font-size: 11px; color: var(--text-muted);">Cung cấp File 1 Sản phẩm + File 2 Prompt + File 3 Q&amp;A chuẩn và gắn Gemini API Key để kiểm thử toàn diện</p>
           </div>
         </div>
         <button class="btn btn-secondary btn-icon btn-sm" id="btn-close-training-modal">✕</button>
@@ -798,12 +922,13 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
       <div class="modal-body">
         
         <!-- Tabbed Navigation inside Training Modal -->
-        <div class="segmented-control" id="training-tabs" style="width: fit-content;">
-          <button class="seg-btn active" data-tab="tab-file1">📁 File 1: Kiến thức Sản phẩm & Q&A</button>
-          <button class="seg-btn" data-tab="tab-file2">📋 File 2: Quy tắc Prompt & Rào chắn</button>
-          <button class="seg-btn" data-tab="tab-focus-trainer">🎯 Huấn luyện Đúng Trọng Tâm</button>
-          <button class="seg-btn" data-tab="tab-deepseek">🤖 Cấu hình Model AI (Free / DeepSeek)</button>
-          <button class="seg-btn" data-tab="tab-embed">💬 Mã nhúng Bong bóng Chat</button>
+        <div class="segmented-control" id="training-tabs" style="width: fit-content; flex-wrap: wrap;">
+          <button class="seg-btn active" data-tab="tab-file1">📁 File 1: Kiến thức Sản phẩm</button>
+          <button class="seg-btn" data-tab="tab-file2">📋 File 2: Quy tắc Prompt</button>
+          <button class="seg-btn" data-tab="tab-file3">❓ File 3: Bộ Q&amp;A Chuẩn</button>
+          <button class="seg-btn" data-tab="tab-focus-trainer">🎯 Huấn luyện Trọng Tâm</button>
+          <button class="seg-btn" data-tab="tab-deepseek">🤖 Cấu hình Model AI</button>
+          <button class="seg-btn" data-tab="tab-embed">💬 Mã nhúng Chat</button>
         </div>
 
         <!-- 1. Tab File 1: Product Knowledge -->
@@ -861,6 +986,40 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
           </form>
         </div>
 
+        <!-- 2B. Tab File 3: Bộ Q&A Chuẩn Bàn Giao (Hỗ trợ nạp nhiều File Q&A Excel/CSV/TXT/MD/JSON) -->
+        <div id="tab-file3-content" style="display: none;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+            <span style="font-size: 11.5px; color: var(--text-secondary);">Chứa bộ Câu hỏi &amp; Đáp án chuẩn bàn giao (Q&amp;A) để AI Tester tạo câu hỏi đối chiếu &amp; bắt lỗi ảo giác chính xác nhất.</span>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; cursor: pointer; color: var(--teal); font-weight: 600;">
+                <input type="checkbox" id="file3-append-mode" checked style="accent-color: var(--teal);">
+                <span>Cộng dồn nhiều file</span>
+              </label>
+              <input type="file" id="upload-file3-input" accept=".xlsx,.xls,.csv,.txt,.md,.json" multiple style="display:none;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-file3" title="Tải lên 1 hoặc nhiều file Q&A (.xlsx, .xls, .csv, .txt, .md, .json)">📁 Thêm File Q&amp;A (Excel / CSV / Text)</button>
+            </div>
+          </div>
+
+          <!-- Uploaded Q&A files list badges -->
+          <div id="file3-uploaded-files-bar" style="display: none; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; padding: 6px 8px; background: var(--bg-panel); border-radius: 7px; border: 1px dashed var(--border-subtle); font-size: 10.5px;"></div>
+
+          <!-- Quick Inline Add Q&A Pair -->
+          <div style="display: grid; grid-template-columns: 1fr 1.2fr auto; gap: 6px; margin-bottom: 8px; padding: 8px 10px; background: rgba(13,148,136,0.06); border: 1px solid rgba(13,148,136,0.25); border-radius: 8px; align-items: center;">
+            <input type="text" class="input input-xs" id="file3-quick-q" placeholder="Q: Nhập nhanh câu hỏi khách hàng..." style="font-size: 11px;">
+            <input type="text" class="input input-xs" id="file3-quick-a" placeholder="A: Nhập đáp án chuẩn bàn giao..." style="font-size: 11px;">
+            <button type="button" class="btn btn-primary btn-xs" id="btn-file3-add-pair" style="white-space: nowrap; font-weight: 700; background: var(--teal); border-color: var(--teal);">➕ Thêm cặp Q&amp;A</button>
+          </div>
+
+          <form id="form-file3-save" style="display: flex; flex-direction: column; gap: 8px;">
+            <input type="text" class="input" id="file3-title-input" placeholder="Tên tài liệu File 3 Q&A..." value="File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)" required>
+            <textarea class="textarea" id="file3-content-input" placeholder="Dán hoặc tải lên file Q&A tại đây...&#10;&#10;Ví dụ:&#10;Q1: Giá phòng cuối tuần là bao nhiêu?&#10;A1: Giá phòng tiêu chuẩn 1.200.000đ/đêm, đã gồm buffet sáng và bể bơi.&#10;&#10;Q2: Có cho mang thú cưng không?&#10;A2: Resort KHÔNG cho phép mang thú cưng (chó, mèo) vào khuôn viên." style="min-height: 230px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;"></textarea>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <button type="submit" class="btn btn-primary btn-sm" style="width: fit-content;">💾 Lưu File 3 Q&amp;A</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-file3" style="font-size: 11px;">🗑️ Làm trắng File 3</button>
+            </div>
+          </form>
+        </div>
+
         <!-- 3. Tab AI Model Settings (Gemini Free, Local Free, DeepSeek) -->
         <div id="tab-deepseek-content" style="display: none;">
           <form id="form-deepseek-save" style="display: flex; flex-direction: column; gap: 12px; max-width: 580px;">
@@ -876,10 +1035,11 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <label class="form-label" style="font-weight: 700;">Chọn Mô hình AI vận hành:</label>
               <select class="select" id="ds-model-select" style="font-weight: 600;">
                 <optgroup label="🌟 Mô hình Miễn Phí (Khuyên dùng để tránh tốn phí)">
-                  <option value="gemini-1.5-flash" selected>🌟 Google Gemini 1.5 Flash (Miễn phí 100% - Google AI Studio)</option>
+                  <option value="gemini-2.5-flash" selected>🌟 Google Gemini 2.5 Flash (Khuyên dùng - Google AI Studio)</option>
+                  <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc - Google AI Studio)</option>
+                  <option value="gemini-1.5-flash">🌟 Google Gemini Flash (Tự động chọn bản mới nhất)</option>
                   <option value="local-free">🛡️ Smart Local AI (0đ Vĩnh Viễn - Không cần API Key)</option>
                   <option value="ollama">🦙 Ollama Local LLM (0đ Tự lưu trữ - qwen2.5, llama3.2, deepseek-r1)</option>
-                  <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc - Google AI Studio)</option>
                   <option value="llama-3.3-70b-versatile">🚀 Groq Llama 3.3 70B (Free Tốc độ cao - Groq Cloud)</option>
                 </optgroup>
                 <optgroup label="🧠 DeepSeek Trả Phí (Dành cho tài khoản có sẵn key DeepSeek)">
@@ -1750,9 +1910,38 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
     </div>
   </div>
 
+  <!-- ====================================================================
+       MODAL: ENTERPRISE QA AUDIT REPORT (BÁO CÁO NGHIỆM THU 7 NHÓM LỖI A→G)
+       ==================================================================== -->
+  <div class="modal-backdrop" id="modal-qa-report">
+    <div class="modal-card" style="max-width: 1120px; max-height: 92vh;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div class="brand-logo" style="width: 28px; height: 28px; font-size: 16px; background: rgba(13,148,136,0.14); color: var(--teal);">📊</div>
+          <div>
+            <h2 style="font-size: 15px; font-weight: 800; margin: 0;">Báo Cáo Kiểm Thử Nghiệm Thu AI Chatbot (Chuẩn 7 Nhóm Lỗi A→G)</h2>
+            <p id="qa-modal-subtitle" style="font-size: 11px; color: var(--text-muted); margin: 2px 0 0 0;">Chỉ số Ảo giác • Tỉ lệ lỗi nhóm A–G • Phân mức Nghiêm trọng • So sánh kỳ trước • Khuyến nghị lỗi lặp ≥2 lần</p>
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+          <select id="qa-modal-report-select" class="select select-xs" style="max-width: 240px; font-size: 11px; font-weight: 600;"></select>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-copy-md" style="font-weight: 700;">📋 Copy Markdown</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-download-md" style="font-weight: 700; color: var(--teal);">📥 Tải .MD</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-print-report" style="font-weight: 700;">🖨️ In / PDF</button>
+          <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-delete-report" style="color: var(--danger);" title="Xóa báo cáo kỳ này">🗑️</button>
+          <button class="btn btn-secondary btn-icon btn-sm" id="btn-close-qa-report-modal">✕</button>
+        </div>
+      </div>
+
+      <div class="modal-body" id="qa-modal-report-body" style="padding: 16px 20px; overflow-y: auto;">
+        <!-- Rendered dynamically by renderFullQAReport() -->
+      </div>
+    </div>
+  </div>
+
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=3.2"></script>
+  <script src="/app.js?v=4.0"></script>
 </body>
 </html>

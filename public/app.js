@@ -10,13 +10,23 @@
   const state = {
     token: localStorage.getItem('bbh_auth_token') || null,
     user: null,
-    config: { page_id: '095817282564177', auto_wait_seconds: Number(localStorage.getItem('bbh_runner_seconds')) || 30 },
+    config: { page_id: '161229837938141', auto_wait_seconds: Number(localStorage.getItem('bbh_runner_seconds')) || 30 },
     roles: {},
     productKnowledge: { title: '', content: '' },
     promptRules: { title: '', content: '' },
+    qaDataset: { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [] },
     autoTestSuite: [],
     evaluations: [],
     chatSessions: [],
+    qaReports: [],
+    activeQaReportId: null,
+    qaStudio: {
+      plan: [],
+      isRunning: false,
+      stopRequested: false,
+      currentIndex: 0,
+      manualReplyResolver: null
+    },
     historySubtab: 'evals',
     selectedSessionId: 'live',
     users: [],
@@ -78,16 +88,27 @@
 
   // Supported AI Models & Metadata (Google Gemini Free 100%, Smart Local AI 0đ, Groq, DeepSeek)
   const MODEL_META = {
+    'gemini-2.5-flash': {
+      provider: 'gemini',
+      name: 'Google Gemini 2.5 Flash (Khuyên dùng - Chuẩn nhất)',
+      badge: '🌟 Gemini 2.5 Flash',
+      isFree: true,
+      needsKey: true,
+      keyLabel: 'Google Gemini API Key:',
+      keyPlaceholder: 'AIzaSy... (Dán Google Gemini API Key từ aistudio.google.com)',
+      helpText: 'Google AI Studio cung cấp miễn phí Gemini 2.5 Flash — đọc hiểu ngữ cảnh 3 File (Sản phẩm + Prompt + Q&A) và bắt lỗi ảo giác cực chuẩn. Lấy Key tại <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--accent); font-weight:700;">aistudio.google.com</a>.',
+      rateLimitHint: 'Gemini 2.5 Flash (Cần gắn Key)'
+    },
     'gemini-1.5-flash': {
       provider: 'gemini',
-      name: 'Google Gemini 1.5 Flash (Miễn phí 100%)',
-      badge: '🌟 Gemini 1.5 Flash (Free)',
+      name: 'Google Gemini Flash (Tự động chọn bản mới nhất)',
+      badge: '🌟 Gemini Flash (Free)',
       isFree: true,
-      needsKey: false,
-      keyLabel: 'Google Gemini API Key (Tùy chọn):',
-      keyPlaceholder: 'Đã tích hợp sẵn Key Free của hệ thống (hoặc dán Key riêng nếu có)',
-      helpText: 'Google AI Studio cung cấp 1,500 lượt gọi/ngày <b>MIỄN PHÍ</b>. Hệ thống đã tích hợp sẵn Key chạy ngay 0đ, bạn có thể tự nhập thêm Key riêng bất kỳ lúc nào tại <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--accent); font-weight:700;">aistudio.google.com</a>.',
-      rateLimitHint: 'Miễn phí 1.500 req/ngày (Có sẵn Key)'
+      needsKey: true,
+      keyLabel: 'Google Gemini API Key:',
+      keyPlaceholder: 'AIzaSy... (Dán Google Gemini API Key từ aistudio.google.com)',
+      helpText: 'Google AI Studio cung cấp miễn phí Gemini Flash. Tạo API Key tại <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--accent); font-weight:700;">aistudio.google.com</a>.',
+      rateLimitHint: 'Gemini Flash (Cần gắn Key)'
     },
     'local-free': {
       provider: 'local',
@@ -769,6 +790,42 @@
     }
   }
 
+  function saveHistoryToLocalVault(email) {
+    const targetEmail = email || (state.user && state.user.email);
+    if (!targetEmail) return;
+    try {
+      const clean = targetEmail.toLowerCase().trim();
+      const payload = {
+        evaluations: (state.evaluations || []).slice(0, 300),
+        chatSessions: (state.chatSessions || []).slice(0, 150),
+        qaReports: (state.qaReports || []).slice(0, 80),
+        qaDataset: state.qaDataset || null,
+        updated_at: new Date().toISOString()
+      };
+      localStorage.setItem('bbh_history_vault_' + clean, JSON.stringify(payload));
+    } catch (e) {
+      console.warn('[VAULT] Could not cache history vault:', e);
+    }
+  }
+
+  function getHistoryFromLocalVault(identifier) {
+    if (!identifier) return { evaluations: [], chatSessions: [], qaReports: [], qaDataset: null };
+    const clean = identifier.toLowerCase().trim();
+    try {
+      const raw = localStorage.getItem('bbh_history_vault_' + clean);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          evaluations: Array.isArray(parsed.evaluations) ? parsed.evaluations : [],
+          chatSessions: Array.isArray(parsed.chatSessions) ? parsed.chatSessions : [],
+          qaReports: Array.isArray(parsed.qaReports) ? parsed.qaReports : [],
+          qaDataset: parsed.qaDataset || null
+        };
+      }
+    } catch (e) {}
+    return { evaluations: [], chatSessions: [], qaReports: [], qaDataset: null };
+  }
+
   function getEmbedsFromLocalVault(identifier) {
     if (!identifier) return { embeds: [], active_embed_id: null };
     const clean = identifier.toLowerCase().trim();
@@ -963,7 +1020,8 @@
       el.btnAdminManage.style.display = 'none';
       if (el.headerUserRole) el.headerUserRole.style.display = 'none';
       if (el.stageEmbedBar) el.stageEmbedBar.style.display = 'none';
-      mountUserChatbox('');
+      const defaultPageId = (state.config && state.config.page_id) || '161229837938141';
+      mountUserChatbox(defaultPageId);
       restoreSavedCredentials();
       return;
     }
@@ -1191,6 +1249,10 @@
     if (!botId) return;
     try {
       const data = await api('/api/user/embeds/active', 'PATCH', { id: botId });
+      if (data.token) {
+        state.token = data.token;
+        localStorage.setItem('bbh_auth_token', data.token);
+      }
       if (data.user) {
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
@@ -1213,6 +1275,10 @@
     }
     try {
       const data = await api('/api/user/embeds', 'POST', { name, embedCode, setActive });
+      if (data.token) {
+        state.token = data.token;
+        localStorage.setItem('bbh_auth_token', data.token);
+      }
       if (data.user) {
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
@@ -1224,7 +1290,7 @@
       if (setActive) {
         mountUserChatbox(state.user.page_id);
       }
-      showToast(`✅ Đã thêm chatbot "${data.embed?.name}" thành công!`, 'success');
+      showToast(`✅ Đã thêm chatbot "${data.embed?.name}" thành công! (Đã đồng bộ Cloud & Lưu vĩnh viễn)`, 'success');
       return data.embed;
     } catch (err) {
       showToast('Lỗi thêm chatbot: ' + err.message, 'error');
@@ -1236,6 +1302,10 @@
     if (!id) return;
     try {
       const data = await api(`/api/user/embeds/${id}`, 'PATCH', { name, embedCode });
+      if (data.token) {
+        state.token = data.token;
+        localStorage.setItem('bbh_auth_token', data.token);
+      }
       if (data.user) {
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
@@ -1260,6 +1330,10 @@
     if (!confirm(`Bạn có chắc muốn xóa chatbot "${botName}" khỏi danh sách?`)) return;
     try {
       const data = await api(`/api/user/embeds/${id}`, 'DELETE');
+      if (data.token) {
+        state.token = data.token;
+        localStorage.setItem('bbh_auth_token', data.token);
+      }
       if (data.user) {
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
@@ -1681,7 +1755,12 @@
     el.file1ContentInput.value = state.productKnowledge.content || '';
     el.file2TitleInput.value = state.promptRules.title || '';
     el.file2ContentInput.value = state.promptRules.content || '';
-    const activeModel = (state.user && state.user.ai_model) || (state.config && state.config.ai_model) || 'gemini-1.5-flash';
+    const f3Title = document.getElementById('file3-title-input');
+    const f3Content = document.getElementById('file3-content-input');
+    if (f3Title) f3Title.value = (state.qaDataset && state.qaDataset.title) || 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)';
+    if (f3Content) f3Content.value = (state.qaDataset && state.qaDataset.content) || '';
+    if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
+    const activeModel = (state.user && state.user.ai_model) || (state.config && state.config.ai_model) || 'gemini-2.5-flash';
     if (el.dsModelSelect) el.dsModelSelect.value = activeModel;
     if (el.dsWaitSecondsInput) el.dsWaitSecondsInput.value = state.config.auto_wait_seconds || 30;
 
@@ -1691,6 +1770,8 @@
     });
     el.tabFile1Content.style.display = tab === 'tab-file1' ? 'block' : 'none';
     el.tabFile2Content.style.display = tab === 'tab-file2' ? 'block' : 'none';
+    const tabFile3Content = document.getElementById('tab-file3-content');
+    if (tabFile3Content) tabFile3Content.style.display = tab === 'tab-file3' ? 'block' : 'none';
     el.tabDeepseekContent.style.display = tab === 'tab-deepseek' ? 'block' : 'none';
     if (el.tabEmbedContent) el.tabEmbedContent.style.display = tab === 'tab-embed' ? 'block' : 'none';
     if (el.tabFocusTrainerContent) el.tabFocusTrainerContent.style.display = tab === 'tab-focus-trainer' ? 'block' : 'none';
@@ -1788,6 +1869,8 @@
       const tab = btn.dataset.tab;
       el.tabFile1Content.style.display = tab === 'tab-file1' ? 'block' : 'none';
       el.tabFile2Content.style.display = tab === 'tab-file2' ? 'block' : 'none';
+      const tabFile3Content = document.getElementById('tab-file3-content');
+      if (tabFile3Content) tabFile3Content.style.display = tab === 'tab-file3' ? 'block' : 'none';
       el.tabDeepseekContent.style.display = tab === 'tab-deepseek' ? 'block' : 'none';
       if (el.tabEmbedContent) el.tabEmbedContent.style.display = tab === 'tab-embed' ? 'block' : 'none';
       if (el.tabFocusTrainerContent) el.tabFocusTrainerContent.style.display = tab === 'tab-focus-trainer' ? 'block' : 'none';
@@ -2454,25 +2537,33 @@
         content: el.file2ContentInput.value.trim()
       });
       state.promptRules = data.promptRules;
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
       showToast(data.message, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }
   });
 
-  // Reset Default Files
+  // Reset Default Files (All 3 Files: Sản phẩm + Prompt + Q&A)
   el.btnResetDefaultFiles.addEventListener('click', async () => {
-    if (confirm('Khôi phục 2 file mẫu chuẩn Bongbongchat.vn?')) {
+    if (confirm('Khôi phục cả 3 file mẫu chuẩn (Sản phẩm, Prompt & Q&A) Bongbongchat.vn?')) {
       try {
         const data = await api('/api/training-files/reset-default', 'POST');
         state.productKnowledge = data.productKnowledge;
         state.promptRules = data.promptRules;
+        if (data.qaDataset) state.qaDataset = data.qaDataset;
         state.autoTestSuite = data.autoTestSuite;
         el.file1TitleInput.value = state.productKnowledge.title;
         el.file1ContentInput.value = state.productKnowledge.content;
         el.file2TitleInput.value = state.promptRules.title;
         el.file2ContentInput.value = state.promptRules.content;
-        showToast('Đã khôi phục 2 file training mẫu chuẩn!', 'success');
+        const f3Title = document.getElementById('file3-title-input');
+        const f3Content = document.getElementById('file3-content-input');
+        if (f3Title && state.qaDataset) f3Title.value = state.qaDataset.title || '';
+        if (f3Content && state.qaDataset) f3Content.value = state.qaDataset.content || '';
+        saveHistoryToLocalVault();
+        if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+        showToast('Đã khôi phục đủ 3 file mẫu chuẩn (Sản phẩm + Prompt + Q&A)!', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -2673,34 +2764,45 @@
   // MODE NAVIGATION & CLEAN TABS
   // ==========================================================================
 
-  // Left Panel View Switcher (Manual vs Agent)
-  if (el.tabBtnManual && el.tabBtnAgent) {
-    el.tabBtnManual.addEventListener('click', () => {
-      el.tabBtnManual.classList.add('active');
-      el.tabBtnAgent.classList.remove('active');
-      el.viewManualQa.style.display = 'block';
-      el.viewAgentQa.style.display = 'none';
-    });
-
-    el.tabBtnAgent.addEventListener('click', () => {
-      el.tabBtnAgent.classList.add('active');
-      el.tabBtnManual.classList.remove('active');
-      el.viewManualQa.style.display = 'none';
-      el.viewAgentQa.style.display = 'block';
-    });
+  // Left Panel View Switcher (QA Gemini Studio vs Manual vs Agent)
+  function switchLeftView(viewKey) {
+    const btnQa = document.getElementById('tab-btn-qa-studio');
+    const viewQa = document.getElementById('view-qa-studio');
+    if (btnQa) btnQa.classList.toggle('active', viewKey === 'qa-studio');
+    if (el.tabBtnManual) el.tabBtnManual.classList.toggle('active', viewKey === 'manual');
+    if (el.tabBtnAgent) el.tabBtnAgent.classList.toggle('active', viewKey === 'agent');
+    if (viewQa) viewQa.style.display = viewKey === 'qa-studio' ? 'block' : 'none';
+    if (el.viewManualQa) el.viewManualQa.style.display = viewKey === 'manual' ? 'block' : 'none';
+    if (el.viewAgentQa) el.viewAgentQa.style.display = viewKey === 'agent' ? 'block' : 'none';
+    if (viewKey === 'qa-studio' && typeof updateQaContextReadiness === 'function') {
+      updateQaContextReadiness();
+    }
   }
 
-  // Right Panel Tab Switcher (Eval vs Transcript vs History)
+  const tabBtnQaStudio = document.getElementById('tab-btn-qa-studio');
+  if (tabBtnQaStudio) tabBtnQaStudio.addEventListener('click', () => switchLeftView('qa-studio'));
+  if (el.tabBtnManual) el.tabBtnManual.addEventListener('click', () => switchLeftView('manual'));
+  if (el.tabBtnAgent) el.tabBtnAgent.addEventListener('click', () => switchLeftView('agent'));
+
+  // Right Panel Tab Switcher (Eval vs QA Report vs Transcript vs History)
   function switchRightTab(tabKey) {
-    [el.rtabEval, el.rtabTranscript, el.rtabHistory].forEach(btn => {
+    const rtabQareport = document.getElementById('rtab-qareport');
+    const paneQareport = document.getElementById('pane-qareport');
+    [el.rtabEval, rtabQareport, el.rtabTranscript, el.rtabHistory].forEach(btn => {
       if (btn) btn.classList.toggle('active', btn.dataset.tab === tabKey);
     });
     if (el.paneEval) el.paneEval.style.display = tabKey === 'eval' ? 'block' : 'none';
+    if (paneQareport) paneQareport.style.display = tabKey === 'qareport' ? 'block' : 'none';
     if (el.paneTranscript) el.paneTranscript.style.display = tabKey === 'transcript' ? 'block' : 'none';
     if (el.paneHistory) el.paneHistory.style.display = tabKey === 'history' ? 'block' : 'none';
+    if (tabKey === 'qareport' && typeof renderQAReportSidebar === 'function') {
+      renderQAReportSidebar();
+    }
   }
 
   if (el.rtabEval) el.rtabEval.addEventListener('click', () => switchRightTab('eval'));
+  const rtabQareportBtn = document.getElementById('rtab-qareport');
+  if (rtabQareportBtn) rtabQareportBtn.addEventListener('click', () => switchRightTab('qareport'));
   if (el.rtabTranscript) el.rtabTranscript.addEventListener('click', () => switchRightTab('transcript'));
   if (el.rtabHistory) el.rtabHistory.addEventListener('click', () => switchRightTab('history'));
 
@@ -5981,43 +6083,93 @@
   async function loadWorkspace() {
     try {
       const data = await api('/api/workspace');
+      if (data.token) {
+        state.token = data.token;
+        localStorage.setItem('bbh_auth_token', data.token);
+      }
       state.user = data.user;
       state.config = data.config;
       state.roles = data.roles;
-      state.productKnowledge = data.productKnowledge;
-      state.promptRules = data.promptRules;
-      state.autoTestSuite = data.autoTestSuite;
+      state.productKnowledge = data.productKnowledge || { title: '', content: '' };
+      state.promptRules = data.promptRules || { title: '', content: '' };
+      state.qaDataset = data.qaDataset || { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [] };
+      state.autoTestSuite = data.autoTestSuite || [];
       state.evaluations = data.evaluations || [];
       state.chatSessions = data.chat_sessions || [];
-      state.users = data.users;
+      state.qaReports = data.qa_reports || [];
+      state.users = data.users || [];
 
-      // Master Vault reconciliation for Chatbots
+      const deletedSet = new Set(Array.isArray(data.deleted_ids) ? data.deleted_ids : []);
+
+      // Master Vault reconciliation for Chatbots + Evaluations + Chat Sessions + QA Reports + File 3 Q&A
+      // Guarantees newly created chatbots and history NEVER disappear across page reloads or Vercel cold starts!
       if (state.user && state.user.email) {
-        const localVault = getEmbedsFromLocalVault(state.user.email);
+        const localEmbedVault = getEmbedsFromLocalVault(state.user.email);
+        const localHistVault = getHistoryFromLocalVault(state.user.email);
+
         const serverEmbeds = state.user.embed_list || [];
-        const mergedMap = new Map();
-        serverEmbeds.forEach(b => {
-          if (b && (b.id || b.page_id)) mergedMap.set(b.id || b.page_id, b);
+        const missingEmbeds = (localEmbedVault.embeds || []).filter(b => {
+          if (!b || (!b.id && !b.page_id)) return false;
+          if (b.id && deletedSet.has(String(b.id))) return false;
+          return !serverEmbeds.some(sb => (b.id && sb.id === b.id) || (b.page_id && sb.page_id === b.page_id));
         });
-        let hasNewFromClient = false;
-        (localVault.embeds || []).forEach(b => {
-          if (b && (b.id || b.page_id)) {
-            const key = b.id || b.page_id;
-            if (!mergedMap.has(key)) {
-              mergedMap.set(key, b);
-              hasNewFromClient = true;
+
+        const missingEvals = (localHistVault.evaluations || []).filter(ev =>
+          ev && ev.id && !deletedSet.has(String(ev.id)) && !state.evaluations.some(se => se.id === ev.id)
+        );
+        const missingSessions = (localHistVault.chatSessions || []).filter(s =>
+          s && s.id && !deletedSet.has(String(s.id)) && !state.chatSessions.some(ss => ss.id === s.id)
+        );
+        const missingReports = (localHistVault.qaReports || []).filter(r =>
+          r && r.id && !deletedSet.has(String(r.id)) && !state.qaReports.some(sr => sr.id === r.id)
+        );
+        const needQaDatasetRestore = Boolean(localHistVault.qaDataset?.content && !state.qaDataset?.content);
+        const needActiveEmbedRestore = Boolean(
+          localEmbedVault.active_embed_id &&
+          !deletedSet.has(String(localEmbedVault.active_embed_id)) &&
+          localEmbedVault.active_embed_id !== state.user.active_embed_id &&
+          (missingEmbeds.length > 0 || (localEmbedVault.updated_at && (!state.user.updated_at || new Date(localEmbedVault.updated_at) > new Date(state.user.updated_at))))
+        );
+
+        if (missingEmbeds.length > 0 || missingEvals.length > 0 || missingSessions.length > 0 || missingReports.length > 0 || needQaDatasetRestore || needActiveEmbedRestore) {
+          try {
+            const rec = await api('/api/workspace/reconcile', 'POST', {
+              embeds: localEmbedVault.embeds || [],
+              active_embed_id: needActiveEmbedRestore ? localEmbedVault.active_embed_id : state.user.active_embed_id,
+              vault_updated_at: localEmbedVault.updated_at || null,
+              evaluations: missingEvals,
+              chat_sessions: missingSessions,
+              qa_reports: missingReports,
+              qaDataset: needQaDatasetRestore ? localHistVault.qaDataset : null
+            });
+            if (rec && rec.ok) {
+              if (rec.token) {
+                state.token = rec.token;
+                localStorage.setItem('bbh_auth_token', rec.token);
+              }
+              if (rec.user) state.user = rec.user;
+              if (rec.voucher && rec.user) saveAccountToVault(rec.user, rec.voucher);
+              if (Array.isArray(rec.evaluations)) state.evaluations = rec.evaluations;
+              if (Array.isArray(rec.chat_sessions)) state.chatSessions = rec.chat_sessions;
+              if (Array.isArray(rec.qa_reports)) state.qaReports = rec.qa_reports;
+              if (needQaDatasetRestore && localHistVault.qaDataset) state.qaDataset = localHistVault.qaDataset;
             }
+          } catch (recErr) {
+            console.warn('[VAULT] Reconcile notice:', recErr.message);
+            if (missingEmbeds.length > 0) state.user.embed_list = [...serverEmbeds, ...missingEmbeds];
+            if (missingEvals.length > 0) state.evaluations = [...missingEvals, ...state.evaluations];
+            if (missingSessions.length > 0) state.chatSessions = [...missingSessions, ...state.chatSessions];
+            if (missingReports.length > 0) state.qaReports = [...missingReports, ...state.qaReports];
           }
-        });
-        const reconciledList = Array.from(mergedMap.values());
-        if (hasNewFromClient && reconciledList.length > serverEmbeds.length) {
-          state.user.embed_list = reconciledList;
-          saveEmbedsToLocalVault(state.user.email, reconciledList, state.user.active_embed_id);
-          // Sync merged list to server in background
-          api('/api/user/config', 'PATCH', { embed_list: reconciledList }).catch(e => console.warn('[SYNC] Auto-sync embeds failed:', e));
-        } else {
-          saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
+
+        // Persist authoritative reconciled state into client vaults
+        saveEmbedsToLocalVault(state.user.email, state.user.embed_list || [], state.user.active_embed_id);
+        saveHistoryToLocalVault(state.user.email);
+      }
+
+      if (!state.activeQaReportId && state.qaReports.length > 0) {
+        state.activeQaReportId = state.qaReports[0].id;
       }
 
       applyAuthState();
@@ -6028,6 +6180,8 @@
       renderEvaluations();
       renderChatSessions();
       updateMetrics();
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+      if (typeof renderQAReportSidebar === 'function') renderQAReportSidebar();
     } catch (err) {
       console.warn('[APP] Could not load workspace:', err);
       loadMultiFlowChecklist();
@@ -6043,8 +6197,9 @@
       const boot = await api('/api/bootstrap');
       state.config = boot.config;
       state.roles = boot.roles;
-      state.productKnowledge = boot.productKnowledge;
-      state.promptRules = boot.promptRules;
+      state.productKnowledge = boot.productKnowledge || { title: '', content: '' };
+      state.promptRules = boot.promptRules || { title: '', content: '' };
+      if (boot.qaDataset) state.qaDataset = { ...state.qaDataset, ...boot.qaDataset };
       if (el.headerPageIdBadge) el.headerPageIdBadge.textContent = 'Chưa nạp';
 
       syncRunnerPreferences();
@@ -6056,9 +6211,7 @@
 
       if (boot.currentUser) {
         state.user = boot.currentUser;
-        if (state.user && Array.isArray(state.user.embed_list)) {
-          saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
-        }
+        // IMPORTANT: Do NOT overwrite local embed vault here before loadWorkspace() reconciles!
         await loadWorkspace();
         setTimeout(() => { toggleChatbox(true); }, 750);
       } else {
@@ -6672,5 +6825,1329 @@
       }
     });
   }
+
+  // ============================================================================
+  // ENTERPRISE QA TESTER STUDIO (FILE 3 Q&A + GEMINI AUTO-QA + 7-GROUP REPORT)
+  // ============================================================================
+
+  const QA_GROUPS_LABELS = {
+    A: 'A. Ảo giác',
+    B: 'B. Sai kịch bản',
+    C: 'C. Sai thông tin chốt đơn',
+    D: 'D. Không trả lời được / Lặp',
+    E: 'E. Giọng điệu',
+    F: 'F. Leo thang sai',
+    G: 'G. Lỗi kỹ thuật'
+  };
+
+  const QA_SEV_LABELS = {
+    critical: 'Nghiêm trọng',
+    major: 'Lớn',
+    medium: 'Trung bình',
+    minor: 'Nhỏ',
+    none: 'Không lỗi'
+  };
+
+  const qaEl = {
+    geminiStatusPill: document.getElementById('qa-gemini-status-pill'),
+    quickGeminiKey: document.getElementById('qa-quick-gemini-key'),
+    btnSaveGeminiKey: document.getElementById('btn-qa-save-gemini-key'),
+    btnOpenFile3: document.getElementById('btn-qa-open-file3'),
+    pillF1: document.getElementById('qa-pill-file1'),
+    pillF2: document.getElementById('qa-pill-file2'),
+    pillF3: document.getElementById('qa-pill-file3'),
+    pillF1Len: document.getElementById('qa-pill-f1-len'),
+    pillF2Len: document.getElementById('qa-pill-f2-len'),
+    pillF3Len: document.getElementById('qa-pill-f3-len'),
+    planCountBadge: document.getElementById('qa-plan-count-badge'),
+    sampleCountSelect: document.getElementById('qa-sample-count-select'),
+    maxWaitSec: document.getElementById('qa-max-wait-sec'),
+    autoResetCase: document.getElementById('qa-auto-reset-case'),
+    btnGeneratePlan: document.getElementById('btn-qa-generate-plan'),
+    btnRunAll: document.getElementById('btn-qa-run-all'),
+    btnStopRun: document.getElementById('btn-qa-stop-run'),
+    btnCompileNow: document.getElementById('btn-qa-compile-now'),
+    runProgressBox: document.getElementById('qa-running-progress-box'),
+    runStatusText: document.getElementById('qa-run-status-text'),
+    runStepBadge: document.getElementById('qa-run-step-badge'),
+    runProgressBar: document.getElementById('qa-run-progress-bar'),
+    manualBotReplyInput: document.getElementById('qa-manual-bot-reply-input'),
+    btnSubmitManualReply: document.getElementById('btn-qa-submit-manual-reply'),
+    planCasesList: document.getElementById('qa-plan-cases-list'),
+
+    // File 3 Q&A modal controls
+    btnUploadFile3: document.getElementById('btn-upload-file3'),
+    uploadFile3Input: document.getElementById('upload-file3-input'),
+    file3AppendMode: document.getElementById('file3-append-mode'),
+    file3UploadedBar: document.getElementById('file3-uploaded-files-bar'),
+    file3QuickQ: document.getElementById('file3-quick-q'),
+    file3QuickA: document.getElementById('file3-quick-a'),
+    btnFile3AddPair: document.getElementById('btn-file3-add-pair'),
+    formFile3Save: document.getElementById('form-file3-save'),
+    file3TitleInput: document.getElementById('file3-title-input'),
+    file3ContentInput: document.getElementById('file3-content-input'),
+    btnClearFile3: document.getElementById('btn-clear-file3'),
+
+    // Right sidebar & Full QA Report Modal
+    reportHistorySelect: document.getElementById('qa-report-history-select'),
+    btnOpenFullReport: document.getElementById('btn-open-full-qa-report'),
+    btnCompileFromEvals: document.getElementById('btn-compile-from-evals'),
+    sidebarSummary: document.getElementById('qa-report-sidebar-summary'),
+    modalQaReport: document.getElementById('modal-qa-report'),
+    modalSubtitle: document.getElementById('qa-modal-subtitle'),
+    modalReportSelect: document.getElementById('qa-modal-report-select'),
+    btnCopyMd: document.getElementById('btn-qa-copy-md'),
+    btnDownloadMd: document.getElementById('btn-qa-download-md'),
+    btnPrintReport: document.getElementById('btn-qa-print-report'),
+    btnDeleteReport: document.getElementById('btn-qa-delete-report'),
+    btnCloseQaReportModal: document.getElementById('btn-close-qa-report-modal'),
+    modalReportBody: document.getElementById('qa-modal-report-body')
+  };
+
+  function formatCharCount(len) {
+    if (!len) return 'Trống';
+    if (len >= 1000) return (len / 1000).toFixed(1) + 'k';
+    return len + ' kt';
+  }
+
+  function renderFile3UploadedBadges() {
+    if (!qaEl.file3UploadedBar) return;
+    const files = (state.qaDataset && Array.isArray(state.qaDataset.files)) ? state.qaDataset.files : [];
+    if (files.length === 0) {
+      qaEl.file3UploadedBar.style.display = 'none';
+      return;
+    }
+    qaEl.file3UploadedBar.style.display = 'flex';
+    qaEl.file3UploadedBar.innerHTML = '<span style="font-weight:700;color:var(--text-secondary);">📎 Đã nạp:</span> ' +
+      files.map(f => `<span class="mono-badge" style="background:rgba(13,148,136,0.12);color:var(--teal);">${escapeHtml(f.name || f)}</span>`).join(' ');
+  }
+
+  function updateQaContextReadiness() {
+    const f1Len = (state.productKnowledge?.content || '').trim().length;
+    const f2Len = (state.promptRules?.content || '').trim().length;
+    const f3Len = (state.qaDataset?.content || '').trim().length;
+
+    if (qaEl.pillF1Len) qaEl.pillF1Len.textContent = formatCharCount(f1Len);
+    if (qaEl.pillF2Len) qaEl.pillF2Len.textContent = formatCharCount(f2Len);
+    if (qaEl.pillF3Len) qaEl.pillF3Len.textContent = formatCharCount(f3Len);
+
+    if (qaEl.pillF1) qaEl.pillF1.classList.toggle('has-data', f1Len > 0);
+    if (qaEl.pillF2) qaEl.pillF2.classList.toggle('has-data', f2Len > 0);
+    if (qaEl.pillF3) qaEl.pillF3.classList.toggle('has-data', f3Len > 0);
+
+    if (qaEl.geminiStatusPill) {
+      const hasGem = Boolean(state.user?.has_gemini_key || state.user?.has_ai_key || state.config?.has_ai_key);
+      const masked = state.user?.masked_gemini_key || state.user?.masked_ai_key || state.config?.masked_ai_key || '';
+      if (hasGem && masked) {
+        qaEl.geminiStatusPill.textContent = `🟢 Đã gắn (${masked})`;
+        qaEl.geminiStatusPill.classList.remove('off');
+        qaEl.geminiStatusPill.classList.add('on');
+      } else {
+        qaEl.geminiStatusPill.textContent = '⚪ Chưa gắn Gemini Key';
+        qaEl.geminiStatusPill.classList.remove('on');
+        qaEl.geminiStatusPill.classList.add('off');
+      }
+    }
+  }
+
+  // Context pill quick launchers
+  if (qaEl.pillF1) qaEl.pillF1.addEventListener('click', () => openTrainingModal('tab-file1'));
+  if (qaEl.pillF2) qaEl.pillF2.addEventListener('click', () => openTrainingModal('tab-file2'));
+  if (qaEl.pillF3) qaEl.pillF3.addEventListener('click', () => openTrainingModal('tab-file3'));
+  if (qaEl.btnOpenFile3) qaEl.btnOpenFile3.addEventListener('click', () => openTrainingModal('tab-file3'));
+
+  // ---- File 3 Q&A Multi-File Upload & Save ----
+  if (qaEl.btnUploadFile3 && qaEl.uploadFile3Input) {
+    qaEl.btnUploadFile3.addEventListener('click', () => qaEl.uploadFile3Input.click());
+    qaEl.uploadFile3Input.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const append = qaEl.file3AppendMode ? qaEl.file3AppendMode.checked : true;
+      let combinedNewText = '';
+      const addedFileMeta = [];
+
+      for (const file of files) {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        try {
+          if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
+            const buf = await file.arrayBuffer();
+            const wb = XLSX.read(buf, { type: 'array' });
+            let sheetText = `### FILE Q&A: ${file.name}\n`;
+            wb.SheetNames.forEach(sName => {
+              const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1 });
+              rows.forEach((row, rIdx) => {
+                const cells = (row || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean);
+                if (cells.length >= 2) {
+                  if (rIdx === 0 && /^(stt|câu hỏi|question|q)$/i.test(cells[0])) return;
+                  const q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
+                  const a = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[2] : cells[1];
+                  sheetText += `Q: ${q}\nA: ${a}\n\n`;
+                } else if (cells.length === 1) {
+                  sheetText += cells[0] + '\n';
+                }
+              });
+            });
+            combinedNewText += (combinedNewText ? '\n\n' : '') + sheetText.trim();
+          } else {
+            const rawText = await file.text();
+            combinedNewText += (combinedNewText ? '\n\n' : '') + `### FILE Q&A: ${file.name}\n` + rawText.trim();
+          }
+          addedFileMeta.push({ name: file.name, added_at: new Date().toISOString() });
+        } catch (err) {
+          showToast(`Không đọc được file "${file.name}": ${err.message}`, 'error');
+        }
+      }
+
+      if (combinedNewText && qaEl.file3ContentInput) {
+        const existingVal = qaEl.file3ContentInput.value.trim();
+        qaEl.file3ContentInput.value = (append && existingVal)
+          ? (existingVal + '\n\n' + combinedNewText)
+          : combinedNewText;
+        if (!state.qaDataset) state.qaDataset = { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [] };
+        state.qaDataset.files = append
+          ? [...(state.qaDataset.files || []), ...addedFileMeta]
+          : addedFileMeta;
+        renderFile3UploadedBadges();
+        showToast(`✅ Đã đọc ${files.length} file Q&A! Bấm "💾 Lưu File 3 Q&A" để lưu lên Cloud.`, 'success');
+      }
+      qaEl.uploadFile3Input.value = '';
+    });
+  }
+
+  if (qaEl.btnFile3AddPair) {
+    qaEl.btnFile3AddPair.addEventListener('click', () => {
+      const q = qaEl.file3QuickQ ? qaEl.file3QuickQ.value.trim() : '';
+      const a = qaEl.file3QuickA ? qaEl.file3QuickA.value.trim() : '';
+      if (!q || !a) {
+        showToast('Vui lòng nhập cả Câu hỏi (Q) và Đáp án chuẩn (A).', 'warning');
+        return;
+      }
+      if (qaEl.file3ContentInput) {
+        const cur = qaEl.file3ContentInput.value.trim();
+        const block = `Q: ${q}\nA: ${a}`;
+        qaEl.file3ContentInput.value = cur ? (cur + '\n\n' + block) : block;
+      }
+      if (qaEl.file3QuickQ) qaEl.file3QuickQ.value = '';
+      if (qaEl.file3QuickA) qaEl.file3QuickA.value = '';
+      showToast('➕ Đã thêm cặp Q&A vào File 3! Bấm "Lưu File 3 Q&A" để đồng bộ.', 'success');
+    });
+  }
+
+  if (qaEl.btnClearFile3) {
+    qaEl.btnClearFile3.addEventListener('click', () => {
+      if (confirm('Làm trắng toàn bộ nội dung File 3 Q&A?')) {
+        if (qaEl.file3ContentInput) qaEl.file3ContentInput.value = '';
+        if (state.qaDataset) state.qaDataset.files = [];
+        renderFile3UploadedBadges();
+        showToast('Đã làm trắng File 3. Bấm "Lưu File 3 Q&A" để xác nhận.', 'info');
+      }
+    });
+  }
+
+  if (qaEl.formFile3Save) {
+    qaEl.formFile3Save.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const data = await api('/api/training-files/qa-dataset', 'POST', {
+          title: qaEl.file3TitleInput ? qaEl.file3TitleInput.value.trim() : 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)',
+          content: qaEl.file3ContentInput ? qaEl.file3ContentInput.value.trim() : '',
+          files: state.qaDataset?.files || []
+        });
+        state.qaDataset = data.qaDataset;
+        saveHistoryToLocalVault();
+        updateQaContextReadiness();
+        renderFile3UploadedBadges();
+        showToast(data.message || 'Đã lưu File 3 Q&A thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi lưu File 3 Q&A: ' + err.message, 'error');
+      }
+    });
+  }
+
+  // ---- 1-Click Quick Attach Gemini API Key ----
+  if (qaEl.btnSaveGeminiKey) {
+    qaEl.btnSaveGeminiKey.addEventListener('click', async () => {
+      const rawKey = qaEl.quickGeminiKey ? qaEl.quickGeminiKey.value.trim() : '';
+      if (!rawKey) {
+        showToast('Vui lòng dán Google Gemini API Key (AIzaSy...) vào ô nhập.', 'warning');
+        if (qaEl.quickGeminiKey) qaEl.quickGeminiKey.focus();
+        return;
+      }
+      qaEl.btnSaveGeminiKey.disabled = true;
+      qaEl.btnSaveGeminiKey.textContent = '⏳ Đang test...';
+      try {
+        const res = await api('/api/ai/quick-key', 'POST', { apiKey: rawKey, model: 'gemini-2.5-flash' });
+        if (res.token) {
+          state.token = res.token;
+          localStorage.setItem('bbh_auth_token', res.token);
+        }
+        if (res.user) state.user = res.user;
+        if (state.config) {
+          state.config.ai_model = res.model || 'gemini-2.5-flash';
+          state.config.has_ai_key = true;
+          state.config.masked_ai_key = res.masked_key || '';
+        }
+        if (qaEl.quickGeminiKey) qaEl.quickGeminiKey.value = '';
+        applyAuthState();
+        updateQaContextReadiness();
+        showToast(res.message || '🟢 Kết nối Gemini API Key thành công!', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        qaEl.btnSaveGeminiKey.disabled = false;
+        qaEl.btnSaveGeminiKey.textContent = '⚡ Gắn & Test';
+      }
+    });
+  }
+
+  // ---- Render QA Plan Cases List ----
+  function renderQaPlanCases() {
+    if (!qaEl.planCasesList) return;
+    const plan = state.qaStudio.plan || [];
+    if (qaEl.planCountBadge) qaEl.planCountBadge.textContent = `${plan.length} ca`;
+
+    if (plan.length === 0) {
+      qaEl.planCasesList.innerHTML = `
+        <div style="text-align: center; padding: 16px 10px; font-size: 11px; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: 8px;">
+          Bấm <b>"✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test"</b> để Gemini đọc File 1 (Sản phẩm), File 2 (Prompt), File 3 (Q&amp;A) và tạo bộ ca kiểm thử thực chiến.
+        </div>`;
+      return;
+    }
+
+    qaEl.planCasesList.innerHTML = plan.map((c, idx) => {
+      const ev = c.evaluation;
+      let statusClass = '';
+      let statusBadge = '<span class="mono-badge" style="font-size:9px;">⏳ Chờ rà</span>';
+      if (c._status === 'running') {
+        statusClass = 'is-running';
+        statusBadge = '<span class="mono-badge" style="background:rgba(13,148,136,0.16);color:var(--teal);font-size:9px;">⚡ Đang test...</span>';
+      } else if (ev) {
+        if (ev.verdict === 'pass') {
+          statusClass = 'is-pass';
+          statusBadge = '<span class="qa-sev-badge sev-none">✅ Đạt</span>';
+        } else if (ev.verdict === 'warning') {
+          statusClass = 'is-warning';
+          statusBadge = `<span class="qa-sev-badge sev-${ev.severity || 'minor'}">⚠️ ${QA_SEV_LABELS[ev.severity] || 'Cảnh báo'}</span>`;
+        } else {
+          statusClass = 'is-fail';
+          statusBadge = `<span class="qa-sev-badge sev-${ev.severity || 'major'}">❌ ${QA_SEV_LABELS[ev.severity] || 'Lỗi'}</span>`;
+        }
+      }
+
+      const errGroupPills = ev && Array.isArray(ev.error_groups) && ev.error_groups.length > 0
+        ? ev.error_groups.map(g => `<span class="qa-group-pill grp-${g}">${escapeHtml(QA_GROUPS_LABELS[g] || g)}</span>`).join(' ')
+        : '';
+
+      return `
+        <div class="qa-case-card ${statusClass}" data-qa-idx="${idx}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
+              <span class="qa-group-pill grp-${escapeHtml(c.target_group || 'A')}">[${escapeHtml(c.target_group || 'A')}]</span>
+              <span style="font-size:11px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1}. ${escapeHtml(c.case_title || 'Ca kiểm thử')}</span>
+            </div>
+            ${statusBadge}
+          </div>
+          <div style="font-size:10.5px;color:var(--text-primary);background:var(--bg-panel);padding:5px 7px;border-radius:6px;line-height:1.35;">
+            <b>Hỏi:</b> ${escapeHtml(c.question || '')}
+          </div>
+          ${c.bot_response ? `
+            <div style="font-size:10px;color:var(--text-secondary);background:rgba(13,148,136,0.05);padding:4px 7px;border-radius:5px;line-height:1.35;border-left:2px solid var(--teal);">
+              <b>Bot trả lời:</b> ${escapeHtml(c.bot_response.slice(0, 180))}${c.bot_response.length > 180 ? '...' : ''}
+            </div>
+          ` : ''}
+          ${ev ? `
+            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px;">
+              ${ev.is_hallucination ? '<span class="qa-group-pill grp-A">🚨 ẢO GIÁC</span>' : ''}
+              ${errGroupPills}
+            </div>
+            <div style="font-size:10px;color:var(--text-secondary);line-height:1.35;">${escapeHtml(ev.reason || '')}</div>
+          ` : ''}
+          <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:2px;">
+            <button type="button" class="btn btn-secondary btn-xs btn-qa-run-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">▶️ Chạy ca này</button>
+            <button type="button" class="btn btn-secondary btn-xs btn-qa-paste-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">📋 Dán reply &amp; Chấm</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    qaEl.planCasesList.querySelectorAll('.btn-qa-run-single').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        if (!isNaN(idx) && !state.qaStudio.isRunning) {
+          await executeSingleQaCase(idx);
+        }
+      });
+    });
+
+    qaEl.planCasesList.querySelectorAll('.btn-qa-paste-single').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        if (isNaN(idx)) return;
+        let replyText = '';
+        try { replyText = await navigator.clipboard.readText(); } catch (e) {}
+        replyText = prompt(`Dán câu trả lời thực tế của Bot cho ca #${idx + 1}:`, replyText || '');
+        if (!replyText || !replyText.trim()) return;
+        await evaluateSingleQaCaseWithReply(idx, [replyText.trim()]);
+      });
+    });
+  }
+
+  // ---- Step 1: Generate QA Test Plan from 3 Files ----
+  if (qaEl.btnGeneratePlan) {
+    qaEl.btnGeneratePlan.addEventListener('click', async () => {
+      const f1 = (state.productKnowledge?.content || '').trim();
+      const f2 = (state.promptRules?.content || '').trim();
+      const f3 = (state.qaDataset?.content || '').trim();
+
+      if (!f1 && !f2 && !f3) {
+        showToast('Cả 3 File (Sản phẩm, Prompt, Q&A) đều đang trống! Hãy nạp ít nhất 1 file trước.', 'warning');
+        openTrainingModal('tab-file3');
+        return;
+      }
+
+      const count = parseInt(qaEl.sampleCountSelect?.value || '8', 10) || 8;
+      qaEl.btnGeneratePlan.disabled = true;
+      qaEl.btnGeneratePlan.innerHTML = '<span>⏳ Gemini đang đọc 3 File &amp; dựng bộ câu hỏi...</span>';
+      try {
+        const res = await api('/api/qa-tester/generate-plan', 'POST', {
+          count,
+          productKnowledge: f1,
+          promptRules: f2,
+          qaDataset: f3
+        });
+        state.qaStudio.plan = (res.cases || []).map(c => ({
+          ...c,
+          _status: 'pending',
+          bot_response: '',
+          bot_replies: [],
+          evaluation: null
+        }));
+        renderQaPlanCases();
+        showToast(res.message || `Đã sinh ${state.qaStudio.plan.length} ca kiểm thử!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        qaEl.btnGeneratePlan.disabled = false;
+        qaEl.btnGeneratePlan.innerHTML = '<span>✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test (Gemini)</span>';
+      }
+    });
+  }
+
+  // ---- Auto-Read Real Botbanhang Reply Helper ----
+  async function waitForLiveBotReply(pageId, sentAtTs, maxWaitSec = 22) {
+    const startTs = Date.now();
+    const deadline = startTs + (maxWaitSec * 1000);
+    let lastCount = 0;
+    let stableTicks = 0;
+    let latestReplies = [];
+
+    return new Promise((resolve) => {
+      let finished = false;
+      const done = (replies) => {
+        if (finished) return;
+        finished = true;
+        state.qaStudio.manualReplyResolver = null;
+        resolve(replies);
+      };
+
+      // Allow user to override immediately via manual paste input
+      state.qaStudio.manualReplyResolver = (manualText) => {
+        done(manualText ? [manualText] : []);
+      };
+
+      const poll = async () => {
+        if (finished) return;
+        if (state.qaStudio.stopRequested) return done(latestReplies);
+
+        const cid = state.clientId && state.clientId !== 'Chưa khởi tạo' ? state.clientId : '';
+        if (pageId && cid) {
+          try {
+            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}`, 'GET');
+            if (res && res.ok && Array.isArray(res.botReplies) && res.botReplies.length > 0) {
+              latestReplies = res.botReplies.map(b => b.text).filter(Boolean);
+              if (latestReplies.length === lastCount) {
+                stableTicks++;
+                if (stableTicks >= 1) {
+                  // Bot finished sending bubbles!
+                  return done(latestReplies);
+                }
+              } else {
+                lastCount = latestReplies.length;
+                stableTicks = 0;
+              }
+            }
+          } catch (e) {}
+        }
+
+        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (qaEl.runStatusText && !finished) {
+          qaEl.runStatusText.textContent = latestReplies.length > 0
+            ? `📩 Đã bắt được ${latestReplies.length} câu trả lời Bot, đang chờ hoàn tất...`
+            : `⏳ Đang chờ Botbanhang phản hồi (${remaining}s)...`;
+        }
+
+        if (Date.now() >= deadline) {
+          return done(latestReplies);
+        }
+        setTimeout(poll, 2200);
+      };
+
+      setTimeout(poll, 2600);
+    });
+  }
+
+  if (qaEl.btnSubmitManualReply) {
+    qaEl.btnSubmitManualReply.addEventListener('click', () => {
+      const txt = qaEl.manualBotReplyInput ? qaEl.manualBotReplyInput.value.trim() : '';
+      if (!txt) {
+        showToast('Hãy dán câu trả lời của Bot vào ô trước khi bấm Chấm ngay.', 'warning');
+        return;
+      }
+      if (qaEl.manualBotReplyInput) qaEl.manualBotReplyInput.value = '';
+      if (typeof state.qaStudio.manualReplyResolver === 'function') {
+        state.qaStudio.manualReplyResolver(txt);
+      }
+    });
+  }
+
+  async function evaluateSingleQaCaseWithReply(idx, botRepliesList) {
+    const item = state.qaStudio.plan[idx];
+    if (!item) return null;
+    item._status = 'running';
+    item.bot_replies = Array.isArray(botRepliesList) ? botRepliesList : (botRepliesList ? [String(botRepliesList)] : []);
+    item.bot_response = item.bot_replies.join('\n');
+    renderQaPlanCases();
+
+    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🧠 Gemini đang chấm điểm ca #${idx + 1} (Ảo giác + 7 nhóm A→G)...`;
+    try {
+      const res = await api('/api/qa-tester/evaluate-item', 'POST', {
+        testCase: item,
+        botReplies: item.bot_replies,
+        pageId: state.user?.page_id || state.config?.page_id || '',
+        clientId: state.clientId || 'qa_studio'
+      });
+      item.evaluation = res.evaluation;
+      item._status = 'done';
+      if (res.record) {
+        state.evaluations.unshift(res.record);
+        saveHistoryToLocalVault();
+        renderEvaluations();
+        updateMetrics();
+      }
+      renderQaPlanCases();
+      return res.evaluation;
+    } catch (err) {
+      item._status = 'done';
+      showToast(`Lỗi chấm ca #${idx + 1}: ${err.message}`, 'error');
+      renderQaPlanCases();
+      return null;
+    }
+  }
+
+  async function executeSingleQaCase(idx) {
+    const item = state.qaStudio.plan[idx];
+    if (!item) return null;
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    if (!pageId) {
+      showToast('Chưa cấu hình Bong bóng chat (Page ID)! Hãy chọn hoặc thêm Chatbot trước.', 'error');
+      return null;
+    }
+
+    item._status = 'running';
+    renderQaPlanCases();
+
+    const doReset = qaEl.autoResetCase ? qaEl.autoResetCase.checked : true;
+    if (doReset) {
+      if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🔄 Ca #${idx + 1}: Đang gửi /reset làm sạch hội thoại...`;
+      sendResetCommand(true);
+      await new Promise(r => setTimeout(r, 2200));
+    }
+
+    if (state.qaStudio.stopRequested) {
+      item._status = 'pending';
+      renderQaPlanCases();
+      return null;
+    }
+
+    const sentAt = Date.now();
+    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `📤 Ca #${idx + 1}: Đang gửi câu hỏi vào Bong bóng chat...`;
+    sendPromptToChat(item.question);
+
+    const maxWait = Math.max(8, parseInt(qaEl.maxWaitSec?.value || '22', 10) || 22);
+    const botReplies = await waitForLiveBotReply(pageId, sentAt, maxWait);
+    return await evaluateSingleQaCaseWithReply(idx, botReplies);
+  }
+
+  // ---- Step 2: 1-Click Fast Auto-QA Runner + Auto-Compile Report ----
+  if (qaEl.btnRunAll) {
+    qaEl.btnRunAll.addEventListener('click', async () => {
+      if (state.qaStudio.isRunning) return;
+
+      // Auto-generate plan first if empty
+      if (!state.qaStudio.plan || state.qaStudio.plan.length === 0) {
+        if (qaEl.btnGeneratePlan) {
+          qaEl.btnGeneratePlan.click();
+          showToast('Đang sinh kịch bản test từ 3 File trước... Xong hãy bấm Chạy Test Nhanh!', 'info');
+        }
+        return;
+      }
+
+      const pageId = state.user?.page_id || state.config?.page_id || '';
+      if (!pageId) {
+        showToast('Chưa có Bong bóng chat đang kích hoạt! Hãy chọn hoặc thêm Chatbot trước.', 'error');
+        return;
+      }
+
+      toggleChatbox(true);
+      state.qaStudio.isRunning = true;
+      state.qaStudio.stopRequested = false;
+      if (qaEl.btnRunAll) qaEl.btnRunAll.disabled = true;
+      if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'inline-flex';
+      if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'flex';
+
+      const total = state.qaStudio.plan.length;
+      for (let i = 0; i < total; i++) {
+        if (state.qaStudio.stopRequested) break;
+        state.qaStudio.currentIndex = i;
+        if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${i + 1}/${total}`;
+        if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${Math.round((i / total) * 100)}%`;
+        await executeSingleQaCase(i);
+        if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+      }
+
+      state.qaStudio.isRunning = false;
+      if (qaEl.btnRunAll) qaEl.btnRunAll.disabled = false;
+      if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+      if (qaEl.runStatusText) qaEl.runStatusText.textContent = state.qaStudio.stopRequested ? '⏹ Đã dừng kiểm thử.' : '✅ Hoàn tất kiểm thử! Đang tổng hợp Báo cáo Nghiệm thu QA...';
+
+      const evaluatedItems = state.qaStudio.plan.filter(c => c.evaluation);
+      if (evaluatedItems.length > 0) {
+        await compileAndOpenQaReport(evaluatedItems, total);
+      }
+    });
+  }
+
+  if (qaEl.btnStopRun) {
+    qaEl.btnStopRun.addEventListener('click', () => {
+      state.qaStudio.stopRequested = true;
+      if (typeof state.qaStudio.manualReplyResolver === 'function') {
+        state.qaStudio.manualReplyResolver('');
+      }
+      showToast('Đã yêu cầu dừng phiên Test Nhanh.', 'info');
+    });
+  }
+
+  async function compileAndOpenQaReport(items, totalConversations = null) {
+    if (!items || items.length === 0) {
+      showToast('Chưa có hội thoại nào đã chấm điểm để tổng hợp báo cáo QA.', 'warning');
+      return;
+    }
+    try {
+      const activeBot = (state.user?.embed_list || []).find(b => b.id === state.user?.active_embed_id || b.is_active);
+      const res = await api('/api/qa-reports/compile', 'POST', {
+        items,
+        totalConversations: totalConversations || items.length,
+        pageId: state.user?.page_id || activeBot?.page_id || '',
+        botName: activeBot?.name || ''
+      });
+      if (res && res.report) {
+        state.qaReports.unshift(res.report);
+        state.activeQaReportId = res.report.id;
+        saveHistoryToLocalVault();
+        renderQAReportSidebar();
+        switchRightTab('qareport');
+        openFullQAReportModal(res.report.id);
+        showToast(res.message || '📊 Đã xuất Báo cáo Nghiệm thu QA!', 'success');
+      }
+    } catch (err) {
+      showToast('Lỗi tổng hợp báo cáo QA: ' + err.message, 'error');
+    }
+  }
+
+  if (qaEl.btnCompileNow) {
+    qaEl.btnCompileNow.addEventListener('click', () => {
+      const evaluatedItems = (state.qaStudio.plan || []).filter(c => c.evaluation);
+      if (evaluatedItems.length === 0) {
+        showToast('Chưa có ca nào được chấm điểm trong danh sách hiện tại.', 'warning');
+        return;
+      }
+      compileAndOpenQaReport(evaluatedItems, state.qaStudio.plan.length);
+    });
+  }
+
+  if (qaEl.btnCompileFromEvals) {
+    qaEl.btnCompileFromEvals.addEventListener('click', () => {
+      const evals = state.evaluations || [];
+      if (evals.length === 0) {
+        showToast('Chưa có lịch sử đánh giá nào để tổng hợp báo cáo QA.', 'warning');
+        return;
+      }
+      const mapped = evals.slice(0, 50).map((ev, idx) => ({
+        case_title: ev.case_title || ev.persona || `Hội thoại #${idx + 1}`,
+        question: ev.prompt_used || '',
+        bot_response: ev.ai_response_summary || '',
+        evaluation: {
+          verdict: ev.result || 'pass',
+          score: ev.score || 5,
+          bot_reply_count: ev.bot_reply_count || 1,
+          is_hallucination: Boolean(ev.is_hallucination),
+          hallucination_reply_count: ev.hallucination_reply_count || (ev.is_hallucination ? 1 : 0),
+          error_groups: Array.isArray(ev.error_groups) ? ev.error_groups : (ev.result === 'fail' ? ['A'] : (ev.result === 'warning' ? ['B'] : [])),
+          severity: ev.severity || (ev.result === 'fail' ? 'major' : (ev.result === 'warning' ? 'minor' : 'none')),
+          error_pattern_key: ev.error_pattern_key || '',
+          reason: ev.analysis || '',
+          root_cause: ev.root_cause || '',
+          corrective_action: ev.recommendation || '',
+          client_coordination: ev.client_coordination || ''
+        }
+      }));
+      compileAndOpenQaReport(mapped, mapped.length);
+    });
+  }
+
+  // ---- QA Report Sidebar & Full Enterprise Modal Renderer ----
+  function getActiveQAReport() {
+    const list = state.qaReports || [];
+    if (list.length === 0) return null;
+    return list.find(r => r.id === state.activeQaReportId) || list[0];
+  }
+
+  function populateQaReportSelectors() {
+    const list = state.qaReports || [];
+    const active = getActiveQAReport();
+    [qaEl.reportHistorySelect, qaEl.modalReportSelect].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = '';
+      if (list.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '-- Chưa có báo cáo QA --';
+        sel.appendChild(opt);
+      } else {
+        list.forEach((r, idx) => {
+          const opt = document.createElement('option');
+          opt.value = r.id;
+          const icon = r.conclusion === 'pass' ? '🟢' : (r.conclusion === 'fail' ? '🔴' : '🟡');
+          const dt = new Date(r.created_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+          opt.textContent = `${icon} Kỳ #${list.length - idx} (${r.conclusion_label}) — ${dt}`;
+          if (active && r.id === active.id) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+    });
+  }
+
+  function formatDeltaPill(delta, unit = '%', lowerIsBetter = true) {
+    if (delta === 0) return `<span class="qa-delta-pill same">±0${unit}</span>`;
+    const sign = delta > 0 ? '+' : '';
+    const isBetter = lowerIsBetter ? delta < 0 : delta > 0;
+    return `<span class="qa-delta-pill ${isBetter ? 'better' : 'worse'}">${sign}${delta}${unit}</span>`;
+  }
+
+  function renderQAReportSidebar() {
+    populateQaReportSelectors();
+    if (!qaEl.sidebarSummary) return;
+    const r = getActiveQAReport();
+    if (!r) {
+      qaEl.sidebarSummary.innerHTML = `
+        <div class="empty-state-card">
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">📊 Chưa có Báo cáo Nghiệm thu QA</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.45;">
+            Chuyển sang tab <b>"⚡ QA Gemini"</b> bên trái để chạy Test Nhanh, hoặc bấm <b>"Tổng hợp Báo cáo từ Lịch sử Đánh giá"</b> ở trên.
+          </div>
+        </div>`;
+      return;
+    }
+
+    const m = r.metrics || {};
+    const th = r.thresholds || {};
+    const sev = m.severity_counts || {};
+    const groups = m.group_stats || {};
+    const conclusionColor = r.conclusion === 'pass' ? '#059669' : (r.conclusion === 'fail' ? '#e11d48' : '#d97706');
+
+    qaEl.sidebarSummary.innerHTML = `
+      <div class="qa-conclusion-banner verdict-${r.conclusion}" style="padding:10px 12px;margin-bottom:10px;">
+        <div>
+          <div style="font-size:10px;font-weight:700;color:var(--text-secondary);">KẾT LUẬN NGHIỆM THU</div>
+          <div style="font-size:16px;font-weight:900;color:${conclusionColor};">${r.conclusion === 'pass' ? '✅' : (r.conclusion === 'fail' ? '❌' : '⚠️')} ${escapeHtml(r.conclusion_label)}</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-xs" id="btn-sidebar-open-modal" style="font-weight:700;">Mở Chi Tiết ➔</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+        <div class="qa-kpi-card status-${th.hallucination_status || 'pass'}" style="padding:8px;">
+          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">ẢO GIÁC (≤2% ĐẠT)</span>
+          <span style="font-size:15px;font-weight:800;">${m.hallucination_rate ?? 0}%</span>
+          <span style="font-size:9.5px;color:var(--text-secondary);">${m.hallucination_replies || 0}/${m.total_bot_replies || 0} câu bot</span>
+        </div>
+        <div class="qa-kpi-card status-${th.total_error_status || 'pass'}" style="padding:8px;">
+          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">TỔNG LỖI (≤5% ĐẠT)</span>
+          <span style="font-size:15px;font-weight:800;">${m.total_error_rate ?? 0}%</span>
+          <span style="font-size:9.5px;color:var(--text-secondary);">${m.reviewed_conversations || 0}/${m.total_conversations || 0} hội thoại</span>
+        </div>
+        <div class="qa-kpi-card status-${th.critical_status || 'pass'}" style="padding:8px;">
+          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">NGHIÊM TRỌNG (=0)</span>
+          <span style="font-size:15px;font-weight:800;color:${sev.critical > 0 ? '#e11d48' : '#059669'};">${sev.critical || 0}</span>
+          <span style="font-size:9.5px;color:var(--text-secondary);">Lớn:${sev.major || 0} • TB:${sev.medium || 0} • Nhỏ:${sev.minor || 0}</span>
+        </div>
+        <div class="qa-kpi-card" style="padding:8px;">
+          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">XỬ LÝ LỖI</span>
+          <span style="font-size:13px;font-weight:800;">🟢 ${m.issue_summary?.resolved || 0} / 🟡 ${m.issue_summary?.in_progress || 0}</span>
+          <span style="font-size:9.5px;color:var(--text-secondary);">Chưa xử lý: ${m.issue_summary?.open || 0}</span>
+        </div>
+      </div>
+
+      <div class="clean-card" style="padding:8px 10px;margin-bottom:8px;">
+        <div style="font-size:11px;font-weight:700;margin-bottom:6px;">Tỉ lệ lỗi 7 nhóm (A → G)</div>
+        ${Object.keys(QA_GROUPS_LABELS).map(code => {
+          const gs = groups[code] || { count: 0, rate: 0 };
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;padding:2px 0;">
+              <span><b>${escapeHtml(QA_GROUPS_LABELS[code])}</b></span>
+              <span style="font-family:var(--font-mono);font-weight:700;color:${gs.count > 0 ? '#e11d48' : 'var(--text-muted)'};">${gs.count} (${gs.rate}%)</span>
+            </div>`;
+        }).join('')}
+      </div>
+
+      ${(r.repeated_recommendations || []).length > 0 ? `
+        <div style="font-size:10.5px;padding:7px 9px;background:rgba(225,29,72,0.06);border:1px solid rgba(225,29,72,0.28);border-radius:8px;margin-bottom:6px;">
+          <b style="color:#e11d48;">🔁 ${r.repeated_recommendations.length} lỗi lặp ≥ 2 lần</b> đã có Nguyên nhân gốc, Hành động, Người phụ trách &amp; Thời hạn.
+        </div>` : ''}
+      ${(r.client_actions || []).length > 0 ? `
+        <div style="font-size:10.5px;padding:7px 9px;background:rgba(79,70,229,0.06);border:1px solid rgba(79,70,229,0.28);border-radius:8px;">
+          <b style="color:#4f46e5;">🤝 ${r.client_actions.length} việc cần khách hàng phối hợp</b>
+        </div>` : ''}
+    `;
+
+    const btnOpen = document.getElementById('btn-sidebar-open-modal');
+    if (btnOpen) btnOpen.addEventListener('click', () => openFullQAReportModal(r.id));
+  }
+
+  function renderFullQAReport(reportId = null) {
+    if (reportId) state.activeQaReportId = reportId;
+    populateQaReportSelectors();
+    const r = getActiveQAReport();
+    if (!qaEl.modalReportBody) return;
+    if (!r) {
+      qaEl.modalReportBody.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-muted);">Chưa có báo cáo QA nào.</div>';
+      return;
+    }
+
+    const m = r.metrics || {};
+    const th = r.thresholds || {};
+    const sev = m.severity_counts || {};
+    const groups = m.group_stats || {};
+    const prev = r.previous_comparison;
+    const conclusionColor = r.conclusion === 'pass' ? '#059669' : (r.conclusion === 'fail' ? '#e11d48' : '#d97706');
+
+    if (qaEl.modalSubtitle) {
+      qaEl.modalSubtitle.textContent = `${r.bot_name || r.page_id} • Tạo lúc ${new Date(r.created_at).toLocaleString('vi-VN')} • Người rà: ${r.user_name || 'QA'}`;
+    }
+
+    qaEl.modalReportBody.innerHTML = `
+      <!-- 1. BANNER KẾT LUẬN & NGƯỠNG NGHIỆM THU -->
+      <div class="qa-conclusion-banner verdict-${r.conclusion}">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.4px;">Kết luận nghiệm thu AI Chatbot</div>
+          <div style="font-size:22px;font-weight:900;color:${conclusionColor};margin:2px 0;">
+            ${r.conclusion === 'pass' ? '✅ ĐẠT NGHIỆM THU' : (r.conclusion === 'fail' ? '❌ KHÔNG ĐẠT' : '⚠️ CẢNH BÁO — CẦN TỐI ƯU')}
+          </div>
+          <div style="font-size:11.5px;color:var(--text-primary);margin-top:3px;">
+            ${(r.conclusion_reasons || []).map(rs => `• ${escapeHtml(rs)}`).join('<br>')}
+          </div>
+        </div>
+        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;padding:9px 12px;font-size:10.5px;line-height:1.55;">
+          <div style="font-weight:800;color:var(--text-primary);margin-bottom:2px;">📏 Ngưỡng chuẩn nghiệm thu áp dụng:</div>
+          <div>• Lỗi Nghiêm trọng: <b>= 0</b> (${sev.critical === 0 ? '✅ Đạt' : '❌ Vượt'})</div>
+          <div>• Tỉ lệ Ảo giác: <b>≤ 2% Đạt</b> | 2–5% Cảnh báo | <b>&gt; 5% Không đạt</b></div>
+          <div>• Tổng tỉ lệ lỗi: <b>≤ 5% Đạt</b> | 5–10% Cảnh báo | <b>&gt; 10% Không đạt</b></div>
+        </div>
+      </div>
+
+      <!-- 2. 4 KPI CARDS CHÍNH -->
+      <div class="qa-kpi-grid">
+        <div class="qa-kpi-card">
+          <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỔNG HỘI THOẠI / ĐÃ RÀ</span>
+          <div style="font-size:22px;font-weight:900;">${m.reviewed_conversations || 0} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">/ ${m.total_conversations || 0}</span></div>
+          <span style="font-size:10.5px;color:var(--text-secondary);">Tổng số câu Bot trả lời: <b>${m.total_bot_replies || 0}</b> câu</span>
+        </div>
+
+        <div class="qa-kpi-card status-${th.hallucination_status || 'pass'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỈ LỆ ẢO GIÁC</span>
+            ${prev ? formatDeltaPill(prev.delta_hallucination_rate, '%', true) : ''}
+          </div>
+          <div style="font-size:22px;font-weight:900;color:${th.hallucination_status === 'fail' ? '#e11d48' : (th.hallucination_status === 'warning' ? '#d97706' : '#059669')};">${m.hallucination_rate ?? 0}%</div>
+          <span style="font-size:10.5px;color:var(--text-secondary);">${m.hallucination_replies || 0} câu ảo giác / ${m.total_bot_replies || 0} câu trả lời Bot</span>
+        </div>
+
+        <div class="qa-kpi-card status-${th.total_error_status || 'pass'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỔNG TỈ LỆ LỖI</span>
+            ${prev ? formatDeltaPill(prev.delta_total_error_rate, '%', true) : ''}
+          </div>
+          <div style="font-size:22px;font-weight:900;color:${th.total_error_status === 'fail' ? '#e11d48' : (th.total_error_status === 'warning' ? '#d97706' : '#059669')};">${m.total_error_rate ?? 0}%</div>
+          <span style="font-size:10.5px;color:var(--text-secondary);">${m.error_conversations || 0} hội thoại lỗi (${m.total_error_instances || 0} lượt lỗi nhóm)</span>
+        </div>
+
+        <div class="qa-kpi-card status-${th.critical_status || 'pass'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">PHÂN MỨC NGHIÊM TRỌNG</span>
+            ${prev ? formatDeltaPill(prev.delta_critical, ' NT', true) : ''}
+          </div>
+          <div style="font-size:22px;font-weight:900;color:${sev.critical > 0 ? '#e11d48' : '#059669'};">${sev.critical || 0} <span style="font-size:11px;font-weight:700;">Nghiêm trọng</span></div>
+          <span style="font-size:10.5px;color:var(--text-secondary);">Lớn: <b>${sev.major || 0}</b> • TB: <b>${sev.medium || 0}</b> • Nhỏ: <b>${sev.minor || 0}</b></span>
+        </div>
+      </div>
+
+      <!-- 3. TỈ LỆ LỖI 7 NHÓM (A → G) & SO SÁNH KỲ TRƯỚC -->
+      <div style="display:grid;grid-template-columns: 1.45fr 1fr; gap:12px; margin-bottom:14px;">
+        <div class="qa-report-section" style="margin-bottom:0;">
+          <h3 class="qa-report-section-title">
+            <span>📌 Tỉ lệ lỗi theo 7 nhóm chuẩn (Số lỗi nhóm / ${m.reviewed_conversations || 0} hội thoại đã rà)</span>
+          </h3>
+          <table class="qa-table">
+            <thead>
+              <tr>
+                <th>Nhóm lỗi</th>
+                <th style="width:70px;text-align:center;">Số lỗi</th>
+                <th style="width:140px;">Tỉ lệ (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Object.keys(QA_GROUPS_LABELS).map(code => {
+                const gs = groups[code] || { count: 0, rate: 0, desc: '' };
+                const barCls = gs.rate > 10 ? 'danger' : (gs.rate > 2 ? 'warn' : '');
+                return `
+                  <tr>
+                    <td>
+                      <div style="font-weight:700;"><span class="qa-group-pill grp-${code}" style="margin-right:4px;">${code}</span> ${escapeHtml(QA_GROUPS_LABELS[code].slice(3))}</div>
+                      <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(gs.desc || '')}</div>
+                    </td>
+                    <td style="text-align:center;font-weight:800;font-family:var(--font-mono);color:${gs.count > 0 ? '#e11d48' : 'var(--text-muted)'};">${gs.count}</td>
+                    <td>
+                      <div style="font-weight:800;font-family:var(--font-mono);">${gs.rate}%</div>
+                      <div class="qa-rate-bar-wrap"><div class="qa-rate-bar-fill ${barCls}" style="width:${Math.min(100, gs.rate)}%;"></div></div>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <!-- Severity Breakdown -->
+          <div class="qa-report-section" style="margin-bottom:0;">
+            <h3 class="qa-report-section-title"><span>🚦 Số lỗi theo mức độ nghiêm trọng</span></h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div style="padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;">
+                <div style="font-size:10px;font-weight:700;color:#b91c1c;">NGHIÊM TRỌNG (=0)</div>
+                <div style="font-size:18px;font-weight:900;color:#b91c1c;">${sev.critical || 0}</div>
+              </div>
+              <div style="padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;">
+                <div style="font-size:10px;font-weight:700;color:#c2410c;">LỚN (MAJOR)</div>
+                <div style="font-size:18px;font-weight:900;color:#c2410c;">${sev.major || 0}</div>
+              </div>
+              <div style="padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;">
+                <div style="font-size:10px;font-weight:700;color:#b45309;">TRUNG BÌNH</div>
+                <div style="font-size:18px;font-weight:900;color:#b45309;">${sev.medium || 0}</div>
+              </div>
+              <div style="padding:8px 10px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;">
+                <div style="font-size:10px;font-weight:700;color:#0369a1;">NHỎ (MINOR)</div>
+                <div style="font-size:18px;font-weight:900;color:#0369a1;">${sev.minor || 0}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- So sánh kỳ trước -->
+          <div class="qa-report-section" style="margin-bottom:0;flex:1;">
+            <h3 class="qa-report-section-title"><span>📈 So sánh với kỳ trước</span></h3>
+            ${prev ? `
+              <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:6px;">
+                Đối chiếu kỳ trước: <b>${escapeHtml(prev.prev_conclusion_label || '')}</b> (${new Date(prev.prev_created_at).toLocaleString('vi-VN')})
+              </div>
+              <table class="qa-table" style="font-size:11px;">
+                <thead><tr><th>Chỉ số</th><th>Kỳ trước</th><th>Kỳ này</th><th>Biến động</th></tr></thead>
+                <tbody>
+                  <tr><td>Hội thoại rà</td><td>${prev.prev_reviewed}</td><td><b>${m.reviewed_conversations}</b></td><td>${formatDeltaPill(prev.delta_reviewed, '', false)}</td></tr>
+                  <tr><td>Tỉ lệ Ảo giác</td><td>${prev.prev_hallucination_rate}%</td><td><b>${m.hallucination_rate}%</b></td><td>${formatDeltaPill(prev.delta_hallucination_rate, '%', true)}</td></tr>
+                  <tr><td>Tổng tỉ lệ lỗi</td><td>${prev.prev_total_error_rate}%</td><td><b>${m.total_error_rate}%</b></td><td>${formatDeltaPill(prev.delta_total_error_rate, '%', true)}</td></tr>
+                  <tr><td>Lỗi Nghiêm trọng</td><td>${prev.prev_critical}</td><td><b>${sev.critical || 0}</b></td><td>${formatDeltaPill(prev.delta_critical, '', true)}</td></tr>
+                </tbody>
+              </table>
+            ` : `
+              <div style="font-size:11px;color:var(--text-muted);padding:12px;background:var(--bg-panel);border-radius:8px;line-height:1.5;">
+                Đây là <b>kỳ báo cáo đầu tiên (Baseline)</b> cho Chatbot này. Từ lần chạy test tiếp theo, hệ thống sẽ tự động đối chiếu chênh lệch <b>Δ Ảo giác / Δ Tổng lỗi / Δ Lỗi Nghiêm trọng</b> so với kỳ này.
+              </div>
+            `}
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. KHUYẾN NGHỊ LỖI LẶP TỪ 2 LẦN TRỞ LÊN (BẮT BUỘC: NGUYÊN NHÂN GỐC, HÀNH ĐỘNG, NGƯỜI PHỤ TRÁCH, THỜI HẠN) -->
+      <div class="qa-report-section">
+        <h3 class="qa-report-section-title">
+          <span>🔁 Khuyến nghị Khắc phục — Lỗi lặp từ 2 lần trở lên (Nguyên nhân gốc • Hành động • Người phụ trách • Thời hạn)</span>
+          <span class="count-pill">${(r.repeated_recommendations || []).length} nhóm lặp</span>
+        </h3>
+        ${(r.repeated_recommendations || []).length > 0 ? `
+          <table class="qa-table">
+            <thead>
+              <tr>
+                <th style="width:18%;">Lỗi lặp &amp; Tần suất</th>
+                <th style="width:24%;">Nguyên nhân gốc</th>
+                <th style="width:28%;">Hành động khắc phục</th>
+                <th style="width:15%;">Người phụ trách</th>
+                <th style="width:15%;">Thời hạn</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${r.repeated_recommendations.map(rec => `
+                <tr>
+                  <td>
+                    <span class="qa-group-pill grp-${rec.group_code}">${escapeHtml(rec.group_name)}</span>
+                    <div style="font-weight:700;margin-top:3px;">${escapeHtml(rec.pattern_title)}</div>
+                    <div style="margin-top:2px;"><span class="qa-sev-badge sev-${rec.severity}">Lặp ${rec.occurrences} lần • ${QA_SEV_LABELS[rec.severity] || rec.severity}</span></div>
+                  </td>
+                  <td>${escapeHtml(rec.root_cause)}</td>
+                  <td>${escapeHtml(rec.action)}</td>
+                  <td><input type="text" class="input input-xs qa-rec-owner-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.owner || '')}" style="width:100%;font-size:11px;"></td>
+                  <td><input type="text" class="input input-xs qa-rec-deadline-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.deadline || '')}" style="width:100%;font-size:11px;"></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:5px;">💡 Bạn có thể sửa trực tiếp Người phụ trách và Thời hạn ngay trên bảng — hệ thống tự động lưu khi rời ô nhập.</div>
+        ` : `
+          <div style="font-size:11.5px;color:#059669;background:rgba(5,150,105,0.07);padding:10px 12px;border-radius:8px;">
+            ✅ Không có lỗi nào lặp lại từ 2 lần trở lên trong kỳ kiểm thử này.
+          </div>
+        `}
+      </div>
+
+      <!-- 5. MỤC RIÊNG: VIỆC CẦN KHÁCH HÀNG PHỐI HỢP -->
+      <div class="qa-client-coord-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;font-size:13px;font-weight:800;color:#4f46e5;">🤝 Việc Cần Khách Hàng Phối Hợp (Ghi riêng)</h3>
+          <div style="display:flex;gap:5px;">
+            <input type="text" class="input input-xs" id="qa-add-client-action-input" placeholder="Bổ sung việc cần khách phối hợp..." style="width:240px;font-size:11px;">
+            <button type="button" class="btn btn-primary btn-xs" id="btn-qa-add-client-action" style="background:#4f46e5;border-color:#4f46e5;font-weight:700;">➕ Thêm</button>
+          </div>
+        </div>
+        ${(r.client_actions || []).length > 0 ? `
+          <ul style="margin:0;padding-left:18px;font-size:11.5px;line-height:1.6;color:var(--text-primary);">
+            ${r.client_actions.map((ca, cIdx) => `
+              <li style="margin-bottom:4px;">
+                <span>${escapeHtml(ca)}</span>
+                <button type="button" class="btn-qa-remove-client-action" data-idx="${cIdx}" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:10px;margin-left:6px;" title="Xóa mục này">✕</button>
+              </li>`).join('')}
+          </ul>
+        ` : `
+          <div style="font-size:11px;color:var(--text-secondary);">Hiện chưa phát sinh đầu mục thiếu dữ liệu cần khách hàng phối hợp bổ sung. Bạn có thể thêm trực tiếp ở ô trên nếu cần khách xác nhận chính sách/giá.</div>
+        `}
+      </div>
+
+      <!-- 6. THEO DÕI LỖI ĐÃ / ĐANG XỬ LÝ -->
+      <div class="qa-report-section">
+        <h3 class="qa-report-section-title">
+          <span>🛠️ Theo dõi Lỗi Đã / Đang Xử Lý</span>
+          <div style="display:flex;gap:6px;font-size:10.5px;">
+            <span class="mono-badge" style="background:rgba(225,29,72,0.12);color:#e11d48;">🔴 Chưa xử lý: ${m.issue_summary?.open || 0}</span>
+            <span class="mono-badge" style="background:rgba(217,119,6,0.14);color:#d97706;">🟡 Đang xử lý: ${m.issue_summary?.in_progress || 0}</span>
+            <span class="mono-badge" style="background:rgba(5,150,105,0.14);color:#059669;">🟢 Đã xử lý: ${m.issue_summary?.resolved || 0}</span>
+          </div>
+        </h3>
+        ${(r.issue_tracker || []).length > 0 ? `
+          <table class="qa-table">
+            <thead>
+              <tr>
+                <th style="width:14%;">Nhóm &amp; Mức</th>
+                <th style="width:28%;">Hội thoại / Lỗi phát hiện</th>
+                <th style="width:36%;">Nguyên nhân &amp; Khuyến nghị</th>
+                <th style="width:22%;">Trạng thái xử lý</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${r.issue_tracker.map(iss => `
+                <tr>
+                  <td>
+                    <span class="qa-group-pill grp-${iss.group_code}">${escapeHtml(iss.group_name)}</span>
+                    <div style="margin-top:3px;"><span class="qa-sev-badge sev-${iss.severity}">${QA_SEV_LABELS[iss.severity] || iss.severity}</span></div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700;">${escapeHtml(iss.case_title)}</div>
+                    <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">${escapeHtml((iss.question || '').slice(0, 120))}</div>
+                  </td>
+                  <td>
+                    <div style="font-size:11px;">${escapeHtml(iss.reason || '')}</div>
+                    ${iss.action ? `<div style="font-size:10.5px;color:var(--teal);margin-top:2px;"><b>➔</b> ${escapeHtml(iss.action)}</div>` : ''}
+                  </td>
+                  <td>
+                    <select class="select select-xs qa-issue-status-select" data-issue-id="${escapeHtml(iss.issue_id)}" style="width:100%;font-weight:700;font-size:11px;">
+                      <option value="open" ${iss.status === 'open' ? 'selected' : ''}>🔴 Chưa xử lý</option>
+                      <option value="in_progress" ${iss.status === 'in_progress' ? 'selected' : ''}>🟡 Đang xử lý</option>
+                      <option value="resolved" ${iss.status === 'resolved' ? 'selected' : ''}>🟢 Đã xử lý</option>
+                    </select>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        ` : `
+          <div style="font-size:11.5px;color:#059669;padding:8px 10px;background:rgba(5,150,105,0.06);border-radius:8px;">✅ Toàn bộ hội thoại đã rà đều đạt chuẩn, không có lỗi tồn đọng.</div>
+        `}
+      </div>
+
+      <!-- 7. CHI TIẾT TỪNG HỘI THOẠI ĐÃ RÀ -->
+      <div class="qa-report-section" style="margin-bottom:0;">
+        <h3 class="qa-report-section-title"><span>📑 Chi tiết ${m.reviewed_conversations || 0} Hội thoại Đã Rà</span></h3>
+        <table class="qa-table">
+          <thead>
+            <tr>
+              <th style="width:40px;">#</th>
+              <th style="width:26%;">Câu hỏi kiểm thử</th>
+              <th style="width:32%;">Phản hồi thực tế của Bot</th>
+              <th style="width:14%;">Nhóm &amp; Mức</th>
+              <th style="width:24%;">Nhận xét Gemini QA Judge</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(r.items || []).map((it, i) => {
+              const ev = it.evaluation || it;
+              const grps = Array.isArray(ev.error_groups) ? ev.error_groups : [];
+              return `
+                <tr>
+                  <td style="font-weight:700;font-family:var(--font-mono);">${i + 1}</td>
+                  <td>
+                    <div style="font-weight:700;font-size:10.5px;color:var(--text-secondary);">${escapeHtml(it.case_title || '')}</div>
+                    <div>${escapeHtml(it.question || '')}</div>
+                  </td>
+                  <td style="font-size:11px;color:var(--text-secondary);">${escapeHtml(it.bot_response || '(Không có phản hồi)')}</td>
+                  <td>
+                    ${grps.length > 0 ? grps.map(g => `<span class="qa-group-pill grp-${g}">${g}</span>`).join(' ') : '<span class="qa-sev-badge sev-none">✅ Đạt</span>'}
+                    ${ev.severity && ev.severity !== 'none' ? `<div style="margin-top:3px;"><span class="qa-sev-badge sev-${ev.severity}">${QA_SEV_LABELS[ev.severity]}</span></div>` : ''}
+                  </td>
+                  <td style="font-size:11px;">${escapeHtml(ev.reason || '')}</td>
+                </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    // Bind interactive status updates & editable owner/deadline
+    qaEl.modalReportBody.querySelectorAll('.qa-issue-status-select').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        const issueId = sel.getAttribute('data-issue-id');
+        try {
+          const res = await api(`/api/qa-reports/${r.id}`, 'PATCH', { issue_id: issueId, status: sel.value });
+          if (res.report) {
+            const idx = state.qaReports.findIndex(x => x.id === r.id);
+            if (idx >= 0) state.qaReports[idx] = res.report;
+            saveHistoryToLocalVault();
+            renderQAReportSidebar();
+            renderFullQAReport(r.id);
+            showToast('Đã cập nhật trạng thái xử lý lỗi!', 'success');
+          }
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    const bindRecField = (selector, fieldName) => {
+      qaEl.modalReportBody.querySelectorAll(selector).forEach(inp => {
+        inp.addEventListener('change', async () => {
+          const recKey = inp.getAttribute('data-key');
+          try {
+            const res = await api(`/api/qa-reports/${r.id}`, 'PATCH', { recommendation_key: recKey, [fieldName]: inp.value.trim() });
+            if (res.report) {
+              const idx = state.qaReports.findIndex(x => x.id === r.id);
+              if (idx >= 0) state.qaReports[idx] = res.report;
+              saveHistoryToLocalVault();
+              showToast('Đã lưu cập nhật khuyến nghị!', 'success');
+            }
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+    };
+    bindRecField('.qa-rec-owner-input', 'owner');
+    bindRecField('.qa-rec-deadline-input', 'deadline');
+
+    const btnAddClient = document.getElementById('btn-qa-add-client-action');
+    const inpClient = document.getElementById('qa-add-client-action-input');
+    if (btnAddClient && inpClient) {
+      btnAddClient.addEventListener('click', async () => {
+        const txt = inpClient.value.trim();
+        if (!txt) return;
+        const nextList = [...(r.client_actions || []), txt];
+        try {
+          const res = await api(`/api/qa-reports/${r.id}`, 'PATCH', { client_actions: nextList });
+          if (res.report) {
+            const idx = state.qaReports.findIndex(x => x.id === r.id);
+            if (idx >= 0) state.qaReports[idx] = res.report;
+            saveHistoryToLocalVault();
+            renderFullQAReport(r.id);
+            renderQAReportSidebar();
+            showToast('Đã thêm đầu mục cần khách hàng phối hợp!', 'success');
+          }
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+    }
+
+    qaEl.modalReportBody.querySelectorAll('.btn-qa-remove-client-action').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const cIdx = parseInt(btn.getAttribute('data-idx'), 10);
+        const nextList = (r.client_actions || []).filter((_, i) => i !== cIdx);
+        try {
+          const res = await api(`/api/qa-reports/${r.id}`, 'PATCH', { client_actions: nextList });
+          if (res.report) {
+            const idx = state.qaReports.findIndex(x => x.id === r.id);
+            if (idx >= 0) state.qaReports[idx] = res.report;
+            saveHistoryToLocalVault();
+            renderFullQAReport(r.id);
+            renderQAReportSidebar();
+          }
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+    });
+  }
+
+  function buildQAReportMarkdown(r) {
+    if (!r) return '';
+    const m = r.metrics || {};
+    const sev = m.severity_counts || {};
+    const groups = m.group_stats || {};
+    const prev = r.previous_comparison;
+
+    let md = `# ${r.title}\n\n`;
+    md += `- **Chatbot:** ${r.bot_name || r.page_id} (Page ID: \`${r.page_id}\`)\n`;
+    md += `- **Thời gian xuất báo cáo:** ${new Date(r.created_at).toLocaleString('vi-VN')}\n`;
+    md += `- **Kết luận Nghiệm thu:** **${r.conclusion_label}**\n`;
+    (r.conclusion_reasons || []).forEach(rs => { md += `  - ${rs}\n`; });
+    md += `\n## 1. Chỉ số Tổng quan & Ngưỡng Đề xuất\n`;
+    md += `| Chỉ số | Kết quả kỳ này | Ngưỡng đạt | Trạng thái |\n|---|---|---|---|\n`;
+    md += `| Tổng hội thoại / Đã rà | **${m.reviewed_conversations} / ${m.total_conversations}** (${m.total_bot_replies} câu Bot trả lời) | — | — |\n`;
+    md += `| Tỉ lệ Ảo giác (${m.hallucination_replies}/${m.total_bot_replies} câu bot) | **${m.hallucination_rate}%** | ≤ 2% Đạt, > 5% Không đạt | ${r.thresholds?.hallucination_status?.toUpperCase()} |\n`;
+    md += `| Tổng tỉ lệ lỗi (${m.error_conversations}/${m.reviewed_conversations} hội thoại) | **${m.total_error_rate}%** | ≤ 5% Đạt, > 10% Không đạt | ${r.thresholds?.total_error_status?.toUpperCase()} |\n`;
+    md += `| Lỗi Nghiêm trọng | **${sev.critical || 0}** | = 0 | ${r.thresholds?.critical_status?.toUpperCase()} |\n`;
+    md += `| Phân mức lỗi khác | Lớn: ${sev.major || 0} • Trung bình: ${sev.medium || 0} • Nhỏ: ${sev.minor || 0} | — | — |\n`;
+
+    md += `\n## 2. Tỉ lệ Lỗi Theo 7 Nhóm (Số lỗi nhóm / Số hội thoại đã rà)\n`;
+    md += `| Nhóm lỗi | Số lỗi | Tỉ lệ (%) |\n|---|---:|---:|\n`;
+    Object.keys(QA_GROUPS_LABELS).forEach(code => {
+      const gs = groups[code] || { count: 0, rate: 0 };
+      md += `| ${QA_GROUPS_LABELS[code]} | ${gs.count} | ${gs.rate}% |\n`;
+    });
+
+    if (prev) {
+      md += `\n## 3. So sánh với Kỳ trước\n`;
+      md += `- Tỉ lệ Ảo giác: ${prev.prev_hallucination_rate}% ➔ **${m.hallucination_rate}%** (${prev.delta_hallucination_rate > 0 ? '+' : ''}${prev.delta_hallucination_rate}%)\n`;
+      md += `- Tổng tỉ lệ lỗi: ${prev.prev_total_error_rate}% ➔ **${m.total_error_rate}%** (${prev.delta_total_error_rate > 0 ? '+' : ''}${prev.delta_total_error_rate}%)\n`;
+      md += `- Lỗi Nghiêm trọng: ${prev.prev_critical} ➔ **${sev.critical || 0}** (${prev.delta_critical > 0 ? '+' : ''}${prev.delta_critical})\n`;
+    }
+
+    md += `\n## 4. Khuyến nghị — Lỗi lặp từ 2 lần trở lên\n`;
+    if ((r.repeated_recommendations || []).length > 0) {
+      md += `| Nhóm / Lỗi lặp | Số lần | Nguyên nhân gốc | Hành động khắc phục | Người phụ trách | Thời hạn |\n|---|---:|---|---|---|---|\n`;
+      r.repeated_recommendations.forEach(rec => {
+        md += `| ${rec.group_name}: ${rec.pattern_title} | ${rec.occurrences} | ${rec.root_cause} | ${rec.action} | ${rec.owner} | ${rec.deadline} |\n`;
+      });
+    } else {
+      md += `- Không có lỗi lặp từ 2 lần trở lên.\n`;
+    }
+
+    md += `\n## 5. Việc Cần Khách Hàng Phối Hợp\n`;
+    if ((r.client_actions || []).length > 0) {
+      r.client_actions.forEach((ca, i) => { md += `${i + 1}. ${ca}\n`; });
+    } else {
+      md += `- Chưa có đầu mục cần khách hàng phối hợp thêm.\n`;
+    }
+
+    md += `\n## 6. Trạng thái Lỗi Đã / Đang Xử Lý\n`;
+    md += `- Chưa xử lý: **${m.issue_summary?.open || 0}** | Đang xử lý: **${m.issue_summary?.in_progress || 0}** | Đã xử lý: **${m.issue_summary?.resolved || 0}**\n`;
+    return md;
+  }
+
+  function openFullQAReportModal(reportId = null) {
+    if (!qaEl.modalQaReport) return;
+    renderFullQAReport(reportId);
+    qaEl.modalQaReport.classList.add('open');
+    el.body.classList.add('modal-open');
+  }
+
+  function closeFullQAReportModal() {
+    if (!qaEl.modalQaReport) return;
+    qaEl.modalQaReport.classList.remove('open');
+    el.body.classList.remove('modal-open');
+  }
+
+  if (qaEl.btnOpenFullReport) qaEl.btnOpenFullReport.addEventListener('click', () => openFullQAReportModal());
+  if (qaEl.btnCloseQaReportModal) qaEl.btnCloseQaReportModal.addEventListener('click', closeFullQAReportModal);
+  if (qaEl.modalQaReport) {
+    qaEl.modalQaReport.addEventListener('click', (e) => {
+      if (e.target === qaEl.modalQaReport) closeFullQAReportModal();
+    });
+  }
+  if (qaEl.reportHistorySelect) {
+    qaEl.reportHistorySelect.addEventListener('change', () => {
+      state.activeQaReportId = qaEl.reportHistorySelect.value;
+      renderQAReportSidebar();
+    });
+  }
+  if (qaEl.modalReportSelect) {
+    qaEl.modalReportSelect.addEventListener('change', () => {
+      renderFullQAReport(qaEl.modalReportSelect.value);
+      renderQAReportSidebar();
+    });
+  }
+  if (qaEl.btnCopyMd) {
+    qaEl.btnCopyMd.addEventListener('click', () => {
+      const md = buildQAReportMarkdown(getActiveQAReport());
+      if (md) copyTextToClipboard(md, '📋 Đã copy toàn bộ Báo cáo QA (Markdown)!');
+    });
+  }
+  if (qaEl.btnDownloadMd) {
+    qaEl.btnDownloadMd.addEventListener('click', () => {
+      const r = getActiveQAReport();
+      if (!r) return;
+      const md = buildQAReportMarkdown(r);
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Bao_Cao_QA_${r.page_id || 'chatbot'}_${new Date().toISOString().slice(0, 10)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📥 Đã tải Báo cáo QA (.md)!', 'success');
+    });
+  }
+  if (qaEl.btnPrintReport) {
+    qaEl.btnPrintReport.addEventListener('click', () => window.print());
+  }
+  if (qaEl.btnDeleteReport) {
+    qaEl.btnDeleteReport.addEventListener('click', async () => {
+      const r = getActiveQAReport();
+      if (!r || !confirm(`Xóa báo cáo QA "${r.title}"?`)) return;
+      try {
+        await api(`/api/qa-reports/${r.id}`, 'DELETE');
+        state.qaReports = (state.qaReports || []).filter(x => x.id !== r.id);
+        state.activeQaReportId = state.qaReports[0]?.id || null;
+        saveHistoryToLocalVault();
+        renderQAReportSidebar();
+        renderFullQAReport();
+        showToast('Đã xóa báo cáo QA.', 'info');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
+  // Initial sync for File 3 & QA UI
+  updateQaContextReadiness();
 
 })();

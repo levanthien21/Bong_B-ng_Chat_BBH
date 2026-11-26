@@ -2052,3 +2052,262 @@ body.mode-zen .side-panel {
   padding: 4px 8px;
   margin: 2px 0 8px 0;
 }
+
+
+/* ============================================================================
+   ENTERPRISE QA TESTER STUDIO & 7-GROUP AUDIT REPORT (A -> G)
+   ============================================================================ */
+
+.qa-gemini-hero-card {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(79, 70, 229, 0.06) 100%) !important;
+  border: 1.5px solid rgba(13, 148, 136, 0.35) !important;
+}
+
+.qa-context-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.qa-ctx-pill {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 5px 6px;
+  font-size: 10px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qa-ctx-pill:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: rgba(13, 148, 136, 0.06);
+}
+
+.qa-ctx-pill.has-data {
+  border-color: rgba(13, 148, 136, 0.45);
+  color: var(--text-primary);
+  background: rgba(13, 148, 136, 0.07);
+}
+
+.qa-plan-cases-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.qa-case-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease;
+}
+
+.qa-case-card.is-running {
+  border-color: var(--teal);
+  background: rgba(13, 148, 136, 0.06);
+  box-shadow: 0 0 0 1px rgba(13, 148, 136, 0.25);
+}
+
+.qa-case-card.is-pass {
+  border-left: 3px solid #059669;
+}
+
+.qa-case-card.is-warning {
+  border-left: 3px solid #d97706;
+}
+
+.qa-case-card.is-fail {
+  border-left: 3px solid #e11d48;
+}
+
+.qa-group-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+
+.qa-group-pill.grp-A { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+.qa-group-pill.grp-B { background: rgba(217, 119, 6, 0.14); color: #d97706; }
+.qa-group-pill.grp-C { background: rgba(190, 24, 93, 0.14); color: #be185d; }
+.qa-group-pill.grp-D { background: rgba(100, 116, 139, 0.16); color: #475569; }
+.qa-group-pill.grp-E { background: rgba(124, 58, 237, 0.14); color: #7c3aed; }
+.qa-group-pill.grp-F { background: rgba(37, 99, 235, 0.14); color: #2563eb; }
+.qa-group-pill.grp-G { background: rgba(15, 23, 42, 0.15); color: #0f172a; }
+
+.qa-sev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.qa-sev-badge.sev-critical { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+.qa-sev-badge.sev-major { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+.qa-sev-badge.sev-medium { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+.qa-sev-badge.sev-minor { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+.qa-sev-badge.sev-none { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+
+/* ---- Full QA Audit Report Modal Layout ---- */
+.qa-conclusion-banner {
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.qa-conclusion-banner.verdict-pass {
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.14) 0%, rgba(16, 185, 129, 0.06) 100%);
+  border: 1.5px solid rgba(5, 150, 105, 0.45);
+}
+
+.qa-conclusion-banner.verdict-warning {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.15) 0%, rgba(245, 158, 11, 0.06) 100%);
+  border: 1.5px solid rgba(217, 119, 6, 0.5);
+}
+
+.qa-conclusion-banner.verdict-fail {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.14) 0%, rgba(239, 68, 68, 0.06) 100%);
+  border: 1.5px solid rgba(225, 29, 72, 0.5);
+}
+
+.qa-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 780px) {
+  .qa-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.qa-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.qa-kpi-card.status-pass { border-top: 3px solid #059669; }
+.qa-kpi-card.status-warning { border-top: 3px solid #d97706; }
+.qa-kpi-card.status-fail { border-top: 3px solid #e11d48; }
+
+.qa-report-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.qa-report-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0 0 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+}
+
+.qa-table th {
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-weight: 700;
+  text-align: left;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+}
+
+.qa-table td {
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.qa-rate-bar-wrap {
+  width: 100%;
+  height: 6px;
+  background: var(--bg-panel);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.qa-rate-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--teal);
+}
+
+.qa-rate-bar-fill.danger { background: #e11d48; }
+.qa-rate-bar-fill.warn { background: #d97706; }
+
+.qa-client-coord-box {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.07) 0%, rgba(37, 99, 235, 0.04) 100%);
+  border: 1.5px dashed rgba(79, 70, 229, 0.4);
+  border-radius: 10px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.qa-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+.qa-delta-pill.better { background: rgba(5, 150, 105, 0.14); color: #059669; }
+.qa-delta-pill.worse { background: rgba(225, 29, 72, 0.14); color: #e11d48; }
+.qa-delta-pill.same { background: var(--bg-panel); color: var(--text-muted); }
+
+@media print {
+  body * { visibility: hidden; }
+  #modal-qa-report, #modal-qa-report * { visibility: visible; }
+  #modal-qa-report { position: fixed; inset: 0; background: #fff !important; }
+  #modal-qa-report .modal-card { max-width: 100% !important; max-height: none !important; box-shadow: none !important; border: none !important; }
+  #modal-qa-report .modal-header button, #modal-qa-report .modal-header select { display: none !important; }
+}
