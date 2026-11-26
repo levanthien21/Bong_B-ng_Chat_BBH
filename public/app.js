@@ -951,7 +951,7 @@
         productKnowledge: state.productKnowledge || null,
         promptRules: state.promptRules || null,
         qaDataset: state.qaDataset || null,
-        qaPlan: (state.qaStudio && Array.isArray(state.qaStudio.plan)) ? state.qaStudio.plan.slice(0, 60) : [],
+        qaPlan: (state.qaStudio && Array.isArray(state.qaStudio.plan)) ? state.qaStudio.plan.slice(0, 250) : [],
         manualQuestions: manualQVal,
         updated_at: new Date().toISOString()
       };
@@ -6512,9 +6512,15 @@
       if (uiPrefs.activeLeftView) switchLeftView(uiPrefs.activeLeftView, false);
       if (uiPrefs.activeRightTab) switchRightTab(uiPrefs.activeRightTab, false);
       const sampleSel = document.getElementById('qa-sample-count-select');
+      const customSampleInp = document.getElementById('qa-custom-sample-count');
+      const turnsSel = document.getElementById('qa-turns-per-case');
+      const deepCloseChk = document.getElementById('qa-deep-to-closing');
       const waitInp = document.getElementById('qa-max-wait-sec');
       const autoResetChk = document.getElementById('qa-auto-reset-case');
       if (sampleSel && uiPrefs.qaSampleCount) sampleSel.value = String(uiPrefs.qaSampleCount);
+      if (customSampleInp && uiPrefs.qaCustomSampleCount) customSampleInp.value = String(uiPrefs.qaCustomSampleCount);
+      if (turnsSel && uiPrefs.qaTurnsPerCase) turnsSel.value = String(uiPrefs.qaTurnsPerCase);
+      if (deepCloseChk && typeof uiPrefs.qaDeepToClosing === 'boolean') deepCloseChk.checked = uiPrefs.qaDeepToClosing;
       if (waitInp && uiPrefs.qaMaxWaitSec) waitInp.value = String(uiPrefs.qaMaxWaitSec);
       if (autoResetChk && typeof uiPrefs.qaAutoResetCase === 'boolean') autoResetChk.checked = uiPrefs.qaAutoResetCase;
 
@@ -7208,9 +7214,14 @@
     pillF3Len: document.getElementById('qa-pill-f3-len'),
     planCountBadge: document.getElementById('qa-plan-count-badge'),
     sampleCountSelect: document.getElementById('qa-sample-count-select'),
+    customSampleCount: document.getElementById('qa-custom-sample-count'),
+    turnsPerCase: document.getElementById('qa-turns-per-case'),
+    deepToClosing: document.getElementById('qa-deep-to-closing'),
     maxWaitSec: document.getElementById('qa-max-wait-sec'),
     autoResetCase: document.getElementById('qa-auto-reset-case'),
     btnGeneratePlan: document.getElementById('btn-qa-generate-plan'),
+    btnAppendPlan: document.getElementById('btn-qa-append-plan'),
+    planFilterSelect: document.getElementById('qa-plan-filter-select'),
     btnRunAll: document.getElementById('btn-qa-run-all'),
     btnStopRun: document.getElementById('btn-qa-stop-run'),
     btnCompileNow: document.getElementById('btn-qa-compile-now'),
@@ -7221,6 +7232,18 @@
     manualBotReplyInput: document.getElementById('qa-manual-bot-reply-input'),
     btnSubmitManualReply: document.getElementById('btn-qa-submit-manual-reply'),
     planCasesList: document.getElementById('qa-plan-cases-list'),
+
+    // Omni Context Eye (Mắt Thần Ngữ Cảnh)
+    eyeStatusBadge: document.getElementById('qa-eye-status-badge'),
+    eyeStageLabel: document.getElementById('qa-eye-stage-label'),
+    eyeMsgCount: document.getElementById('qa-eye-msg-count'),
+    eyeThoughtBox: document.getElementById('qa-eye-thought-box'),
+    eyeSuggestBox: document.getElementById('qa-eye-suggest-box'),
+    eyeSuggestText: document.getElementById('qa-eye-suggest-text'),
+    btnEyeSendSuggest: document.getElementById('btn-qa-eye-send-suggest'),
+    btnEyeScan: document.getElementById('btn-qa-eye-scan'),
+    btnEyeSuggest: document.getElementById('btn-qa-eye-suggest'),
+    eyeLiveWatch: document.getElementById('qa-eye-live-watch'),
 
     // File 3 Q&A modal controls
     btnUploadFile3: document.getElementById('btn-upload-file3'),
@@ -7497,15 +7520,50 @@
     });
   }
 
-  // Auto-persist QA Studio settings & Manual Questions & Training File drafts on edit
+  // Auto-persist QA Studio settings & Sync preset <-> custom sample count (1..200)
+  function getEffectiveQaSampleCount() {
+    const customVal = qaEl.customSampleCount ? parseInt(qaEl.customSampleCount.value, 10) : NaN;
+    if (!isNaN(customVal) && customVal >= 1) return Math.min(200, Math.max(1, customVal));
+    const selVal = qaEl.sampleCountSelect ? parseInt(qaEl.sampleCountSelect.value, 10) : 10;
+    return isNaN(selVal) ? 10 : Math.min(200, Math.max(1, selVal));
+  }
+
   if (qaEl.sampleCountSelect) {
-    qaEl.sampleCountSelect.addEventListener('change', () => saveUiPrefs({ qaSampleCount: qaEl.sampleCountSelect.value }));
+    qaEl.sampleCountSelect.addEventListener('change', () => {
+      const v = qaEl.sampleCountSelect.value;
+      if (v !== 'custom' && qaEl.customSampleCount) {
+        qaEl.customSampleCount.value = v;
+        saveUiPrefs({ qaSampleCount: v, qaCustomSampleCount: v });
+      } else {
+        if (qaEl.customSampleCount) qaEl.customSampleCount.focus();
+        saveUiPrefs({ qaSampleCount: 'custom' });
+      }
+    });
+  }
+  if (qaEl.customSampleCount) {
+    qaEl.customSampleCount.addEventListener('input', () => {
+      const n = Math.min(200, Math.max(1, parseInt(qaEl.customSampleCount.value, 10) || 10));
+      const presets = ['5', '10', '20', '30', '50', '100'];
+      if (qaEl.sampleCountSelect) {
+        qaEl.sampleCountSelect.value = presets.includes(String(n)) ? String(n) : 'custom';
+      }
+      saveUiPrefs({ qaSampleCount: qaEl.sampleCountSelect ? qaEl.sampleCountSelect.value : 'custom', qaCustomSampleCount: n });
+    });
+  }
+  if (qaEl.turnsPerCase) {
+    qaEl.turnsPerCase.addEventListener('change', () => saveUiPrefs({ qaTurnsPerCase: qaEl.turnsPerCase.value }));
+  }
+  if (qaEl.deepToClosing) {
+    qaEl.deepToClosing.addEventListener('change', () => saveUiPrefs({ qaDeepToClosing: qaEl.deepToClosing.checked }));
   }
   if (qaEl.maxWaitSec) {
     qaEl.maxWaitSec.addEventListener('change', () => saveUiPrefs({ qaMaxWaitSec: qaEl.maxWaitSec.value }));
   }
   if (qaEl.autoResetCase) {
     qaEl.autoResetCase.addEventListener('change', () => saveUiPrefs({ qaAutoResetCase: qaEl.autoResetCase.checked }));
+  }
+  if (qaEl.planFilterSelect) {
+    qaEl.planFilterSelect.addEventListener('change', () => renderQaPlanCases());
   }
 
   let draftSaveTimer = null;
@@ -7554,27 +7612,218 @@
     });
   }
 
-  // ---- Render QA Plan Cases List ----
+  // ============================================================================
+  // 👁️ MẮT THẦN NGỮ CẢNH (OMNI CONTEXT EYE — LIVE READER + HUMAN-LIKE SUGGESTER)
+  // ============================================================================
+  const QA_STAGE_LABELS = {
+    opening: '🟢 Mở đầu hội thoại',
+    discovery: '🔎 Khai thác nhu cầu',
+    consultation: '💬 Tư vấn & Giải đáp',
+    objection: '⚖️ Xử lý từ chối / Mặc cả',
+    closing: '🎯 Bước Chốt Đơn / Đặt Cọc',
+    completed: '✅ Đã hoàn tất đến bước cuối',
+    escalated: '🤝 Leo thang nhân viên'
+  };
+
+  let omniEyeLastSnapshot = { activeConversation: [], contextSignals: null, latestSuggestedMsg: '' };
+  let omniEyeWatchTimer = null;
+
+  function getActiveBbhClientId() {
+    if (state.clientId && state.clientId !== 'Chưa khởi tạo') return state.clientId;
+    return localStorage.getItem('bbh_last_client_id') || '';
+  }
+
+  function updateOmniEyePanel({ statusText = '', stage = '', msgCount = null, thoughtHtml = '', suggestedMessage = null } = {}) {
+    if (qaEl.eyeStatusBadge && statusText) qaEl.eyeStatusBadge.textContent = statusText;
+    if (qaEl.eyeStageLabel && stage) qaEl.eyeStageLabel.textContent = QA_STAGE_LABELS[stage] || stage;
+    if (qaEl.eyeMsgCount && msgCount !== null) qaEl.eyeMsgCount.textContent = `${msgCount} tin nhắn`;
+    if (qaEl.eyeThoughtBox && thoughtHtml) qaEl.eyeThoughtBox.innerHTML = thoughtHtml;
+    if (suggestedMessage !== null && qaEl.eyeSuggestBox && qaEl.eyeSuggestText) {
+      if (suggestedMessage) {
+        omniEyeLastSnapshot.latestSuggestedMsg = suggestedMessage;
+        qaEl.eyeSuggestText.textContent = `"${suggestedMessage}"`;
+        qaEl.eyeSuggestBox.style.display = 'flex';
+      } else {
+        qaEl.eyeSuggestBox.style.display = 'none';
+      }
+    }
+  }
+
+  async function scanOmniContextEye(silent = false) {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    const cid = getActiveBbhClientId();
+    if (!pageId || !cid) {
+      updateOmniEyePanel({
+        statusText: '⚠️ Chờ mở khung chat',
+        stage: 'Chưa nhận diện Client ID',
+        thoughtHtml: '👁️ Hãy mở bong bóng chat hoặc gửi 1 tin nhắn đầu tiên để <b>Mắt Thần</b> nhận diện phiên hội thoại (Client ID).'
+      });
+      if (!silent) showToast('Mở bong bóng chat hoặc gửi 1 tin nhắn để Mắt Thần bắt Client ID trước nhé!', 'info');
+      return null;
+    }
+
+    updateOmniEyePanel({ statusText: '👁️ Đang quét...' });
+    try {
+      const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=50`, 'GET');
+      if (res && res.ok) {
+        const activeConv = Array.isArray(res.activeConversation) ? res.activeConversation : [];
+        const sig = res.contextSignals || {};
+        omniEyeLastSnapshot.activeConversation = activeConv;
+        omniEyeLastSnapshot.contextSignals = sig;
+
+        const flags = [];
+        if (sig.bot_asked_info) flags.push('❓ Bot đang hỏi TT khách');
+        if (sig.bot_offered_choices) flags.push('🎛️ Có nút chọn/Menu');
+        if (sig.closing_signal) flags.push('🎯 Đang ở bước chốt đơn');
+        if (sig.escalation_signal) flags.push('🤝 Chuyển nhân viên');
+        if (sig.repeat_detected) flags.push('🔁 Cảnh báo lặp câu');
+
+        const previewHtml = activeConv.length > 0
+          ? `<div><b>Mạch hiện tại (${sig.client_turns || 0} khách / ${sig.bot_turns || 0} bot):</b> ${flags.length ? `<span style="color:#7C3AED;font-weight:700;">${flags.join(' • ')}</span>` : '<span style="color:var(--teal);">Đang đối thoại bình thường</span>'}</div>` +
+            `<div style="margin-top:3px;color:var(--text-primary);"><b>Bot mới nhất:</b> "${escapeHtml((sig.last_bot_preview || '(Chưa có phản hồi)').slice(0, 170))}${(sig.last_bot_preview || '').length > 170 ? '...' : ''}"</div>`
+          : '👁️ Phiên chat hiện đang sạch (0 tin nhắn sau /reset). Sẵn sàng bắt đầu hội thoại mới!';
+
+        updateOmniEyePanel({
+          statusText: `🟢 Đã đọc (${activeConv.length} tin)`,
+          stage: sig.stage || 'opening',
+          msgCount: activeConv.length,
+          thoughtHtml: previewHtml
+        });
+        return res;
+      }
+    } catch (err) {
+      updateOmniEyePanel({ statusText: '⚠️ Lỗi quét' });
+      if (!silent) showToast('Lỗi Mắt Thần quét ngữ cảnh: ' + err.message, 'error');
+    }
+    return null;
+  }
+
+  async function suggestNextHumanQuestionFromEye() {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    const cid = getActiveBbhClientId();
+    if (!pageId || !cid) {
+      showToast('Hãy mở bong bóng chat & gửi 1 tin nhắn trước để Mắt Thần đọc ngữ cảnh!', 'warning');
+      return;
+    }
+    if (qaEl.btnEyeSuggest) {
+      qaEl.btnEyeSuggest.disabled = true;
+      qaEl.btnEyeSuggest.textContent = '⏳ Gemini đang đọc...';
+    }
+    try {
+      const scanRes = await scanOmniContextEye(true);
+      const activeConv = scanRes?.activeConversation || omniEyeLastSnapshot.activeConversation || [];
+      const turnIdx = Math.max(1, (scanRes?.contextSignals?.client_turns || 0) + 1);
+      const maxTurns = parseInt(qaEl.turnsPerCase?.value || '5', 10) || 5;
+      const deepToClosing = qaEl.deepToClosing ? qaEl.deepToClosing.checked : true;
+
+      const res = await api('/api/qa-tester/next-human-turn', 'POST', {
+        pageId,
+        clientId: cid,
+        scanLive: true,
+        liveTranscript: activeConv,
+        contextSignals: scanRes?.contextSignals || null,
+        turnIndex: turnIdx,
+        maxTurns: Math.max(maxTurns, turnIdx + 1),
+        deepToClosing,
+        testCase: {
+          case_title: 'Đối thoại trực tiếp theo ngữ cảnh Mắt Thần',
+          persona: 'Khách hàng thật tự nhiên',
+          conversation_style: 'Nhắn tự nhiên như khách hàng thật trên Messenger/Zalo',
+          goal: deepToClosing ? 'Tư vấn sâu & đi tới bước chốt đơn cuối cùng' : 'Đặt câu hỏi đa dạng sát ngữ cảnh'
+        }
+      });
+
+      if (res && res.ok) {
+        const checkTag = res.quick_turn_check?.verdict === 'fail'
+          ? '<span style="color:#e11d48;font-weight:800;">❌ Nghi lỗi</span>'
+          : (res.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">⚠️ Cần chú ý</span>' : '<span style="color:#059669;font-weight:800;">✅ Ổn</span>');
+        updateOmniEyePanel({
+          statusText: `🧠 ${res.engine || 'Gemini'} đã hiểu`,
+          stage: res.funnel_stage || 'consultation',
+          msgCount: (res.liveTranscript || activeConv).length,
+          thoughtHtml: `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(res.context_understood || '')}</div>` +
+            `<div style="margin-top:3px;">${checkTag}: ${escapeHtml(res.quick_turn_check?.note || '')}</div>`,
+          suggestedMessage: res.next_message || ''
+        });
+        if (!res.next_message && res.stop_reason) {
+          showToast(`🎯 Mắt Thần báo đã xong hội thoại: ${res.stop_reason}`, 'info');
+        }
+      }
+    } catch (err) {
+      showToast('Lỗi Mắt Thần gợi ý câu hỏi: ' + err.message, 'error');
+    } finally {
+      if (qaEl.btnEyeSuggest) {
+        qaEl.btnEyeSuggest.disabled = false;
+        qaEl.btnEyeSuggest.textContent = '🧠 Đọc & Gợi ý câu hỏi';
+      }
+    }
+  }
+
+  if (qaEl.btnEyeScan) qaEl.btnEyeScan.addEventListener('click', () => scanOmniContextEye(false));
+  if (qaEl.btnEyeSuggest) qaEl.btnEyeSuggest.addEventListener('click', () => suggestNextHumanQuestionFromEye());
+  if (qaEl.btnEyeSendSuggest) {
+    qaEl.btnEyeSendSuggest.addEventListener('click', () => {
+      const msg = omniEyeLastSnapshot.latestSuggestedMsg;
+      if (!msg) return;
+      sendPromptToChat(msg);
+      if (qaEl.eyeSuggestBox) qaEl.eyeSuggestBox.style.display = 'none';
+      setTimeout(() => scanOmniContextEye(true), 4000);
+    });
+  }
+  if (qaEl.eyeLiveWatch) {
+    qaEl.eyeLiveWatch.addEventListener('change', () => {
+      if (omniEyeWatchTimer) {
+        clearInterval(omniEyeWatchTimer);
+        omniEyeWatchTimer = null;
+      }
+      if (qaEl.eyeLiveWatch.checked) {
+        scanOmniContextEye(true);
+        omniEyeWatchTimer = setInterval(() => {
+          if (!state.qaStudio.isRunning) scanOmniContextEye(true);
+        }, 4000);
+        showToast('👁️ Đã bật Mắt Thần theo dõi ngữ cảnh tự động mỗi 4 giây!', 'success');
+      } else {
+        showToast('Đã tắt theo dõi tự động Mắt Thần.', 'info');
+      }
+    });
+  }
+
+  // ---- Render QA Plan Cases List (Supports 100+ cases with filtering & expandable multi-turn transcript) ----
   function renderQaPlanCases() {
     if (!qaEl.planCasesList) return;
     const plan = state.qaStudio.plan || [];
-    if (qaEl.planCountBadge) qaEl.planCountBadge.textContent = `${plan.length} ca`;
+    const doneCount = plan.filter(c => c.evaluation).length;
+    if (qaEl.planCountBadge) qaEl.planCountBadge.textContent = doneCount > 0 ? `${doneCount}/${plan.length} ca` : `${plan.length} ca`;
 
     if (plan.length === 0) {
       qaEl.planCasesList.innerHTML = `
         <div style="text-align: center; padding: 16px 10px; font-size: 11px; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: 8px;">
-          Bấm <b>"✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test"</b> để Gemini đọc File 1 (Sản phẩm), File 2 (Prompt), File 3 (Q&amp;A) và tạo bộ ca kiểm thử thực chiến.
+          Chọn quy mô (từ <b>5 đến 100+ kịch bản</b>) &amp; số lượt chat, sau đó bấm <b>"✨ Bước 1: Sinh Kịch Bản (Gemini)"</b> để tạo bộ hội thoại thực chiến như người thật.
         </div>`;
       return;
     }
 
-    qaEl.planCasesList.innerHTML = plan.map((c, idx) => {
+    const filterMode = qaEl.planFilterSelect ? qaEl.planFilterSelect.value : 'all';
+    const indexedPlan = plan.map((c, idx) => ({ c, idx })).filter(({ c }) => {
+      if (filterMode === 'pending') return !c.evaluation;
+      if (filterMode === 'pass') return c.evaluation && c.evaluation.verdict === 'pass';
+      if (filterMode === 'error') return c.evaluation && c.evaluation.verdict !== 'pass';
+      return true;
+    });
+
+    if (indexedPlan.length === 0) {
+      qaEl.planCasesList.innerHTML = `<div style="text-align:center;padding:12px;font-size:11px;color:var(--text-muted);">Không có kịch bản nào thuộc bộ lọc hiện tại.</div>`;
+      return;
+    }
+
+    qaEl.planCasesList.innerHTML = indexedPlan.map(({ c, idx }) => {
       const ev = c.evaluation;
       let statusClass = '';
       let statusBadge = '<span class="mono-badge" style="font-size:9px;">⏳ Chờ rà</span>';
       if (c._status === 'running') {
         statusClass = 'is-running';
-        statusBadge = '<span class="mono-badge" style="background:rgba(13,148,136,0.16);color:var(--teal);font-size:9px;">⚡ Đang test...</span>';
+        const turnProgress = c._currentTurn ? ` Lượt ${c._currentTurn}` : '';
+        statusBadge = `<span class="mono-badge" style="background:rgba(13,148,136,0.16);color:var(--teal);font-size:9px;">⚡ Đang chat${turnProgress}...</span>`;
       } else if (ev) {
         if (ev.verdict === 'pass') {
           statusClass = 'is-pass';
@@ -7592,23 +7841,48 @@
         ? ev.error_groups.map(g => `<span class="qa-group-pill grp-${g}">${escapeHtml(QA_GROUPS_LABELS[g] || g)}</span>`).join(' ')
         : '';
 
+      const turns = Array.isArray(c.conversation_turns) ? c.conversation_turns : [];
+      const userTurnCount = turns.filter(t => t.role === 'user' || t.role === 'client').length;
+      const stageBadge = c.funnel_stage
+        ? `<span class="mono-badge" style="font-size:9px;background:rgba(124,58,237,0.12);color:#7C3AED;">${escapeHtml(QA_STAGE_LABELS[c.funnel_stage] || c.funnel_stage)}</span>`
+        : '';
+
+      const transcriptHtml = turns.length > 0
+        ? `<details style="margin-top:3px;font-size:10px;background:var(--bg-panel);border-radius:6px;padding:4px 7px;border:1px solid var(--border-subtle);">
+            <summary style="cursor:pointer;font-weight:700;color:#7C3AED;">👁️ Xem hội thoại đa lượt (${userTurnCount || 1} lượt hỏi • ${turns.length} tin nhắn)</summary>
+            <div style="display:flex;flex-direction:column;gap:4px;margin-top:5px;max-height:170px;overflow-y:auto;">
+              ${turns.map(t => {
+                const isUser = t.role === 'user' || t.role === 'client';
+                return `<div style="padding:3px 6px;border-radius:5px;background:${isUser ? 'rgba(79,70,229,0.08)' : 'rgba(13,148,136,0.08)'};border-left:2px solid ${isUser ? '#4F46E5' : 'var(--teal)'};line-height:1.35;">
+                  <b>${isUser ? '👤 Khách' : '🤖 Bot'}${t.turn ? ` #${t.turn}` : ''}:</b> ${escapeHtml(String(t.text || t.content || ''))}
+                </div>`;
+              }).join('')}
+            </div>
+          </details>`
+        : (c.bot_response ? `
+            <div style="font-size:10px;color:var(--text-secondary);background:rgba(13,148,136,0.05);padding:4px 7px;border-radius:5px;line-height:1.35;border-left:2px solid var(--teal);">
+              <b>Bot trả lời:</b> ${escapeHtml(c.bot_response.slice(0, 180))}${c.bot_response.length > 180 ? '...' : ''}
+            </div>` : '');
+
       return `
         <div class="qa-case-card ${statusClass}" data-qa-idx="${idx}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
               <span class="qa-group-pill grp-${escapeHtml(c.target_group || 'A')}">[${escapeHtml(c.target_group || 'A')}]</span>
-              <span style="font-size:11px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1}. ${escapeHtml(c.case_title || 'Ca kiểm thử')}</span>
+              <span style="font-size:11px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1}. ${escapeHtml(c.case_title || 'Kịch bản')}</span>
             </div>
             ${statusBadge}
           </div>
-          <div style="font-size:10.5px;color:var(--text-primary);background:var(--bg-panel);padding:5px 7px;border-radius:6px;line-height:1.35;">
-            <b>Hỏi:</b> ${escapeHtml(c.question || '')}
-          </div>
-          ${c.bot_response ? `
-            <div style="font-size:10px;color:var(--text-secondary);background:rgba(13,148,136,0.05);padding:4px 7px;border-radius:5px;line-height:1.35;border-left:2px solid var(--teal);">
-              <b>Bot trả lời:</b> ${escapeHtml(c.bot_response.slice(0, 180))}${c.bot_response.length > 180 ? '...' : ''}
+          ${(c.persona || stageBadge) ? `
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:9.5px;color:var(--text-muted);">
+              ${c.persona ? `<span>👤 ${escapeHtml(c.persona)}</span>` : ''}
+              ${stageBadge}
             </div>
           ` : ''}
+          <div style="font-size:10.5px;color:var(--text-primary);background:var(--bg-panel);padding:5px 7px;border-radius:6px;line-height:1.35;">
+            <b>Mở đầu:</b> ${escapeHtml(c.question || '')}
+          </div>
+          ${transcriptHtml}
           ${ev ? `
             <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px;">
               ${ev.is_hallucination ? '<span class="qa-group-pill grp-A">🚨 ẢO GIÁC</span>' : ''}
@@ -7617,7 +7891,7 @@
             <div style="font-size:10px;color:var(--text-secondary);line-height:1.35;">${escapeHtml(ev.reason || '')}</div>
           ` : ''}
           <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:2px;">
-            <button type="button" class="btn btn-secondary btn-xs btn-qa-run-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">▶️ Chạy ca này</button>
+            <button type="button" class="btn btn-secondary btn-xs btn-qa-run-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">▶️ Chạy kịch bản</button>
             <button type="button" class="btn btn-secondary btn-xs btn-qa-paste-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">📋 Dán reply &amp; Chấm</button>
           </div>
         </div>`;
@@ -7627,7 +7901,16 @@
       btn.addEventListener('click', async () => {
         const idx = parseInt(btn.getAttribute('data-idx'), 10);
         if (!isNaN(idx) && !state.qaStudio.isRunning) {
-          await executeSingleQaCase(idx);
+          state.qaStudio.stopRequested = false;
+          if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'flex';
+          if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'inline-flex';
+          state.qaStudio.isRunning = true;
+          try {
+            await executeSingleQaCase(idx);
+          } finally {
+            state.qaStudio.isRunning = false;
+            if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+          }
         }
       });
     });
@@ -7645,89 +7928,160 @@
     });
   }
 
-  // ---- Step 1: Generate QA Test Plan from 3 Files ----
-  if (qaEl.btnGeneratePlan) {
-    qaEl.btnGeneratePlan.addEventListener('click', async () => {
-      const f1 = (state.productKnowledge?.content || '').trim();
-      const f2 = (state.promptRules?.content || '').trim();
-      const f3 = (state.qaDataset?.content || '').trim();
+  // ---- Step 1: Chunked Batch Generator (Supports 1 → 100+ scenarios with zero timeout & zero duplicates!) ----
+  async function generateQaPlanBatched({ append = false } = {}) {
+    const f1 = (state.productKnowledge?.content || '').trim();
+    const f2 = (state.promptRules?.content || '').trim();
+    const f3 = (state.qaDataset?.content || '').trim();
 
-      if (!f1 && !f2 && !f3) {
-        showToast('Cả 3 File (Sản phẩm, Prompt, Q&A) đều đang trống! Hãy nạp ít nhất 1 file trước.', 'warning');
-        openTrainingModal('tab-file3');
-        return;
-      }
+    if (!f1 && !f2 && !f3) {
+      showToast('Cả 3 File (Sản phẩm, Prompt, Q&A) đều đang trống! Hãy nạp ít nhất 1 file trước.', 'warning');
+      openTrainingModal('tab-file3');
+      return;
+    }
 
-      const count = parseInt(qaEl.sampleCountSelect?.value || '8', 10) || 8;
-      qaEl.btnGeneratePlan.disabled = true;
-      qaEl.btnGeneratePlan.innerHTML = '<span>⏳ Gemini đang đọc 3 File &amp; dựng bộ câu hỏi...</span>';
-      try {
+    const totalRequested = getEffectiveQaSampleCount();
+    const batchSize = totalRequested > 20 ? 15 : totalRequested;
+    const totalBatches = Math.ceil(totalRequested / batchSize);
+
+    if (qaEl.btnGeneratePlan) qaEl.btnGeneratePlan.disabled = true;
+    if (qaEl.btnAppendPlan) qaEl.btnAppendPlan.disabled = true;
+    if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'flex';
+    if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'inline-flex';
+    state.qaStudio.stopRequested = false;
+
+    if (!append) {
+      state.qaStudio.plan = [];
+      renderQaPlanCases();
+    }
+
+    let addedTotal = 0;
+    let lastEngine = 'Gemini';
+
+    try {
+      for (let b = 1; b <= totalBatches; b++) {
+        if (state.qaStudio.stopRequested) break;
+        const remaining = totalRequested - addedTotal;
+        const thisBatchCount = Math.min(batchSize, remaining);
+        if (thisBatchCount <= 0) break;
+
+        const progressPct = Math.round(((b - 1) / totalBatches) * 100);
+        if (qaEl.btnGeneratePlan) {
+          qaEl.btnGeneratePlan.innerHTML = `<span>⏳ Lô ${b}/${totalBatches}: Đang sinh ${addedTotal}/${totalRequested} kịch bản...</span>`;
+        }
+        if (qaEl.runStatusText) {
+          qaEl.runStatusText.textContent = `✨ Gemini đang đọc 3 File & tạo lô ${b}/${totalBatches} (${addedTotal}/${totalRequested} kịch bản tự nhiên)...`;
+        }
+        if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${addedTotal}/${totalRequested}`;
+        if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${progressPct}%`;
+
+        const existingQs = (state.qaStudio.plan || []).map(x => x.question || x.case_title).filter(Boolean);
         const res = await api('/api/qa-tester/generate-plan', 'POST', {
-          count,
+          count: thisBatchCount,
           productKnowledge: f1,
           promptRules: f2,
-          qaDataset: f3
+          qaDataset: f3,
+          existingQuestions: existingQs,
+          batchIndex: b,
+          totalBatches
         });
-        state.qaStudio.plan = (res.cases || []).map(c => ({
+
+        lastEngine = res.engine || lastEngine;
+        const newCases = (res.cases || []).map(c => ({
           ...c,
           _status: 'pending',
           bot_response: '',
           bot_replies: [],
+          conversation_turns: [],
+          funnel_stage: '',
           evaluation: null
         }));
+
+        state.qaStudio.plan = [...(state.qaStudio.plan || []), ...newCases];
+        addedTotal += newCases.length;
         saveHistoryToLocalVault();
         renderQaPlanCases();
-        showToast(res.message || `Đã sinh ${state.qaStudio.plan.length} ca kiểm thử!`, 'success');
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        qaEl.btnGeneratePlan.disabled = false;
-        qaEl.btnGeneratePlan.innerHTML = '<span>✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test (Gemini)</span>';
+
+        if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${addedTotal}/${totalRequested}`;
+        if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${Math.min(100, Math.round((addedTotal / totalRequested) * 100))}%`;
       }
-    });
+
+      if (qaEl.runStatusText) {
+        qaEl.runStatusText.textContent = state.qaStudio.stopRequested
+          ? `⏹ Đã dừng sinh kịch bản (hiện có ${state.qaStudio.plan.length} kịch bản).`
+          : `✅ Đã sinh xong ${addedTotal} kịch bản đa dạng (${state.qaStudio.plan.length} tổng cộng)!`;
+      }
+      showToast(`✨ ${lastEngine} đã sinh ${addedTotal} kịch bản thực chiến (Tổng: ${state.qaStudio.plan.length} ca)!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      if (qaEl.btnGeneratePlan) {
+        qaEl.btnGeneratePlan.disabled = false;
+        qaEl.btnGeneratePlan.innerHTML = '<span>✨ Bước 1: Sinh Kịch Bản (Gemini)</span>';
+      }
+      if (qaEl.btnAppendPlan) qaEl.btnAppendPlan.disabled = false;
+      if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+    }
   }
 
-  // ---- Auto-Read Real Botbanhang Reply Helper ----
+  if (qaEl.btnGeneratePlan) {
+    qaEl.btnGeneratePlan.addEventListener('click', () => generateQaPlanBatched({ append: false }));
+  }
+  if (qaEl.btnAppendPlan) {
+    qaEl.btnAppendPlan.addEventListener('click', () => generateQaPlanBatched({ append: true }));
+  }
+
+  // ---- Omni-Eye Auto-Read Real Botbanhang Reply Helper (Returns replies + full live context) ----
   async function waitForLiveBotReply(pageId, sentAtTs, maxWaitSec = 22) {
     const startTs = Date.now();
     const deadline = startTs + (maxWaitSec * 1000);
     let lastCount = 0;
     let stableTicks = 0;
     let latestReplies = [];
+    let latestFullRes = null;
 
     return new Promise((resolve) => {
       let finished = false;
-      const done = (replies) => {
+      const done = (replies, fullRes = null) => {
         if (finished) return;
         finished = true;
         state.qaStudio.manualReplyResolver = null;
-        resolve(replies);
+        resolve({
+          replies: Array.isArray(replies) ? replies : [],
+          activeConversation: fullRes?.activeConversation || omniEyeLastSnapshot.activeConversation || [],
+          contextSignals: fullRes?.contextSignals || omniEyeLastSnapshot.contextSignals || null
+        });
       };
 
       // Allow user to override immediately via manual paste input
       state.qaStudio.manualReplyResolver = (manualText) => {
-        done(manualText ? [manualText] : []);
+        done(manualText ? [manualText] : [], latestFullRes);
       };
 
       const poll = async () => {
         if (finished) return;
-        if (state.qaStudio.stopRequested) return done(latestReplies);
+        if (state.qaStudio.stopRequested) return done(latestReplies, latestFullRes);
 
-        const cid = state.clientId && state.clientId !== 'Chưa khởi tạo' ? state.clientId : '';
+        const cid = getActiveBbhClientId();
         if (pageId && cid) {
           try {
-            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}`, 'GET');
-            if (res && res.ok && Array.isArray(res.botReplies) && res.botReplies.length > 0) {
-              latestReplies = res.botReplies.map(b => b.text).filter(Boolean);
-              if (latestReplies.length === lastCount) {
-                stableTicks++;
-                if (stableTicks >= 1) {
-                  // Bot finished sending bubbles!
-                  return done(latestReplies);
+            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}&limit=50`, 'GET');
+            if (res && res.ok) {
+              latestFullRes = res;
+              if (Array.isArray(res.activeConversation)) omniEyeLastSnapshot.activeConversation = res.activeConversation;
+              if (res.contextSignals) omniEyeLastSnapshot.contextSignals = res.contextSignals;
+
+              if (Array.isArray(res.botReplies) && res.botReplies.length > 0) {
+                latestReplies = res.botReplies.map(b => b.text).filter(Boolean);
+                if (latestReplies.length === lastCount) {
+                  stableTicks++;
+                  if (stableTicks >= 1) {
+                    return done(latestReplies, latestFullRes);
+                  }
+                } else {
+                  lastCount = latestReplies.length;
+                  stableTicks = 0;
                 }
-              } else {
-                lastCount = latestReplies.length;
-                stableTicks = 0;
               }
             }
           } catch (e) {}
@@ -7736,12 +8090,12 @@
         const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (qaEl.runStatusText && !finished) {
           qaEl.runStatusText.textContent = latestReplies.length > 0
-            ? `📩 Đã bắt được ${latestReplies.length} câu trả lời Bot, đang chờ hoàn tất...`
-            : `⏳ Đang chờ Botbanhang phản hồi (${remaining}s)...`;
+            ? `👁️ Mắt Thần đã bắt được ${latestReplies.length} bóng tin Bot, đang đợi Bot nhắn xong...`
+            : `👁️ Mắt Thần đang canh Botbanhang phản hồi (${remaining}s)...`;
         }
 
         if (Date.now() >= deadline) {
-          return done(latestReplies);
+          return done(latestReplies, latestFullRes);
         }
         setTimeout(poll, 2200);
       };
@@ -7754,7 +8108,7 @@
     qaEl.btnSubmitManualReply.addEventListener('click', () => {
       const txt = qaEl.manualBotReplyInput ? qaEl.manualBotReplyInput.value.trim() : '';
       if (!txt) {
-        showToast('Hãy dán câu trả lời của Bot vào ô trước khi bấm Chấm ngay.', 'warning');
+        showToast('Hãy dán câu trả lời của Bot vào ô trước khi bấm Gửi Mắt Thần.', 'warning');
         return;
       }
       if (qaEl.manualBotReplyInput) qaEl.manualBotReplyInput.value = '';
@@ -7764,40 +8118,53 @@
     });
   }
 
-  async function evaluateSingleQaCaseWithReply(idx, botRepliesList) {
+  async function evaluateSingleQaCaseWithReply(idx, botRepliesList, conversationTurns = [], funnelStage = '') {
     const item = state.qaStudio.plan[idx];
     if (!item) return null;
     item._status = 'running';
     item.bot_replies = Array.isArray(botRepliesList) ? botRepliesList : (botRepliesList ? [String(botRepliesList)] : []);
     item.bot_response = item.bot_replies.join('\n');
+    if (Array.isArray(conversationTurns) && conversationTurns.length > 0) {
+      item.conversation_turns = conversationTurns;
+    }
+    if (funnelStage) item.funnel_stage = funnelStage;
     renderQaPlanCases();
 
-    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🧠 Gemini đang chấm điểm ca #${idx + 1} (Ảo giác + 7 nhóm A→G)...`;
+    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🧠 Gemini đang chấm tổng thể kịch bản #${idx + 1} (${item.bot_replies.length} câu bot • Ảo giác + 7 nhóm A→G)...`;
     try {
       const res = await api('/api/qa-tester/evaluate-item', 'POST', {
         testCase: item,
         botReplies: item.bot_replies,
+        conversationTurns: item.conversation_turns || [],
+        funnelStage: item.funnel_stage || '',
         pageId: state.user?.page_id || state.config?.page_id || '',
-        clientId: state.clientId || 'qa_studio'
+        clientId: getActiveBbhClientId() || 'qa_studio'
       });
       item.evaluation = res.evaluation;
       item._status = 'done';
+      item._currentTurn = null;
       if (res.record) {
         state.evaluations.unshift(res.record);
         renderEvaluations();
         updateMetrics();
+      }
+      if (res.session) {
+        state.chatSessions.unshift(res.session);
+        renderChatSessions();
       }
       saveHistoryToLocalVault();
       renderQaPlanCases();
       return res.evaluation;
     } catch (err) {
       item._status = 'done';
+      item._currentTurn = null;
       showToast(`Lỗi chấm ca #${idx + 1}: ${err.message}`, 'error');
       renderQaPlanCases();
       return null;
     }
   }
 
+  // ---- Multi-Turn Deep Conversation Runner Powered by Omni Context Eye + Gemini Human Persona ----
   async function executeSingleQaCase(idx) {
     const item = state.qaStudio.plan[idx];
     if (!item) return null;
@@ -7807,29 +8174,147 @@
       return null;
     }
 
+    const maxTurns = Math.min(15, Math.max(1, parseInt(qaEl.turnsPerCase?.value || '5', 10) || 5));
+    const deepToClosing = qaEl.deepToClosing ? qaEl.deepToClosing.checked : true;
+    const maxWait = Math.max(8, parseInt(qaEl.maxWaitSec?.value || '22', 10) || 22);
+
     item._status = 'running';
+    item._currentTurn = `1/${maxTurns}`;
+    item.conversation_turns = [];
+    item.bot_replies = [];
+    item.funnel_stage = 'opening';
     renderQaPlanCases();
 
+    // Reset ONCE at the start of the entire multi-turn scenario (keeps full conversation memory across turns!)
     const doReset = qaEl.autoResetCase ? qaEl.autoResetCase.checked : true;
     if (doReset) {
-      if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🔄 Ca #${idx + 1}: Đang gửi /reset làm sạch hội thoại...`;
+      if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🔄 Kịch bản #${idx + 1}: Gửi /reset 1 lần để bắt đầu hội thoại mới (${maxTurns} lượt)...`;
+      updateOmniEyePanel({ statusText: '🔄 Làm sạch phiên', stage: 'opening', msgCount: 0, thoughtHtml: `Đang khởi tạo hội thoại mới cho kịch bản <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`, suggestedMessage: '' });
       sendResetCommand(true);
-      await new Promise(r => setTimeout(r, 2200));
+      await new Promise(r => setTimeout(r, 2300));
     }
 
     if (state.qaStudio.stopRequested) {
       item._status = 'pending';
+      item._currentTurn = null;
       renderQaPlanCases();
       return null;
     }
 
-    const sentAt = Date.now();
-    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `📤 Ca #${idx + 1}: Đang gửi câu hỏi vào Bong bóng chat...`;
-    sendPromptToChat(item.question);
+    const conversationTurns = [];
+    const allBotReplies = [];
+    let currentMessage = item.question;
+    let lastFunnelStage = 'opening';
 
-    const maxWait = Math.max(8, parseInt(qaEl.maxWaitSec?.value || '22', 10) || 22);
-    const botReplies = await waitForLiveBotReply(pageId, sentAt, maxWait);
-    return await evaluateSingleQaCaseWithReply(idx, botReplies);
+    for (let turn = 1; turn <= maxTurns; turn++) {
+      if (state.qaStudio.stopRequested || !currentMessage) break;
+
+      item._currentTurn = `${turn}/${maxTurns}`;
+      renderQaPlanCases();
+
+      const sentAt = Date.now();
+      conversationTurns.push({ role: 'user', text: currentMessage, turn, stage: lastFunnelStage });
+      item.conversation_turns = [...conversationTurns];
+
+      if (qaEl.runStatusText) {
+        qaEl.runStatusText.textContent = `📤 Kịch bản #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang nhắn như khách thật...`;
+      }
+      sendPromptToChat(currentMessage);
+
+      // Omni Context Eye reads real Botbanhang reply + full conversation context
+      const waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait);
+      const turnReplies = waitRes.replies || [];
+
+      if (turnReplies.length === 0) {
+        conversationTurns.push({ role: 'bot', text: '(Bot không phản hồi trong thời gian chờ)', turn, stage: lastFunnelStage });
+        item.conversation_turns = [...conversationTurns];
+        updateOmniEyePanel({
+          statusText: '⚠️ Không thấy Bot trả lời',
+          stage: lastFunnelStage,
+          msgCount: conversationTurns.length,
+          thoughtHtml: `⚠️ Lượt ${turn}/${maxTurns}: Bot không phản hồi trong ${maxWait}s. Dừng hội thoại để chấm lỗi D (Không trả lời được).`
+        });
+        break;
+      }
+
+      turnReplies.forEach(rText => {
+        allBotReplies.push(rText);
+        conversationTurns.push({ role: 'bot', text: rText, turn, stage: lastFunnelStage });
+      });
+      item.conversation_turns = [...conversationTurns];
+      item.bot_replies = [...allBotReplies];
+      item.bot_response = allBotReplies.join('\n');
+
+      // Update Omni-Eye live panel with what Bot just said
+      const botSnippet = turnReplies.join(' | ');
+      updateOmniEyePanel({
+        statusText: `👁️ Đọc lượt ${turn}/${maxTurns}`,
+        stage: waitRes.contextSignals?.stage || lastFunnelStage,
+        msgCount: conversationTurns.length,
+        thoughtHtml: `<div><b>🤖 Bot vừa nói (Lượt ${turn}):</b> "${escapeHtml(botSnippet.slice(0, 160))}${botSnippet.length > 160 ? '...' : ''}"</div>`
+      });
+
+      // If single-turn mode OR reached maxTurns OR user pressed stop -> break to final evaluation
+      if (turn >= maxTurns || state.qaStudio.stopRequested) {
+        break;
+      }
+
+      // Omni-Eye + Gemini reads full live context & generates natural human-like follow-up message!
+      if (qaEl.runStatusText) {
+        qaEl.runStatusText.textContent = `👁️🧠 Mắt Thần + Gemini đang đọc ngữ cảnh lượt ${turn} để đặt câu tiếp theo...`;
+      }
+      try {
+        // Merge server live transcript (which includes rich buttons/cards) with local tracked turns
+        const liveCtx = (Array.isArray(waitRes.activeConversation) && waitRes.activeConversation.length >= conversationTurns.length)
+          ? waitRes.activeConversation
+          : conversationTurns;
+
+        const nextRes = await api('/api/qa-tester/next-human-turn', 'POST', {
+          testCase: item,
+          liveTranscript: liveCtx,
+          latestBotReplies: turnReplies,
+          contextSignals: waitRes.contextSignals || null,
+          turnIndex: turn + 1,
+          maxTurns,
+          deepToClosing,
+          pageId,
+          clientId: getActiveBbhClientId()
+        });
+
+        lastFunnelStage = nextRes.funnel_stage || lastFunnelStage;
+        item.funnel_stage = lastFunnelStage;
+
+        const checkBadge = nextRes.quick_turn_check?.verdict === 'fail'
+          ? '<span style="color:#e11d48;font-weight:800;">❌ Nghi lỗi</span>'
+          : (nextRes.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">⚠️ Cảnh báo</span>' : '<span style="color:#059669;font-weight:800;">✅ Đạt lượt</span>');
+
+        updateOmniEyePanel({
+          statusText: `🧠 Lượt ${turn + 1}/${maxTurns}`,
+          stage: lastFunnelStage,
+          msgCount: conversationTurns.length,
+          thoughtHtml:
+            `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(nextRes.context_understood || '')}</div>` +
+            `<div style="margin-top:2px;">${checkBadge}: ${escapeHtml(nextRes.quick_turn_check?.note || '')}</div>` +
+            (nextRes.next_message ? `<div style="margin-top:3px;color:#7C3AED;"><b>💬 Sắp nhắn:</b> "${escapeHtml(nextRes.next_message.slice(0, 140))}"</div>` : '')
+        });
+
+        if (nextRes.should_stop || !nextRes.next_message) {
+          if (qaEl.runStatusText) {
+            qaEl.runStatusText.textContent = `🎯 Kịch bản #${idx + 1} đã tới điểm kết thúc (${nextRes.stop_reason || 'Hoàn tất hội thoại'}). Đang chấm điểm...`;
+          }
+          break;
+        }
+
+        currentMessage = nextRes.next_message;
+        // Brief natural human pause before sending follow-up
+        await new Promise(r => setTimeout(r, 1200));
+      } catch (eyeErr) {
+        console.warn('[OMNI-EYE] Next turn error, ending scenario for evaluation:', eyeErr.message);
+        break;
+      }
+    }
+
+    return await evaluateSingleQaCaseWithReply(idx, allBotReplies, conversationTurns, lastFunnelStage);
   }
 
   // ---- Step 2: 1-Click Fast Auto-QA Runner + Auto-Compile Report ----

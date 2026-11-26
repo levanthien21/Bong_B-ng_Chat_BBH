@@ -142,43 +142,76 @@
               </div>
             </div>
 
-            <!-- Card 2: Cấu hình Test Nhanh & Khởi chạy Auto-QA -->
+            <!-- Card 2: Cấu hình Test Nhanh / Hội Thoại Sâu & Quy Mô Lên Đến 100+ Kịch Bản -->
             <div class="clean-card">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 12px; font-weight: 800; color: var(--text-primary);">⚡ Test Nhanh Toàn Diện (A→G)</span>
+                <span style="font-size: 12px; font-weight: 800; color: var(--text-primary);">⚡ Test Nhanh &amp; Hội Thoại Sâu (A→G)</span>
                 <span class="count-pill" id="qa-plan-count-badge">0 ca</span>
               </div>
 
-              <div class="form-row-compact" style="margin-bottom: 5px;">
-                <span class="label-muted">Quy mô mẫu rà:</span>
-                <select class="select select-xs" id="qa-sample-count-select" style="font-weight: 600; max-width: 170px;">
-                  <option value="5">⚡ Siêu nhanh (5 hội thoại)</option>
-                  <option value="8" selected>🎯 Tiêu chuẩn (8 hội thoại)</option>
-                  <option value="10">📋 Đầy đủ (10 hội thoại)</option>
-                  <option value="15">🔬 Chuyên sâu (15 hội thoại)</option>
-                </select>
-              </div>
-
-              <div class="form-row-compact" style="margin-bottom: 5px;">
-                <span class="label-muted">Chờ tối đa / ca:</span>
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <input type="number" class="input input-xs" id="qa-max-wait-sec" value="22" min="8" max="90" style="width: 52px; text-align: center; font-weight: 700;">
-                  <span class="label-muted">giây (tự đọc ngay khi Bot trả lời)</span>
+              <!-- Quy mô mẫu rà: Preset 5..100 + Nhập số tự do lên đến 200 -->
+              <div class="form-row-compact" style="margin-bottom: 5px; gap: 4px;">
+                <span class="label-muted" style="white-space: nowrap;">Quy mô mẫu rà:</span>
+                <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
+                  <select class="select select-xs" id="qa-sample-count-select" style="font-weight: 600; max-width: 138px;">
+                    <option value="5">⚡ 5 kịch bản</option>
+                    <option value="10" selected>🎯 10 kịch bản</option>
+                    <option value="20">📋 20 kịch bản</option>
+                    <option value="30">🔬 30 kịch bản</option>
+                    <option value="50">🔥 50 kịch bản</option>
+                    <option value="100">🚀 100 kịch bản</option>
+                    <option value="custom">✏️ Tự nhập...</option>
+                  </select>
+                  <input type="number" class="input input-xs" id="qa-custom-sample-count" value="10" min="1" max="200" title="Nhập số lượng kịch bản tùy thích (1 - 200)" style="width: 54px; text-align: center; font-weight: 800; color: var(--accent);">
                 </div>
               </div>
 
+              <!-- Độ sâu hội thoại đa lượt (Multi-Turn Human-Like Chat) -->
+              <div class="form-row-compact" style="margin-bottom: 5px; gap: 4px;">
+                <span class="label-muted" style="white-space: nowrap;">Độ sâu / hội thoại:</span>
+                <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
+                  <select class="select select-xs" id="qa-turns-per-case" style="font-weight: 600; max-width: 196px;">
+                    <option value="1">1 lượt (Hỏi-đáp nhanh)</option>
+                    <option value="3">💬 3 lượt (Tư vấn cơ bản)</option>
+                    <option value="5" selected>🔥 5 lượt (Tư vấn sâu → Chốt)</option>
+                    <option value="8">🏆 8 lượt (Full phễu chốt đơn)</option>
+                    <option value="10">💎 10 lượt (Kiểm thử cực sâu)</option>
+                    <option value="12">🧠 12 lượt (Kịch bản siêu dài)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row-compact" style="margin-bottom: 5px;">
+                <span class="label-muted">Chờ tối đa / lượt:</span>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <input type="number" class="input input-xs" id="qa-max-wait-sec" value="22" min="8" max="90" style="width: 52px; text-align: center; font-weight: 700;">
+                  <span class="label-muted">giây (Mắt Thần tự đọc ngay)</span>
+                </div>
+              </div>
+
+              <!-- Chế độ test sâu đến bước cuối cùng & Chế độ /reset -->
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; margin-bottom: 4px; color: var(--text-primary); font-weight: 600;">
+                <input type="checkbox" id="qa-deep-to-closing" checked style="accent-color: #7C3AED;">
+                <span>🎯 Test sâu tới bước cuối (Gemini đóng vai khách thật nhắn tự nhiên)</span>
+              </label>
+
               <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; margin-bottom: 4px;">
                 <input type="checkbox" id="qa-auto-reset-case" checked style="accent-color: var(--teal);">
-                <span>Tự gửi <b>/reset</b> làm sạch hội thoại giữa các ca test</span>
+                <span>Chỉ gửi <b>/reset</b> 1 lần ở đầu mỗi kịch bản (giữ mạch xuyên suốt các lượt)</span>
               </label>
 
               <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-generate-plan" style="width: 100%; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217,119,87,0.45); background: rgba(217,119,87,0.06);">
-                  <span>✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test (Gemini)</span>
-                </button>
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-generate-plan" style="flex: 1; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217,119,87,0.45); background: rgba(217,119,87,0.06);">
+                    <span>✨ Bước 1: Sinh Kịch Bản (Gemini)</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-append-plan" title="Sinh cộng dồn thêm kịch bản mới không trùng lặp vào danh sách hiện có" style="font-weight: 700; padding: 4px 8px; white-space: nowrap; color: #7C3AED; border-color: rgba(124,58,237,0.4);">
+                    ➕ Thêm
+                  </button>
+                </div>
                 <div style="display: flex; gap: 5px;">
                   <button type="button" class="btn btn-primary btn-sm" id="btn-qa-run-all" style="flex: 1; justify-content: center; font-weight: 800; background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%); border-color: #0D9488;">
-                    <span>🚀 Bước 2: Chạy Test Nhanh &amp; Xuất Báo Cáo</span>
+                    <span>🚀 Bước 2: Chạy Auto-QA &amp; Xuất Báo Cáo</span>
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-stop-run" style="display: none; color: var(--danger); font-weight: 700;">⏹ Dừng</button>
                 </div>
@@ -194,21 +227,67 @@
                   <div id="qa-run-progress-bar" style="height: 100%; width: 0%; background: var(--teal); transition: width 0.3s ease;"></div>
                 </div>
                 <div id="qa-run-manual-override" style="display: flex; gap: 4px; margin-top: 2px;">
-                  <input type="text" class="input input-xs" id="qa-manual-bot-reply-input" placeholder="Nếu muốn ghi đè nhanh: dán câu trả lời của Bot vào đây..." style="flex: 1; font-size: 10.5px;">
-                  <button type="button" class="btn btn-primary btn-xs" id="btn-qa-submit-manual-reply" style="white-space: nowrap; font-weight: 700;">✅ Chấm ngay</button>
+                  <input type="text" class="input input-xs" id="qa-manual-bot-reply-input" placeholder="Ghi đè nhanh nếu muốn: dán câu trả lời của Bot vào đây..." style="flex: 1; font-size: 10.5px;">
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-qa-submit-manual-reply" style="white-space: nowrap; font-weight: 700;">✅ Gửi Mắt Thần</button>
                 </div>
               </div>
             </div>
 
-            <!-- Card 3: Danh sách Ca Test Đã Sinh (Có thể sửa / chạy từng ca / xem kết quả tức thì) -->
-            <div class="clean-card">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 11.5px; font-weight: 700; color: var(--text-primary);">📋 Danh Sách Ca Test (7 Nhóm A→G)</span>
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-compile-now" style="font-size: 10px; padding: 2px 7px; color: var(--teal); font-weight: 700;">📊 Tổng hợp Báo cáo</button>
+            <!-- Card 2B: 👁️ MẮT THẦN NGỮ CẢNH (OMNI CONTEXT EYE — ĐỌC TRỰC TIẾP BONG BÓNG CHAT & SINH CÂU HỎI NGƯỜI THẬT) -->
+            <div class="clean-card" id="qa-omni-eye-card" style="background: linear-gradient(135deg, rgba(124,58,237,0.07) 0%, rgba(13,148,136,0.05) 100%); border: 1.5px solid rgba(124,58,237,0.38);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                  <span style="font-size: 14px;">👁️</span>
+                  <span style="font-size: 11.5px; font-weight: 800; color: #7C3AED;">Mắt Thần Ngữ Cảnh (Omni-Eye)</span>
+                </div>
+                <span class="mono-badge" id="qa-eye-status-badge" style="font-size: 9.5px; background: rgba(124,58,237,0.14); color: #7C3AED; font-weight: 700;">🟢 Sẵn sàng quét</span>
               </div>
-              <div id="qa-plan-cases-list" class="qa-plan-cases-list">
+
+              <div id="qa-eye-stage-row" style="display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 10px; margin-bottom: 5px; flex-wrap: wrap;">
+                <span style="color: var(--text-secondary);">Giai đoạn: <b id="qa-eye-stage-label" style="color: var(--text-primary);">Chưa quét</b></span>
+                <span id="qa-eye-msg-count" class="mono-badge" style="font-size: 9.5px;">0 tin nhắn</span>
+              </div>
+
+              <div id="qa-eye-thought-box" style="font-size: 10.5px; color: var(--text-secondary); background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 6px 8px; line-height: 1.4; margin-bottom: 6px; max-height: 92px; overflow-y: auto;">
+                👁️ Mắt Thần sẽ tự đọc <b>toàn bộ lịch sử hội thoại, nút bấm, thẻ sản phẩm</b> trong bong bóng chat để Gemini hiểu đúng ngữ cảnh và đặt câu hỏi tự nhiên như khách hàng thật tới bước chốt đơn cuối cùng.
+              </div>
+
+              <!-- Live Suggested Next Human Message Box -->
+              <div id="qa-eye-suggest-box" style="display: none; flex-direction: column; gap: 4px; background: rgba(13,148,136,0.08); border: 1px dashed rgba(13,148,136,0.45); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px;">
+                <div style="font-size: 9.5px; font-weight: 800; color: var(--teal);">💬 Gemini đề xuất câu nhắn người thật kế tiếp:</div>
+                <div id="qa-eye-suggest-text" style="font-size: 11px; color: var(--text-primary); font-weight: 600; line-height: 1.35;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 4px;">
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-qa-eye-send-suggest" style="font-size: 9.5px; padding: 2px 8px; background: var(--teal); border-color: var(--teal); font-weight: 700;">📤 Gửi ngay vào chat</button>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-eye-scan" style="flex: 1; font-size: 10px; font-weight: 700; color: #7C3AED; border-color: rgba(124,58,237,0.35);">🔍 Quét ngữ cảnh live</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-eye-suggest" style="flex: 1; font-size: 10px; font-weight: 700; color: var(--teal); border-color: rgba(13,148,136,0.4);">🧠 Đọc &amp; Gợi ý câu hỏi</button>
+              </div>
+              <label style="display: flex; align-items: center; gap: 5px; font-size: 10px; cursor: pointer; margin-top: 5px; color: var(--text-muted);">
+                <input type="checkbox" id="qa-eye-live-watch" style="accent-color: #7C3AED;">
+                <span>Tự động theo dõi bong bóng chat mỗi 4 giây (Live Watch)</span>
+              </label>
+            </div>
+
+            <!-- Card 3: Danh sách Ca Test Đã Sinh (Hỗ trợ 100+ kịch bản + Lọc nhanh + Xem transcript đa lượt) -->
+            <div class="clean-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 4px; flex-wrap: wrap;">
+                <span style="font-size: 11.5px; font-weight: 700; color: var(--text-primary);">📋 Danh Sách Kịch Bản (7 Nhóm A→G)</span>
+                <div style="display: flex; gap: 4px; align-items: center;">
+                  <select id="qa-plan-filter-select" class="select select-xs" style="font-size: 10px; padding: 1px 5px;">
+                    <option value="all">Tất cả</option>
+                    <option value="pending">⏳ Chờ rà</option>
+                    <option value="pass">✅ Đạt</option>
+                    <option value="error">❌ Có lỗi</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-compile-now" style="font-size: 10px; padding: 2px 7px; color: var(--teal); font-weight: 700;">📊 Báo cáo</button>
+                </div>
+              </div>
+              <div id="qa-plan-cases-list" class="qa-plan-cases-list" style="max-height: 430px; overflow-y: auto;">
                 <div style="text-align: center; padding: 16px 10px; font-size: 11px; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: 8px;">
-                  Bấm <b>"✨ Bước 1: Đọc 3 File &amp; Sinh Kịch Bản Test"</b> để Gemini đọc File 1 (Sản phẩm), File 2 (Prompt), File 3 (Q&amp;A) và tạo bộ ca kiểm thử thực chiến.
+                  Chọn quy mô (từ <b>5 đến 100+ kịch bản</b>) &amp; số lượt chat, sau đó bấm <b>"✨ Bước 1: Sinh Kịch Bản (Gemini)"</b> để tạo bộ hội thoại thực chiến như người thật.
                 </div>
               </div>
             </div>
@@ -1942,6 +2021,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=4.1"></script>
+  <script src="/app.js?v=4.2"></script>
 </body>
 </html>
