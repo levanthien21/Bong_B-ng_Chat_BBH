@@ -8264,7 +8264,8 @@
                 latestReplies = res.botReplies.map(b => b.text).filter(Boolean);
                 if (latestReplies.length === lastCount) {
                   stableTicks++;
-                  if (stableTicks >= 1) {
+                  // Wait 2 stable ticks (~4.4s silence) so multi-bubble Bot replies are 100% complete before Gemini reads!
+                  if (stableTicks >= 2) {
                     return done(latestReplies, latestFullRes);
                   }
                 } else {
@@ -8529,7 +8530,8 @@
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
           thoughtHtml:
-            `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(nextRes.context_understood || '')}</div>` +
+            `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(nextRes.bot_last_intent || nextRes.context_understood || '')}</div>` +
+            (nextRes.logical_bridge ? `<div style="margin-top:2px;color:var(--teal);"><b>🔗 Nối logic:</b> ${escapeHtml(nextRes.logical_bridge)}</div>` : '') +
             `<div style="margin-top:2px;">${checkBadge}: ${escapeHtml(nextRes.quick_turn_check?.note || '')}</div>` +
             (nextRes.next_message ? `<div style="margin-top:3px;color:#7C3AED;"><b>💬 Gemini sắp hỏi tiếp:</b> "${escapeHtml(nextRes.next_message.slice(0, 150))}"</div>` : '')
         });

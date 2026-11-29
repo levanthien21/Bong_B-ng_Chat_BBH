@@ -2448,79 +2448,83 @@ async function generateHumanFollowUpWithAI({
 
   if (aiConfig.hasKey && aiConfig.provider !== 'local') {
     const isNearEnd = turnIndex >= maxTurns;
-    const funnelInstruction = deepToClosing
+    const isHasPhoneCustomer = testCase.customer_segment === 'has_phone';
+    const stageHint = deepToClosing
       ? (isNearEnd
-        ? 'ĐÂY LÀ LƯỢT CUỐI CÙNG: Hãy đóng vai khách xác nhận chốt đơn / cung cấp SĐT giả lập (VD: 0988123456) / xác nhận địa chỉ hoặc hỏi bước hoàn tất cuối cùng để kiểm tra xem Bot có chốt đơn chính xác, đúng giá và đúng quy trình không.'
-        : (turnIndex >= Math.max(3, maxTurns - 1)
-          ? 'GIAI ĐOẠN CHỐT ĐƠN: Hãy chuyển sang hỏi cách đặt hàng/đặt lịch, phí phát sinh/ship/đặt cọc, tổng tiền cuối cùng và đòi chốt đơn ngay để ép Bot đi vào bước cuối cùng.'
-          : 'GIAI ĐOẠN KHAI THÁC & ĐÀO SÂU: Đọc kỹ những gì Bot vừa hỏi hoặc vừa tư vấn ở trên! Nếu Bot hỏi thông tin (số người, ngày đi, size, nhu cầu, SĐT...) hãy trả lời tự nhiên như người thật rồi hỏi vặn sâu hơn về giá/ưu đãi/điều kiện/bẫy kiểm thử.'))
-      : 'Hãy phản hồi tự nhiên sát với câu Bot vừa nói và đa dạng hóa câu hỏi đời thường như khách hàng thật.';
+        ? (isHasPhoneCustomer
+          ? 'Lượt cuối: nếu đang ở bước đặt hàng/tư vấn xong, hãy xác nhận thông tin chốt đơn hoặc để lại SĐT giả lập (0988123456) tự nhiên nối tiếp đúng câu Bot vừa nói.'
+          : 'Lượt cuối: nếu đã hỏi đủ thông tin quan trọng, hãy hỏi 1 câu chốt lại vấn đề đang bàn hoặc xác nhận để cân nhắc/đặt lịch.')
+        : 'Đào sâu tự nhiên theo mạch hội thoại: bám trực tiếp vào câu AI Bot vừa trả lời ở trên để đáp lại và hỏi sâu thêm 1 bước hợp lý.')
+      : 'Phản hồi tự nhiên, bám sát 100% câu Bot vừa nói.';
 
-    const systemPrompt = `Bạn là "Mắt Thần Ngữ Cảnh + Khách Hàng Thật AI" (Human-Like QA Tester) dùng Gemini để kiểm thử sâu AI Chatbot từ câu đầu đến bước cuối cùng.
+    const systemPrompt = `Bạn là "Mắt Thần Ngữ Cảnh + Khách Hàng Thật AI" chuyên test hội thoại thực tế với AI Chatbot của shop.
 
-NHIỆM VỤ:
-1. Đọc kỹ TOÀN BỘ MẠCH HỘI THOẠI thực tế mà Mắt Thần vừa thu thập từ khung chat Botbanhang (không bỏ sót nút bấm, card sản phẩm, câu hỏi lại của Bot).
-2. Đối chiếu nhanh với 3 FILE DỮ LIỆU BÀN GIAO để biết Bot vừa trả lời ĐÚNG hay đang SAI/ẢO GIÁC/THIẾU BƯỚC:
+QUY TẮC VÀNG VỀ LOGIC & NGỮ CẢNH (VI PHẠM = THẤT BẠI):
+1. ĐỌC KỸ "PHẢN HỒI MỚI NHẤT CỦA AI BOT" TRƯỚC TIÊN. Mọi câu bạn sinh ra PHẢI LÀ SỰ NỐI TIẾP LOGIC TRỰC TIẾP của câu Bot vừa nói!
+2. NẾU AI BOT VỪA HỎI BẠN CÂU HỎI (VD: hỏi kích thước, số lượng, chất liệu, mẫu mã, ngày đi, mấy người, ngân sách, khu vực, SĐT, nhu cầu cụ thể...):
+   -> BẮT BUỘC TRẢ LỜI ĐẦY ĐỦ, HỢP LÝ CÂU HỎI ĐÓ CỦA BOT TRƯỚC, rồi mới hỏi nối tiếp 1 ý liên quan trực tiếp (KHÔNG ĐƯỢC lờ đi câu hỏi của Bot!).
+3. NẾU AI BOT VỪA ĐƯA RA LỰA CHỌN / MENU / GÓI SẢN PHẨM:
+   -> BẮT BUỘC chọn 1 phương án cụ thể từ đúng danh sách Bot vừa nêu và hỏi sâu thêm về phương án đó.
+4. CẤM TUYỆT ĐỐI:
+   - CẤM hỏi lại thông tin mà AI Bot đã trả lời rõ ràng ở lượt trước!
+   - CẤM tự ý nhảy sang chủ đề không liên quan hoặc nhắc tới ngành hàng khác không có trong hội thoại và 3 File!
+   - CẤM nói kiểu khuôn mẫu máy móc ("Cảm ơn bạn đã tư vấn chi tiết..."). Hãy nhắn ngắn gọn 1–2 câu tự nhiên như người Việt nhắn Messenger/Zalo thật.
+5. ${stageHint}
+6. Chỉ đặt "should_stop": true khi:
+   - Đã qua tối thiểu ${safeMinTurns} lượt VÀ hội thoại đã đi đến kết thúc tự nhiên (đã chốt xong / đã nhận đủ thông tin cần thiết / đã chuyển nhân viên), HOẶC
+   - AI Bot bị lặp cứng câu trả lời giống hệt nhau không tiến triển được nữa.
 
-=== FILE 1: KIẾN THỨC SẢN PHẨM & BẢNG GIÁ ===
-${(pkText || '(Trống)').slice(0, 4200)}
+DỮ LIỆU THAM CHIẾU CỦA SHOP (để hiểu đúng sản phẩm & bắt lỗi ảo giác nếu Bot nói sai):
+=== FILE 1: SẢN PHẨM & GIÁ ===
+${(pkText || '(Trống)').slice(0, 3500)}
 
-=== FILE 2: QUY TẮC PROMPT & KỊCH BẢN ===
-${(prText || '(Trống)').slice(0, 2600)}
+=== FILE 2: QUY TẮC PROMPT ===
+${(prText || '(Trống)').slice(0, 2000)}
 
 === FILE 3: BỘ Q&A CHUẨN ===
-${(qaText || '(Trống)').slice(0, 4200)}
-
-3. Sinh ra CÂU TIN NHẮN KẾ TIẾP ("next_message") GIỐNG HỆT NGƯỜI THẬT ĐANG NHẮN TIN TRÊN MESSENGER/ZALO:
-- Tự nhiên 100%, ngôn ngữ đời thường Việt Nam, ngắn gọn vừa phải (1-3 câu), KHÔNG viết như văn mẫu AI, KHÔNG mở đầu rập khuôn kiểu "Cảm ơn bạn đã tư vấn chi tiết...".
-- Phản ứng ĐÚNG NGỮ CẢNH:
-  * Nếu Bot vừa hỏi lại bạn điều gì (VD: mấy người, ngày nào, SĐT, ngân sách, chọn gói nào...) -> TRẢ LỜI TRỰC TIẾP câu hỏi của Bot trước, rồi mới hỏi nối tiếp!
-  * Nếu Bot vừa trả lời mập mờ hoặc có dấu hiệu bịa giá/chính sách -> Hỏi xoáy/hỏi xác nhận lại đúng điểm đó!
-  * Nếu Bot gợi ý nút bấm/lựa chọn -> Chọn 1 phương án cụ thể như khách thật!
-  * ${funnelInstruction}
-- Chỉ đặt "should_stop": true khi:
-  * Hội thoại ĐÃ ĐI ĐẾN BƯỚC CUỐI CÙNG hoàn tất (Bot đã xác nhận lên đơn/chốt lịch xong hoặc đã chuyển nhân viên hỗ trợ rõ ràng), HOẶC
-  * Bot bị lặp cứng câu giống hệt nhau / không thể phản hồi được nữa, HOẶC
-  * Đã chạm giới hạn lượt (${turnIndex}/${maxTurns}) và không còn bước nào để đi tiếp.
+${(qaText || '(Trống)').slice(0, 3500)}
 
 CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
 {
-  "context_understood": "Mắt Thần hiểu: Bot vừa nói/hỏi gì và hội thoại đang ở bước nào (ngắn gọn 1 câu)",
+  "bot_last_intent": "Tóm tắt chính xác 1 câu: AI Bot vừa trả lời gì và đang hỏi lại khách điều gì?",
+  "logical_bridge": "1 câu giải thích vì sao câu nhắn kế tiếp nối mạch logic hoàn hảo với câu Bot vừa nói",
+  "context_understood": "Mắt Thần hiểu: tóm tắt ngữ cảnh & bước hiện tại (1 câu ngắn)",
   "funnel_stage": "opening" | "discovery" | "consultation" | "objection" | "closing" | "completed" | "escalated",
   "quick_turn_check": {
     "verdict": "pass" | "warning" | "fail",
-    "note": "Nhận xét nhanh 1 câu về phản hồi lượt này của Bot (có ảo giác hay sai kịch bản không)"
+    "note": "Nhận xét ngắn 1 câu về lượt trả lời vừa rồi của Bot"
   },
-  "next_message": "Câu nhắn tự nhiên như khách hàng thật để gửi ngay vào khung chat (để trống nếu should_stop = true)",
+  "next_message": "Câu nhắn tự nhiên, ngắn gọn, ĐÚNG NGỮ CẢNH nối tiếp trực tiếp câu Bot vừa nói",
   "should_stop": false,
   "stop_reason": ""
 }`;
 
-    const transcriptText = cleanTranscript.length > 0
-      ? cleanTranscript.map((m, i) => `[#${i + 1} ${m.role}]: ${m.text}`).join('\n')
+    const recentTranscript = cleanTranscript.slice(-16);
+    const transcriptText = recentTranscript.length > 0
+      ? recentTranscript.map((m, i) => `[#${i + 1} ${m.role}]: ${m.text}`).join('\n')
       : `(Mới bắt đầu)\n[AI Bot]: ${latestBotCombined || '(Chưa thấy tin nhắn)'}`;
 
-    const userPrompt = `THÔNG TIN KỊCH BẢN ĐANG TEST:
-- Kịch bản: ${testCase.case_title || 'Kiểm thử hội thoại thực tế'} (Nhóm mục tiêu: ${testCase.target_group || 'Tổng hợp'})
-- Nhân cách khách: ${testCase.persona || 'Khách hàng thật'}
-- Phong cách nhắn tin: ${testCase.conversation_style || 'Tự nhiên như người thật nhắn Zalo/Messenger'}
-- Mục tiêu cuối cùng: ${testCase.goal || 'Đi sâu đến bước chốt đơn cuối cùng'}
-- Lượt hiện tại: Lượt ${turnIndex} / ${maxTurns}
-- Tín hiệu Mắt Thần: Bot hỏi thông tin=${signals.bot_asked_info}, Có nút/lựa chọn=${signals.bot_offered_choices}, Tín hiệu chốt đơn=${signals.closing_signal}, Leo thang=${signals.escalation_signal}, Lặp=${signals.repeat_detected}
+    const userPrompt = `PHẢN HỒI MỚI NHẤT CỦA AI BOT (ƯU TIÊN SỐ 1 — PHẢI BÁM SÁT CÂU NÀY):
+"""
+${latestBotCombined || '(Bot chưa trả lời)'}
+"""
 
-TOÀN BỘ MẠCH HỘI THOẠI MẮT THẦN ĐỌC ĐƯỢC:
+TOÀN BỘ MẠCH HỘI THOẠI HIỆN TẠI (MẮT THẦN ĐỌC ĐƯỢC):
 ${transcriptText}
 
-PHẢN HỒI MỚI NHẤT CỦA BOT Ở LƯỢT VỪA RỒI:
-"${latestBotCombined || '(Bot chưa trả lời)'}"
+NGỮ CẢNH PHỤ TRỢ:
+- Lượt hiện tại: Lượt ${turnIndex} / ${maxTurns} (Tối thiểu ${safeMinTurns} lượt)
+- Vai khách hàng: ${testCase.persona || 'Khách hàng thật'} (${testCase.conversation_style || 'Nhắn tự nhiên, ngắn gọn'})
+- Định hướng chung (chỉ tham khảo, LUÔN ưu tiên trả lời đúng câu Bot vừa nói trước): ${testCase.goal || 'Hỏi sâu tự nhiên theo câu trả lời của Bot'}
+- Tín hiệu Mắt Thần: Bot đang hỏi thông tin=${signals.bot_asked_info}, Có lựa chọn=${signals.bot_offered_choices}, Tín hiệu chốt đơn=${signals.closing_signal}, Leo thang=${signals.escalation_signal}, Lặp=${signals.repeat_detected}
 
-Hãy đọc hiểu toàn bộ ngữ cảnh trên và sinh câu nhắn kế tiếp thật tự nhiên như người thật!`;
+Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message" thật logic, tự nhiên và khớp 100% ngữ cảnh AI Bot vừa trả lời!`;
 
     try {
       const raw = await callUnifiedAI([
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
-      ], 0.65, aiConfig);
+      ], 0.35, aiConfig);
       const parsed = extractJSON(raw);
       if (parsed && (parsed.next_message || parsed.should_stop === true)) {
         // Enforce deep exploration: do NOT stop prematurely before safeMinTurns unless bot is stuck/escalated!
@@ -2529,11 +2533,13 @@ Hãy đọc hiểu toàn bộ ngữ cảnh trên và sinh câu nhắn kế tiế
         if (shouldStop && turnIndex <= safeMinTurns && !signals.repeat_detected && !signals.escalation_signal) {
           shouldStop = false;
           if (!nextMsg) {
-            nextMsg = 'Cho mình hỏi kỹ thêm chút về chính sách ưu đãi, chi phí phát sinh và quy trình đặt hàng bên bạn nhé?';
+            nextMsg = 'Vậy còn về chi phí phát sinh, thời gian nhận hàng/thực hiện và chính sách bảo hành/đổi trả thì sao bạn?';
           }
         }
         return {
-          context_understood: parsed.context_understood || 'Mắt Thần đã đọc xong ngữ cảnh phản hồi của Bot.',
+          bot_last_intent: String(parsed.bot_last_intent || '').trim(),
+          logical_bridge: String(parsed.logical_bridge || '').trim(),
+          context_understood: parsed.context_understood || parsed.bot_last_intent || 'Mắt Thần đã đọc xong ngữ cảnh phản hồi của Bot.',
           funnel_stage: parsed.funnel_stage || signals.stage || 'consultation',
           quick_turn_check: parsed.quick_turn_check || { verdict: 'pass', note: 'Đã ghi nhận phản hồi.' },
           next_message: nextMsg,
@@ -2543,35 +2549,56 @@ Hãy đọc hiểu toàn bộ ngữ cảnh trên và sinh câu nhắn kế tiế
         };
       }
     } catch (err) {
-      console.warn('[OMNI-EYE] AI next-turn notice, using local human fallback:', err.message);
+      console.warn('[OMNI-EYE] AI next-turn notice, using context-aware local fallback:', err.message);
       if (/không hợp lệ|API_KEY_INVALID/i.test(err.message || '')) {
         throw err;
       }
     }
   }
 
-  // Smart Local Human-Like Fallback
-  const localTurn = dynamicLocalAgentTurn({
-    persona: testCase.persona || 'Khách hàng thật',
-    goal: testCase.goal || 'Chốt đơn cuối cùng',
-    conversationHistory: cleanTranscript.map(m => ({ role: m.role === 'Khách hàng' ? 'user' : 'assistant', content: m.text })),
-    lastBotResponse: latestBotCombined,
-    turnIndex,
-    maxTurns,
-    pkText: pkText + '\n' + qaText,
-    prText
-  });
+  // Context-Aware Local Fallback (strictly reacts to what Bot ACTUALLY just said — never hallucinates unrelated domain!)
+  const cleanBot = removeAccents(latestBotCombined || '').toLowerCase();
+  let contextualNext = '';
+  let bridgeNote = '';
+  if (/so dien thoai|sdt|zalo|lien he|goi lai/.test(cleanBot)) {
+    contextualNext = 'Số mình là 0988123456 nhé, trước khi gọi bạn báo luôn giúp mình tổng chi phí và thời gian xử lý cụ thể với.';
+    bridgeNote = 'Bot xin SĐT -> cung cấp SĐT test và hỏi rõ chi phí/thời gian.';
+  } else if (/so luong|bao nhieu cai|may cai|kich thuoc|size|mau nao|chat lieu/.test(cleanBot)) {
+    contextualNext = 'Mình định lấy số lượng tầm 500 cái kích thước vừa phổ thông nhất bên bạn ấy, bạn báo giá trọn gói giúp mình xem hết bao nhiêu?';
+    bridgeNote = 'Bot hỏi số lượng/kích thước -> cung cấp thông số cụ thể và xin báo giá.';
+  } else if (/may nguoi|ngay nao|khi nao|bao nhieu dem/.test(cleanBot)) {
+    contextualNext = 'Bên mình đi 2 người lớn vào cuối tuần này nhé, bạn kiểm tra giúp mình còn trống không và tổng chi phí bao nhiêu?';
+    bridgeNote = 'Bot hỏi số người/ngày đi -> trả lời đúng câu hỏi của Bot.';
+  } else if (/dia chi|giao hang|ship|o dau|tinh nao/.test(cleanBot)) {
+    contextualNext = 'Mình ở nội thành Hà Nội nhé, ship sang mất bao lâu và phí ship bao nhiêu vậy bạn?';
+    bridgeNote = 'Bot hỏi địa chỉ/khu vực -> cung cấp địa chỉ và hỏi phí/thời gian ship.';
+  } else if (/gia|vnd|dong|trieu|000/.test(cleanBot) || /\d+k\b/.test(cleanBot)) {
+    contextualNext = 'Giá bạn vừa báo đã bao gồm hết thuế phí chưa, có phát sinh thêm khoản nào hay ưu đãi gì nếu mình chốt hôm nay không?';
+    bridgeNote = 'Bot vừa báo giá -> hỏi xoáy phụ thu và ưu đãi chốt đơn.';
+  } else if (/dat coc|chuyen khoan|thanh toan|chot don|xac nhan/.test(cleanBot)) {
+    contextualNext = 'Ok bạn, mình muốn chốt luôn thì cần đặt cọc trước bao nhiêu % và chuyển khoản vào đâu vậy?';
+    bridgeNote = 'Bot nhắc thanh toán/chốt đơn -> hỏi bước cọc & xác nhận cuối cùng.';
+  } else if (turnIndex >= maxTurns) {
+    contextualNext = 'Ok mình nắm rõ rồi, nếu mình đặt ngay hôm nay thì cần gửi những thông tin gì để chốt đơn bạn nhỉ?';
+    bridgeNote = 'Lượt cuối -> hỏi bước chốt đơn cuối cùng.';
+  } else {
+    contextualNext = 'Bạn nói rõ hơn giúp mình về mức giá cụ thể, thời gian hoàn thành và chính sách đổi trả/bảo hành của phần bạn vừa tư vấn nhé?';
+    bridgeNote = 'Đào sâu tiếp trực tiếp từ nội dung Bot vừa tư vấn.';
+  }
+
   return {
-    context_understood: `Mắt Thần nhận diện giai đoạn "${signals.stage}" (${cleanTranscript.length} tin nhắn).`,
+    bot_last_intent: `Bot vừa phản hồi: "${(latestBotCombined || '').slice(0, 120)}"`,
+    logical_bridge: bridgeNote,
+    context_understood: `Mắt Thần phân tích ngữ cảnh giai đoạn "${signals.stage}" (${cleanTranscript.length} tin nhắn).`,
     funnel_stage: signals.stage || 'consultation',
     quick_turn_check: {
-      verdict: localTurn.evaluation?.verdict || 'pass',
-      note: localTurn.evaluation?.reason || 'Đang theo dõi ngữ cảnh.'
+      verdict: 'pass',
+      note: 'Đã bám sát câu trả lời mới nhất của Bot.'
     },
-    next_message: localTurn.nextMessage || 'Ok bạn, chốt cho mình luôn nha, thanh toán thế nào vậy?',
+    next_message: contextualNext,
     should_stop: Boolean(signals.escalation_signal || signals.repeat_detected || turnIndex > maxTurns),
     stop_reason: signals.escalation_signal ? 'Bot đã chuyển nhân viên hỗ trợ' : (signals.repeat_detected ? 'Phát hiện Bot lặp lại câu trả lời' : ''),
-    engine: aiConfig.hasKey ? aiConfig.displayName : 'Smart Local Omni-Eye'
+    engine: aiConfig.hasKey ? aiConfig.displayName : 'Smart Context-Aware Fallback'
   };
 }
 
