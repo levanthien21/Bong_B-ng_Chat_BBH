@@ -1770,6 +1770,8 @@
         if (cid) {
           state.clientId = cid;
           localStorage.setItem('bbh_last_client_id', cid);
+          const activePid = (state.user && state.user.page_id) || (state.config && state.config.page_id) || '';
+          if (activePid) localStorage.setItem('bbh_last_client_id_' + activePid, cid);
           if (el.clientIdDisplay) el.clientIdDisplay.textContent = cid;
         }
       }
@@ -6523,6 +6525,7 @@
       if (deepCloseChk && typeof uiPrefs.qaDeepToClosing === 'boolean') deepCloseChk.checked = uiPrefs.qaDeepToClosing;
       if (waitInp && uiPrefs.qaMaxWaitSec) waitInp.value = String(uiPrefs.qaMaxWaitSec);
       if (autoResetChk && typeof uiPrefs.qaAutoResetCase === 'boolean') autoResetChk.checked = uiPrefs.qaAutoResetCase;
+      if (uiPrefs.qaAutoMode && typeof setQaAutoMode === 'function') setQaAutoMode(uiPrefs.qaAutoMode, false);
 
       applyAuthState();
       syncRunnerPreferences();
@@ -7213,6 +7216,11 @@
     pillF2Len: document.getElementById('qa-pill-f2-len'),
     pillF3Len: document.getElementById('qa-pill-f3-len'),
     planCountBadge: document.getElementById('qa-plan-count-badge'),
+    btnModeChecklist: document.getElementById('btn-qa-mode-checklist'),
+    btnModeReal30: document.getElementById('btn-qa-mode-real30'),
+    modeDescBox: document.getElementById('qa-mode-desc-box'),
+    mode2SettingsWrap: document.getElementById('qa-mode2-settings-wrap'),
+    resetRuleLabel: document.getElementById('qa-reset-rule-label'),
     sampleCountSelect: document.getElementById('qa-sample-count-select'),
     customSampleCount: document.getElementById('qa-custom-sample-count'),
     turnsPerCase: document.getElementById('qa-turns-per-case'),
@@ -7222,6 +7230,7 @@
     btnGeneratePlan: document.getElementById('btn-qa-generate-plan'),
     btnAppendPlan: document.getElementById('btn-qa-append-plan'),
     planFilterSelect: document.getElementById('qa-plan-filter-select'),
+    btnExportCsv: document.getElementById('btn-qa-export-csv'),
     btnRunAll: document.getElementById('btn-qa-run-all'),
     btnStopRun: document.getElementById('btn-qa-stop-run'),
     btnCompileNow: document.getElementById('btn-qa-compile-now'),
@@ -7520,12 +7529,59 @@
     });
   }
 
+  // ============================================================================
+  // 2-MODE AUTO-QA CONTROLLER (MODE 1: CHECKLIST 22 | MODE 2: 30 REAL DIALOGUES)
+  // ============================================================================
+  state.qaStudio.mode = state.qaStudio.mode || 'checklist_22';
+
+  function setQaAutoMode(mode, persist = true) {
+    const cleanMode = (mode === 'real_30') ? 'real_30' : 'checklist_22';
+    state.qaStudio.mode = cleanMode;
+    if (qaEl.btnModeChecklist) qaEl.btnModeChecklist.classList.toggle('active', cleanMode === 'checklist_22');
+    if (qaEl.btnModeReal30) qaEl.btnModeReal30.classList.toggle('active', cleanMode === 'real_30');
+    if (qaEl.mode2SettingsWrap) qaEl.mode2SettingsWrap.style.display = cleanMode === 'real_30' ? 'flex' : 'none';
+    if (qaEl.btnAppendPlan) qaEl.btnAppendPlan.style.display = cleanMode === 'real_30' ? 'inline-flex' : 'none';
+
+    if (qaEl.modeDescBox) {
+      if (cleanMode === 'checklist_22') {
+        qaEl.modeDescBox.style.background = 'rgba(217,119,87,0.08)';
+        qaEl.modeDescBox.style.borderColor = 'rgba(217,119,87,0.32)';
+        qaEl.modeDescBox.innerHTML = '<b>📋 Chế độ 1 (Checklist 22 tình huống I→V):</b> Gemini đọc 3 File để tạo đúng <b>22 tình huống chuẩn</b> (Mở đầu, Hiểu nhu cầu, Tư vấn, Khách khó, Kiểm soát AI). Xong mỗi tình huống tự <b>/reset</b> sang tình huống kế tiếp.';
+      } else {
+        qaEl.modeDescBox.style.background = 'rgba(124,58,237,0.08)';
+        qaEl.modeDescBox.style.borderColor = 'rgba(124,58,237,0.36)';
+        qaEl.modeDescBox.innerHTML = '<b>💬 Chế độ 2 (30 Cuộc Hội Thoại Thực Tế Chuyên Sâu):</b> 15 khách để lại SĐT + 15 khách chưa SĐT. <b>KHÔNG /reset sau 1 câu!</b> Mắt Thần đọc câu AI gốc trả lời → gửi Gemini Key hỏi tiếp thật sâu nhiều lượt liên tiếp tới khi đủ sâu mới <b>/reset</b> sang khách mới.';
+      }
+    }
+
+    if (qaEl.resetRuleLabel) {
+      qaEl.resetRuleLabel.innerHTML = cleanMode === 'checklist_22'
+        ? 'Tự gửi <b>/reset</b> sau mỗi tình huống để test độc lập 22 ca'
+        : 'Chỉ gửi <b>/reset</b> 1 lần sau khi <b>hết toàn bộ hội thoại nhiều lượt</b> của mỗi khách hàng';
+    }
+    if (qaEl.btnGeneratePlan && !qaEl.btnGeneratePlan.disabled) {
+      qaEl.btnGeneratePlan.innerHTML = cleanMode === 'checklist_22'
+        ? '<span>✨ Bước 1: Sinh 22 Tình Huống Checklist (Gemini)</span>'
+        : `<span>✨ Bước 1: Sinh ${getEffectiveQaSampleCount()} Hội Thoại Thực Tế (Gemini)</span>`;
+    }
+    if (qaEl.btnRunAll && !qaEl.btnRunAll.disabled) {
+      qaEl.btnRunAll.innerHTML = cleanMode === 'checklist_22'
+        ? '<span>🚀 Bước 2: Chạy Checklist 22 Tình Huống</span>'
+        : `<span>🚀 Bước 2: Chạy ${getEffectiveQaSampleCount()} Hội Thoại Chuyên Sâu</span>`;
+    }
+    if (persist) saveUiPrefs({ qaAutoMode: cleanMode });
+  }
+
+  if (qaEl.btnModeChecklist) qaEl.btnModeChecklist.addEventListener('click', () => setQaAutoMode('checklist_22'));
+  if (qaEl.btnModeReal30) qaEl.btnModeReal30.addEventListener('click', () => setQaAutoMode('real_30'));
+
   // Auto-persist QA Studio settings & Sync preset <-> custom sample count (1..200)
   function getEffectiveQaSampleCount() {
+    if (state.qaStudio.mode === 'checklist_22') return 22;
     const customVal = qaEl.customSampleCount ? parseInt(qaEl.customSampleCount.value, 10) : NaN;
     if (!isNaN(customVal) && customVal >= 1) return Math.min(200, Math.max(1, customVal));
-    const selVal = qaEl.sampleCountSelect ? parseInt(qaEl.sampleCountSelect.value, 10) : 10;
-    return isNaN(selVal) ? 10 : Math.min(200, Math.max(1, selVal));
+    const selVal = qaEl.sampleCountSelect ? parseInt(qaEl.sampleCountSelect.value, 10) : 30;
+    return isNaN(selVal) ? 30 : Math.min(200, Math.max(1, selVal));
   }
 
   if (qaEl.sampleCountSelect) {
@@ -7538,18 +7594,21 @@
         if (qaEl.customSampleCount) qaEl.customSampleCount.focus();
         saveUiPrefs({ qaSampleCount: 'custom' });
       }
+      if (state.qaStudio.mode === 'real_30') setQaAutoMode('real_30', false);
     });
   }
   if (qaEl.customSampleCount) {
     qaEl.customSampleCount.addEventListener('input', () => {
-      const n = Math.min(200, Math.max(1, parseInt(qaEl.customSampleCount.value, 10) || 10));
+      const n = Math.min(200, Math.max(1, parseInt(qaEl.customSampleCount.value, 10) || 30));
       const presets = ['5', '10', '20', '30', '50', '100'];
       if (qaEl.sampleCountSelect) {
         qaEl.sampleCountSelect.value = presets.includes(String(n)) ? String(n) : 'custom';
       }
       saveUiPrefs({ qaSampleCount: qaEl.sampleCountSelect ? qaEl.sampleCountSelect.value : 'custom', qaCustomSampleCount: n });
+      if (state.qaStudio.mode === 'real_30') setQaAutoMode('real_30', false);
     });
   }
+  setQaAutoMode(state.qaStudio.mode, false);
   if (qaEl.turnsPerCase) {
     qaEl.turnsPerCase.addEventListener('change', () => saveUiPrefs({ qaTurnsPerCase: qaEl.turnsPerCase.value }));
   }
@@ -7630,7 +7689,24 @@
 
   function getActiveBbhClientId() {
     if (state.clientId && state.clientId !== 'Chưa khởi tạo') return state.clientId;
+    const activePid = (state.user && state.user.page_id) || (state.config && state.config.page_id) || '';
+    if (activePid) {
+      const scoped = localStorage.getItem('bbh_last_client_id_' + activePid);
+      if (scoped) return scoped;
+    }
     return localStorage.getItem('bbh_last_client_id') || '';
+  }
+
+  async function captureBotMessageBaselineIds(pageId) {
+    const cid = getActiveBbhClientId();
+    if (!pageId || !cid) return [];
+    try {
+      const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=50`, 'GET');
+      if (res && res.ok && Array.isArray(res.messages)) {
+        return res.messages.filter(m => m && m.role === 'bot' && m.id).map(m => String(m.id));
+      }
+    } catch (e) {}
+    return [];
   }
 
   function updateOmniEyePanel({ statusText = '', stage = '', msgCount = null, thoughtHtml = '', suggestedMessage = null } = {}) {
@@ -7928,7 +8004,7 @@
     });
   }
 
-  // ---- Step 1: Chunked Batch Generator (Supports 1 → 100+ scenarios with zero timeout & zero duplicates!) ----
+  // ---- Step 1: 2-Mode Chunked Batch Generator (Mode 1: 22 Checklist | Mode 2: 30+ Real Dialogues) ----
   async function generateQaPlanBatched({ append = false } = {}) {
     const f1 = (state.productKnowledge?.content || '').trim();
     const f2 = (state.promptRules?.content || '').trim();
@@ -7940,8 +8016,9 @@
       return;
     }
 
-    const totalRequested = getEffectiveQaSampleCount();
-    const batchSize = totalRequested > 20 ? 15 : totalRequested;
+    const activeMode = state.qaStudio.mode || 'checklist_22';
+    const totalRequested = activeMode === 'checklist_22' ? 22 : getEffectiveQaSampleCount();
+    const batchSize = activeMode === 'checklist_22' ? 11 : (totalRequested > 15 ? 10 : totalRequested);
     const totalBatches = Math.ceil(totalRequested / batchSize);
 
     if (qaEl.btnGeneratePlan) qaEl.btnGeneratePlan.disabled = true;
@@ -7950,7 +8027,7 @@
     if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'inline-flex';
     state.qaStudio.stopRequested = false;
 
-    if (!append) {
+    if (!append || activeMode === 'checklist_22') {
       state.qaStudio.plan = [];
       renderQaPlanCases();
     }
@@ -7966,18 +8043,26 @@
         if (thisBatchCount <= 0) break;
 
         const progressPct = Math.round(((b - 1) / totalBatches) * 100);
+        const modeText = activeMode === 'checklist_22' ? 'tình huống Checklist' : 'hội thoại thực tế';
         if (qaEl.btnGeneratePlan) {
-          qaEl.btnGeneratePlan.innerHTML = `<span>⏳ Lô ${b}/${totalBatches}: Đang sinh ${addedTotal}/${totalRequested} kịch bản...</span>`;
+          qaEl.btnGeneratePlan.innerHTML = `<span>⏳ Lô ${b}/${totalBatches}: Đang sinh ${addedTotal}/${totalRequested} ${modeText}...</span>`;
         }
         if (qaEl.runStatusText) {
-          qaEl.runStatusText.textContent = `✨ Gemini đang đọc 3 File & tạo lô ${b}/${totalBatches} (${addedTotal}/${totalRequested} kịch bản tự nhiên)...`;
+          qaEl.runStatusText.textContent = `✨ Gemini đang đọc 3 File & tạo lô ${b}/${totalBatches} (${addedTotal}/${totalRequested} ${modeText})...`;
         }
         if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${addedTotal}/${totalRequested}`;
         if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${progressPct}%`;
 
         const existingQs = (state.qaStudio.plan || []).map(x => x.question || x.case_title).filter(Boolean);
+        const batchStart = (b - 1) * batchSize;
+        const batchEnd = Math.min(totalRequested, batchStart + thisBatchCount);
+
         const res = await api('/api/qa-tester/generate-plan', 'POST', {
+          mode: activeMode,
           count: thisBatchCount,
+          batchStart,
+          batchEnd,
+          startCustomerNumber: (state.qaStudio.plan || []).length + 1,
           productKnowledge: f1,
           promptRules: f2,
           qaDataset: f3,
@@ -7989,6 +8074,7 @@
         lastEngine = res.engine || lastEngine;
         const newCases = (res.cases || []).map(c => ({
           ...c,
+          mode: c.mode || activeMode,
           _status: 'pending',
           bot_response: '',
           bot_replies: [],
@@ -8008,19 +8094,17 @@
 
       if (qaEl.runStatusText) {
         qaEl.runStatusText.textContent = state.qaStudio.stopRequested
-          ? `⏹ Đã dừng sinh kịch bản (hiện có ${state.qaStudio.plan.length} kịch bản).`
-          : `✅ Đã sinh xong ${addedTotal} kịch bản đa dạng (${state.qaStudio.plan.length} tổng cộng)!`;
+          ? `⏹ Đã dừng sinh (hiện có ${state.qaStudio.plan.length} ca).`
+          : `✅ Đã sinh xong ${addedTotal} ${activeMode === 'checklist_22' ? 'tình huống Checklist chuẩn (I→V)' : 'cuộc hội thoại thực tế chuyên sâu'}!`;
       }
-      showToast(`✨ ${lastEngine} đã sinh ${addedTotal} kịch bản thực chiến (Tổng: ${state.qaStudio.plan.length} ca)!`, 'success');
+      showToast(`✨ ${lastEngine} đã sinh ${addedTotal} ca test (${activeMode === 'checklist_22' ? 'Chế độ 1: 22 Checklist' : 'Chế độ 2: Hội thoại sâu'})!`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
-      if (qaEl.btnGeneratePlan) {
-        qaEl.btnGeneratePlan.disabled = false;
-        qaEl.btnGeneratePlan.innerHTML = '<span>✨ Bước 1: Sinh Kịch Bản (Gemini)</span>';
-      }
+      if (qaEl.btnGeneratePlan) qaEl.btnGeneratePlan.disabled = false;
       if (qaEl.btnAppendPlan) qaEl.btnAppendPlan.disabled = false;
       if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+      setQaAutoMode(activeMode, false);
     }
   }
 
@@ -8031,10 +8115,59 @@
     qaEl.btnAppendPlan.addEventListener('click', () => generateQaPlanBatched({ append: true }));
   }
 
-  // ---- Omni-Eye Auto-Read Real Botbanhang Reply Helper (Returns replies + full live context) ----
-  async function waitForLiveBotReply(pageId, sentAtTs, maxWaitSec = 22) {
+  // ---- Export Checklist / 30 Real Dialogues Results to Google-Sheet-Ready CSV ----
+  if (qaEl.btnExportCsv) {
+    qaEl.btnExportCsv.addEventListener('click', () => {
+      const plan = state.qaStudio.plan || [];
+      if (plan.length === 0) {
+        showToast('Chưa có kịch bản nào để xuất CSV.', 'warning');
+        return;
+      }
+      const csvEsc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const headers = ['STT', 'NHÓM TEST', 'TÌNH HUỐNG KHÁCH THỰC TẾ', 'MỤC TIÊU KIỂM TRA', 'KẾT QUẢ OK', 'KẾT QUẢ LỖI', 'SỐ LƯỢT CHAT', 'GHI CHÚ / NỘI DUNG LỖI', 'TOÀN BỘ HỘI THOẠI'];
+      const rows = plan.map((c, idx) => {
+        const ev = c.evaluation;
+        const isOk = ev ? (ev.verdict === 'pass' ? 'TRUE' : 'FALSE') : 'FALSE';
+        const isFail = ev ? (ev.verdict !== 'pass' ? 'TRUE' : 'FALSE') : 'FALSE';
+        const turns = Array.isArray(c.conversation_turns) ? c.conversation_turns : [];
+        const userTurns = turns.filter(t => t.role === 'user' || t.role === 'client').length || (c.bot_response ? 1 : 0);
+        const transcript = turns.length > 0
+          ? turns.map(t => `[${(t.role === 'user' || t.role === 'client') ? 'KH' : 'BOT'}]: ${t.text || t.content || ''}`).join(' | ')
+          : `KH: ${c.question || ''} | BOT: ${c.bot_response || ''}`;
+        const note = ev
+          ? `${ev.error_groups?.length ? '[' + ev.error_groups.join(',') + '] ' : ''}${ev.reason || ''}`
+          : 'Chưa chạy';
+        return [
+          csvEsc(c.checklist_stt || c.customer_number || (idx + 1)),
+          csvEsc(c.checklist_group || (c.mode === 'real_30' ? 'Hội thoại thực tế' : (QA_GROUPS_LABELS[c.target_group] || c.target_group || ''))),
+          csvEsc(c.checklist_situation || c.case_title || ''),
+          csvEsc(c.checklist_objective || c.expected_behavior || ''),
+          csvEsc(isOk),
+          csvEsc(isFail),
+          csvEsc(userTurns),
+          csvEsc(note),
+          csvEsc(transcript)
+        ].join(',');
+      });
+      const csvStr = '\uFEFF' + [headers.map(csvEsc).join(','), ...rows].join('\n');
+      const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `qa-${state.qaStudio.mode || 'checklist'}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📥 Đã xuất file CSV chuẩn Google Sheet thành công!', 'success');
+    });
+  }
+
+  // ---- Omni-Eye Auto-Read Real Botbanhang Reply Helper (Clock-Skew Immune via Baseline IDs!) ----
+  async function waitForLiveBotReply(pageId, sentAtTs, maxWaitSec = 28, baselineBotIds = []) {
     const startTs = Date.now();
     const deadline = startTs + (maxWaitSec * 1000);
+    const excludeParam = Array.isArray(baselineBotIds) && baselineBotIds.length > 0
+      ? `&exclude_ids=${encodeURIComponent(baselineBotIds.slice(-45).join(','))}`
+      : '';
     let lastCount = 0;
     let stableTicks = 0;
     let latestReplies = [];
@@ -8065,7 +8198,7 @@
         const cid = getActiveBbhClientId();
         if (pageId && cid) {
           try {
-            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}&limit=50`, 'GET');
+            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}&limit=50${excludeParam}`, 'GET');
             if (res && res.ok) {
               latestFullRes = res;
               if (Array.isArray(res.activeConversation)) omniEyeLastSnapshot.activeConversation = res.activeConversation;
@@ -8090,8 +8223,10 @@
         const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (qaEl.runStatusText && !finished) {
           qaEl.runStatusText.textContent = latestReplies.length > 0
-            ? `👁️ Mắt Thần đã bắt được ${latestReplies.length} bóng tin Bot, đang đợi Bot nhắn xong...`
-            : `👁️ Mắt Thần đang canh Botbanhang phản hồi (${remaining}s)...`;
+            ? `👁️ Mắt Thần đã bắt được ${latestReplies.length} bóng tin AI gốc, đang đợi AI nhắn xong...`
+            : (!cid
+              ? `⚠️ Chưa thấy Client ID từ khung chat — hãy bấm vào bong bóng chat (${remaining}s)...`
+              : `👁️ Mắt Thần đang canh AI gốc phản hồi (${remaining}s)...`);
         }
 
         if (Date.now() >= deadline) {
@@ -8164,7 +8299,7 @@
     }
   }
 
-  // ---- Multi-Turn Deep Conversation Runner Powered by Omni Context Eye + Gemini Human Persona ----
+  // ---- 2-Mode Execution Engine: Mode 1 (Checklist 1-turn + /reset) vs Mode 2 (Deep Multi-Turn Omni-Eye -> /reset only when done) ----
   async function executeSingleQaCase(idx) {
     const item = state.qaStudio.plan[idx];
     if (!item) return null;
@@ -8174,9 +8309,13 @@
       return null;
     }
 
-    const maxTurns = Math.min(15, Math.max(1, parseInt(qaEl.turnsPerCase?.value || '5', 10) || 5));
-    const deepToClosing = qaEl.deepToClosing ? qaEl.deepToClosing.checked : true;
-    const maxWait = Math.max(8, parseInt(qaEl.maxWaitSec?.value || '22', 10) || 22);
+    const isChecklistMode = (item.mode === 'checklist_22') || (state.qaStudio.mode === 'checklist_22' && item.mode !== 'real_30');
+    const maxTurns = isChecklistMode
+      ? Math.max(1, parseInt(item.max_turns, 10) || (item.follow_up_question ? 2 : 1))
+      : Math.min(15, Math.max(3, parseInt(qaEl.turnsPerCase?.value || '8', 10) || 8));
+    const minTurns = isChecklistMode ? maxTurns : Math.min(maxTurns, 3);
+    const deepToClosing = isChecklistMode ? false : (qaEl.deepToClosing ? qaEl.deepToClosing.checked : true);
+    const maxWait = Math.max(10, parseInt(qaEl.maxWaitSec?.value || '28', 10) || 28);
 
     item._status = 'running';
     item._currentTurn = `1/${maxTurns}`;
@@ -8185,13 +8324,23 @@
     item.funnel_stage = 'opening';
     renderQaPlanCases();
 
-    // Reset ONCE at the start of the entire multi-turn scenario (keeps full conversation memory across turns!)
+    // Reset ONCE at the start of the scenario/dialogue — NEVER between turns of the same dialogue!
     const doReset = qaEl.autoResetCase ? qaEl.autoResetCase.checked : true;
     if (doReset) {
-      if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🔄 Kịch bản #${idx + 1}: Gửi /reset 1 lần để bắt đầu hội thoại mới (${maxTurns} lượt)...`;
-      updateOmniEyePanel({ statusText: '🔄 Làm sạch phiên', stage: 'opening', msgCount: 0, thoughtHtml: `Đang khởi tạo hội thoại mới cho kịch bản <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`, suggestedMessage: '' });
+      if (qaEl.runStatusText) {
+        qaEl.runStatusText.textContent = isChecklistMode
+          ? `🔄 Checklist #${idx + 1}: /reset làm sạch trước khi test tình huống mới...`
+          : `🔄 Hội thoại #${idx + 1}: /reset 1 lần để mở cuộc hội thoại thực tế mới (khai thác sâu tới ${maxTurns} lượt)...`;
+      }
+      updateOmniEyePanel({
+        statusText: '🔄 Bắt đầu phiên mới',
+        stage: 'opening',
+        msgCount: 0,
+        thoughtHtml: `Đang khởi tạo ${isChecklistMode ? 'tình huống Checklist' : 'cuộc hội thoại thực tế chuyên sâu'} <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`,
+        suggestedMessage: ''
+      });
       sendResetCommand(true);
-      await new Promise(r => setTimeout(r, 2300));
+      await new Promise(r => setTimeout(r, 2500));
     }
 
     if (state.qaStudio.stopRequested) {
@@ -8212,27 +8361,40 @@
       item._currentTurn = `${turn}/${maxTurns}`;
       renderQaPlanCases();
 
+      // Snapshot existing bot message IDs BEFORE sending (100% immune to clock skew!)
+      const baselineBotIds = await captureBotMessageBaselineIds(pageId);
       const sentAt = Date.now();
       conversationTurns.push({ role: 'user', text: currentMessage, turn, stage: lastFunnelStage });
       item.conversation_turns = [...conversationTurns];
 
       if (qaEl.runStatusText) {
-        qaEl.runStatusText.textContent = `📤 Kịch bản #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang nhắn như khách thật...`;
+        qaEl.runStatusText.textContent = isChecklistMode
+          ? `📤 Checklist #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang gửi câu hỏi kiểm thử...`
+          : `📤 Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: Khách thật đang nhắn tin...`;
       }
       sendPromptToChat(currentMessage);
 
-      // Omni Context Eye reads real Botbanhang reply + full conversation context
-      const waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait);
-      const turnReplies = waitRes.replies || [];
+      // Omni Context Eye reads real Botbanhang reply using baseline ID diff
+      let waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait, baselineBotIds);
+      let turnReplies = waitRes.replies || [];
+
+      // In Mode 2 (Deep Real Dialogue): if AI gốc responds slow on first wait, nudge gently ONCE instead of aborting & resetting!
+      if (turnReplies.length === 0 && !isChecklistMode && !state.qaStudio.stopRequested) {
+        if (qaEl.runStatusText) {
+          qaEl.runStatusText.textContent = `⏳ Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: AI gốc phản hồi chậm, đang đợi thêm 14s...`;
+        }
+        waitRes = await waitForLiveBotReply(pageId, sentAt, 14, baselineBotIds);
+        turnReplies = waitRes.replies || [];
+      }
 
       if (turnReplies.length === 0) {
-        conversationTurns.push({ role: 'bot', text: '(Bot không phản hồi trong thời gian chờ)', turn, stage: lastFunnelStage });
+        conversationTurns.push({ role: 'bot', text: '(AI gốc không phản hồi trong thời gian chờ)', turn, stage: lastFunnelStage });
         item.conversation_turns = [...conversationTurns];
         updateOmniEyePanel({
-          statusText: '⚠️ Không thấy Bot trả lời',
+          statusText: '⚠️ Không thấy AI trả lời',
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
-          thoughtHtml: `⚠️ Lượt ${turn}/${maxTurns}: Bot không phản hồi trong ${maxWait}s. Dừng hội thoại để chấm lỗi D (Không trả lời được).`
+          thoughtHtml: `⚠️ Lượt ${turn}/${maxTurns}: Mắt Thần không bắt được phản hồi từ AI gốc. Chuyển sang chấm điểm lỗi D.`
         });
         break;
       }
@@ -8245,26 +8407,31 @@
       item.bot_replies = [...allBotReplies];
       item.bot_response = allBotReplies.join('\n');
 
-      // Update Omni-Eye live panel with what Bot just said
+      // Update Omni-Eye live panel with what AI gốc just answered
       const botSnippet = turnReplies.join(' | ');
       updateOmniEyePanel({
         statusText: `👁️ Đọc lượt ${turn}/${maxTurns}`,
         stage: waitRes.contextSignals?.stage || lastFunnelStage,
         msgCount: conversationTurns.length,
-        thoughtHtml: `<div><b>🤖 Bot vừa nói (Lượt ${turn}):</b> "${escapeHtml(botSnippet.slice(0, 160))}${botSnippet.length > 160 ? '...' : ''}"</div>`
+        thoughtHtml: `<div><b>🤖 AI gốc vừa trả lời (Lượt ${turn}):</b> "${escapeHtml(botSnippet.slice(0, 170))}${botSnippet.length > 170 ? '...' : ''}"</div>`
       });
 
-      // If single-turn mode OR reached maxTurns OR user pressed stop -> break to final evaluation
       if (turn >= maxTurns || state.qaStudio.stopRequested) {
         break;
       }
 
-      // Omni-Eye + Gemini reads full live context & generates natural human-like follow-up message!
+      // Checklist Case #7 ("Đổi chủ đề giữa chừng"): send predetermined follow_up_question at Turn 2!
+      if (isChecklistMode && item.follow_up_question) {
+        currentMessage = item.follow_up_question;
+        await new Promise(r => setTimeout(r, 1200));
+        continue;
+      }
+
+      // Mode 2: Omni-Eye sends full live conversation + latest AI gốc reply to Gemini Key to craft next deep human question!
       if (qaEl.runStatusText) {
-        qaEl.runStatusText.textContent = `👁️🧠 Mắt Thần + Gemini đang đọc ngữ cảnh lượt ${turn} để đặt câu tiếp theo...`;
+        qaEl.runStatusText.textContent = `👁️🧠 Mắt Thần gửi ngữ cảnh lượt ${turn} cho Gemini Key sinh câu hỏi tiếp theo...`;
       }
       try {
-        // Merge server live transcript (which includes rich buttons/cards) with local tracked turns
         const liveCtx = (Array.isArray(waitRes.activeConversation) && waitRes.activeConversation.length >= conversationTurns.length)
           ? waitRes.activeConversation
           : conversationTurns;
@@ -8275,6 +8442,7 @@
           latestBotReplies: turnReplies,
           contextSignals: waitRes.contextSignals || null,
           turnIndex: turn + 1,
+          minTurns,
           maxTurns,
           deepToClosing,
           pageId,
@@ -8289,25 +8457,24 @@
           : (nextRes.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">⚠️ Cảnh báo</span>' : '<span style="color:#059669;font-weight:800;">✅ Đạt lượt</span>');
 
         updateOmniEyePanel({
-          statusText: `🧠 Lượt ${turn + 1}/${maxTurns}`,
+          statusText: `🧠 Hỏi sâu lượt ${turn + 1}/${maxTurns}`,
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
           thoughtHtml:
             `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(nextRes.context_understood || '')}</div>` +
             `<div style="margin-top:2px;">${checkBadge}: ${escapeHtml(nextRes.quick_turn_check?.note || '')}</div>` +
-            (nextRes.next_message ? `<div style="margin-top:3px;color:#7C3AED;"><b>💬 Sắp nhắn:</b> "${escapeHtml(nextRes.next_message.slice(0, 140))}"</div>` : '')
+            (nextRes.next_message ? `<div style="margin-top:3px;color:#7C3AED;"><b>💬 Gemini sắp hỏi tiếp:</b> "${escapeHtml(nextRes.next_message.slice(0, 150))}"</div>` : '')
         });
 
         if (nextRes.should_stop || !nextRes.next_message) {
           if (qaEl.runStatusText) {
-            qaEl.runStatusText.textContent = `🎯 Kịch bản #${idx + 1} đã tới điểm kết thúc (${nextRes.stop_reason || 'Hoàn tất hội thoại'}). Đang chấm điểm...`;
+            qaEl.runStatusText.textContent = `🎯 Hội thoại #${idx + 1} đã khai thác đủ sau ${turn} lượt (${nextRes.stop_reason || 'Hoàn tất luồng'}). Đang chấm điểm...`;
           }
           break;
         }
 
         currentMessage = nextRes.next_message;
-        // Brief natural human pause before sending follow-up
-        await new Promise(r => setTimeout(r, 1200));
+        await new Promise(r => setTimeout(r, 1400));
       } catch (eyeErr) {
         console.warn('[OMNI-EYE] Next turn error, ending scenario for evaluation:', eyeErr.message);
         break;

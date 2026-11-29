@@ -142,68 +142,84 @@
               </div>
             </div>
 
-            <!-- Card 2: Cấu hình Test Nhanh / Hội Thoại Sâu & Quy Mô Lên Đến 100+ Kịch Bản -->
+            <!-- Card 2: 2 CHẾ ĐỘ TEST TỰ ĐỘNG (CHẾ ĐỘ 1: CHECKLIST 22 TÌNH HUỐNG | CHẾ ĐỘ 2: 30 HỘI THOẠI THỰC TẾ SÂU) -->
             <div class="clean-card">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <span style="font-size: 12px; font-weight: 800; color: var(--text-primary);">⚡ Test Nhanh &amp; Hội Thoại Sâu (A→G)</span>
+                <span style="font-size: 12px; font-weight: 800; color: var(--text-primary);">⚡ 2 Chế Độ Test Tự Động (A→G)</span>
                 <span class="count-pill" id="qa-plan-count-badge">0 ca</span>
               </div>
 
-              <!-- Quy mô mẫu rà: Preset 5..100 + Nhập số tự do lên đến 200 -->
-              <div class="form-row-compact" style="margin-bottom: 5px; gap: 4px;">
-                <span class="label-muted" style="white-space: nowrap;">Quy mô mẫu rà:</span>
-                <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
-                  <select class="select select-xs" id="qa-sample-count-select" style="font-weight: 600; max-width: 138px;">
-                    <option value="5">⚡ 5 kịch bản</option>
-                    <option value="10" selected>🎯 10 kịch bản</option>
-                    <option value="20">📋 20 kịch bản</option>
-                    <option value="30">🔬 30 kịch bản</option>
-                    <option value="50">🔥 50 kịch bản</option>
-                    <option value="100">🚀 100 kịch bản</option>
-                    <option value="custom">✏️ Tự nhập...</option>
-                  </select>
-                  <input type="number" class="input input-xs" id="qa-custom-sample-count" value="10" min="1" max="200" title="Nhập số lượng kịch bản tùy thích (1 - 200)" style="width: 54px; text-align: center; font-weight: 800; color: var(--accent);">
-                </div>
+              <!-- 2-Mode Switcher Tabs -->
+              <div class="segmented-control" id="qa-auto-mode-switcher" style="width: 100%; margin-bottom: 7px; display: grid; grid-template-columns: 1fr 1fr;">
+                <button type="button" class="seg-btn active" data-qa-mode="checklist_22" id="btn-qa-mode-checklist" style="justify-content: center; font-size: 10.5px; font-weight: 800; padding: 5px 6px;">
+                  📋 Chế độ 1: 22 Checklist
+                </button>
+                <button type="button" class="seg-btn" data-qa-mode="real_30" id="btn-qa-mode-real30" style="justify-content: center; font-size: 10.5px; font-weight: 800; padding: 5px 6px;">
+                  💬 Chế độ 2: 30 Hội Thoại Sâu
+                </button>
               </div>
 
-              <!-- Độ sâu hội thoại đa lượt (Multi-Turn Human-Like Chat) -->
-              <div class="form-row-compact" style="margin-bottom: 5px; gap: 4px;">
-                <span class="label-muted" style="white-space: nowrap;">Độ sâu / hội thoại:</span>
-                <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
-                  <select class="select select-xs" id="qa-turns-per-case" style="font-weight: 600; max-width: 196px;">
-                    <option value="1">1 lượt (Hỏi-đáp nhanh)</option>
-                    <option value="3">💬 3 lượt (Tư vấn cơ bản)</option>
-                    <option value="5" selected>🔥 5 lượt (Tư vấn sâu → Chốt)</option>
-                    <option value="8">🏆 8 lượt (Full phễu chốt đơn)</option>
-                    <option value="10">💎 10 lượt (Kiểm thử cực sâu)</option>
-                    <option value="12">🧠 12 lượt (Kịch bản siêu dài)</option>
-                  </select>
+              <!-- Mode Banner Explanation -->
+              <div id="qa-mode-desc-box" style="font-size: 10.5px; line-height: 1.4; padding: 6px 8px; border-radius: 7px; margin-bottom: 7px; background: rgba(217,119,87,0.08); border: 1px solid rgba(217,119,87,0.3); color: var(--text-primary);">
+                <b>📋 Chế độ 1 (Checklist 22 tình huống I→V):</b> Gemini đọc 3 File để tạo đúng 22 tình huống chuẩn (Mở đầu, Hiểu nhu cầu, Tư vấn, Khách khó, Kiểm soát AI). Xong mỗi ca tự <b>/reset</b> sang ca kế tiếp.
+              </div>
+
+              <!-- Mode 2 Controls (Hidden or minimized in Mode 1, highlighted in Mode 2) -->
+              <div id="qa-mode2-settings-wrap" style="display: none; flex-direction: column; gap: 4px; margin-bottom: 5px; padding: 6px 8px; border-radius: 7px; background: rgba(124,58,237,0.05); border: 1px dashed rgba(124,58,237,0.32);">
+                <!-- Quy mô mẫu rà: Preset 10..100 + Nhập số tự do lên đến 200 -->
+                <div class="form-row-compact" style="gap: 4px;">
+                  <span class="label-muted" style="white-space: nowrap;">Số cuộc hội thoại:</span>
+                  <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
+                    <select class="select select-xs" id="qa-sample-count-select" style="font-weight: 600; max-width: 138px;">
+                      <option value="5">⚡ 5 hội thoại</option>
+                      <option value="10">🎯 10 hội thoại</option>
+                      <option value="20">📋 20 hội thoại</option>
+                      <option value="30" selected>🏆 30 hội thoại (Chuẩn)</option>
+                      <option value="50">🔥 50 hội thoại</option>
+                      <option value="100">🚀 100 hội thoại</option>
+                      <option value="custom">✏️ Tự nhập...</option>
+                    </select>
+                    <input type="number" class="input input-xs" id="qa-custom-sample-count" value="30" min="1" max="200" title="Nhập số lượng cuộc hội thoại thực tế (1 - 200)" style="width: 54px; text-align: center; font-weight: 800; color: #7C3AED;">
+                  </div>
                 </div>
+
+                <!-- Độ sâu hội thoại đa lượt (Multi-Turn Human-Like Chat) -->
+                <div class="form-row-compact" style="gap: 4px;">
+                  <span class="label-muted" style="white-space: nowrap;">Số lượt hỏi sâu / cuộc:</span>
+                  <div style="display: flex; align-items: center; gap: 4px; flex: 1; justify-content: flex-end;">
+                    <select class="select select-xs" id="qa-turns-per-case" style="font-weight: 600; max-width: 196px;">
+                      <option value="4">💬 Tối đa 4 lượt (Khai thác nhanh)</option>
+                      <option value="6">🔥 Tối đa 6 lượt (Tư vấn sâu)</option>
+                      <option value="8" selected>🏆 Tối đa 8 lượt (Khai thác sâu → Chốt)</option>
+                      <option value="10">💎 Tối đa 10 lượt (Full phễu thực tế)</option>
+                      <option value="12">🧠 Tối đa 12 lượt (Siêu sâu)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; color: var(--text-primary); font-weight: 600;">
+                  <input type="checkbox" id="qa-deep-to-closing" checked style="accent-color: #7C3AED;">
+                  <span>🎯 Đọc câu AI gốc &amp; hỏi nối tiếp tới khi đủ sâu rồi mới /reset</span>
+                </label>
               </div>
 
               <div class="form-row-compact" style="margin-bottom: 5px;">
-                <span class="label-muted">Chờ tối đa / lượt:</span>
+                <span class="label-muted">Chờ AI gốc tối đa / lượt:</span>
                 <div style="display: flex; align-items: center; gap: 4px;">
-                  <input type="number" class="input input-xs" id="qa-max-wait-sec" value="22" min="8" max="90" style="width: 52px; text-align: center; font-weight: 700;">
-                  <span class="label-muted">giây (Mắt Thần tự đọc ngay)</span>
+                  <input type="number" class="input input-xs" id="qa-max-wait-sec" value="28" min="10" max="90" style="width: 52px; text-align: center; font-weight: 700;">
+                  <span class="label-muted">giây (Mắt Thần bắt tức thì)</span>
                 </div>
               </div>
 
-              <!-- Chế độ test sâu đến bước cuối cùng & Chế độ /reset -->
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; margin-bottom: 4px; color: var(--text-primary); font-weight: 600;">
-                <input type="checkbox" id="qa-deep-to-closing" checked style="accent-color: #7C3AED;">
-                <span>🎯 Test sâu tới bước cuối (Gemini đóng vai khách thật nhắn tự nhiên)</span>
-              </label>
-
               <label style="display: flex; align-items: center; gap: 6px; font-size: 10.5px; cursor: pointer; margin-bottom: 4px;">
                 <input type="checkbox" id="qa-auto-reset-case" checked style="accent-color: var(--teal);">
-                <span>Chỉ gửi <b>/reset</b> 1 lần ở đầu mỗi kịch bản (giữ mạch xuyên suốt các lượt)</span>
+                <span id="qa-reset-rule-label">Tự gửi <b>/reset</b> khi chuyển sang tình huống / cuộc hội thoại mới</span>
               </label>
 
               <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
                 <div style="display: flex; gap: 4px;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-generate-plan" style="flex: 1; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217,119,87,0.45); background: rgba(217,119,87,0.06);">
-                    <span>✨ Bước 1: Sinh Kịch Bản (Gemini)</span>
+                    <span>✨ Bước 1: Sinh 22 Tình Huống Checklist (Gemini)</span>
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-append-plan" title="Sinh cộng dồn thêm kịch bản mới không trùng lặp vào danh sách hiện có" style="font-weight: 700; padding: 4px 8px; white-space: nowrap; color: #7C3AED; border-color: rgba(124,58,237,0.4);">
                     ➕ Thêm
@@ -211,7 +227,7 @@
                 </div>
                 <div style="display: flex; gap: 5px;">
                   <button type="button" class="btn btn-primary btn-sm" id="btn-qa-run-all" style="flex: 1; justify-content: center; font-weight: 800; background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%); border-color: #0D9488;">
-                    <span>🚀 Bước 2: Chạy Auto-QA &amp; Xuất Báo Cáo</span>
+                    <span>🚀 Bước 2: Chạy Checklist 22 Tình Huống</span>
                   </button>
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-stop-run" style="display: none; color: var(--danger); font-weight: 700;">⏹ Dừng</button>
                 </div>
@@ -282,6 +298,7 @@
                     <option value="pass">✅ Đạt</option>
                     <option value="error">❌ Có lỗi</option>
                   </select>
+                  <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-export-csv" title="Xuất kết quả OK/LỖI ra file CSV chuẩn Google Sheet" style="font-size: 10px; padding: 2px 7px; color: #4F46E5; font-weight: 700;">📥 CSV Sheet</button>
                   <button type="button" class="btn btn-secondary btn-xs" id="btn-qa-compile-now" style="font-size: 10px; padding: 2px 7px; color: var(--teal); font-weight: 700;">📊 Báo cáo</button>
                 </div>
               </div>
@@ -2021,6 +2038,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=4.2"></script>
+  <script src="/app.js?v=4.3"></script>
 </body>
 </html>
