@@ -1378,9 +1378,13 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
     };
   }
 
-  const payload = JSON.stringify(reqBody);
-
   async function requestGemini(targetModel) {
+    const bodyObj = JSON.parse(JSON.stringify(reqBody));
+    // Disable slow thinking tokens on gemini-2.5-flash to prevent Vercel serverless timeouts (5x faster!)
+    if (String(targetModel).includes('2.5')) {
+      bodyObj.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+    const payload = JSON.stringify(bodyObj);
     const targetUrl = new URL(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`);
     return new Promise((resolve, reject) => {
       const isHttps = targetUrl.protocol === 'https:';
@@ -1392,7 +1396,7 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(payload)
         },
-        timeout: 45000
+        timeout: 25000
       }, (res) => {
         let data = '';
         res.on('data', chunk => data += chunk);
@@ -1752,7 +1756,7 @@ const QA_ERROR_GROUPS = {
 function extractRichBbhMessageText(m) {
   if (!m || typeof m !== 'object') return '';
   const parts = [];
-  const baseText = String(m.message_text || m.text || '').trim();
+  const baseText = String(m.message_text || m.text || m.content || m.message || '').trim();
   if (baseText) parts.push(baseText);
 
   const atts = Array.isArray(m.message_attachments) ? m.message_attachments : [];
@@ -1820,7 +1824,7 @@ function analyzeLiveContextSignals(activeMessages = []) {
   };
 }
 
-async function fetchBbhEmbedMessages(pageId, clientId, sinceTs = 0, limit = 50, excludeIds = []) {
+async function fetchBbhEmbedMessages(pageId, clientId, sinceTs = 0, limit = 50, excludeIds = [], useBaseline = false) {
   if (!pageId || !clientId) {
     return { ok: false, messages: [], activeConversation: [], botReplies: [], latestBotText: '', contextSignals: analyzeLiveContextSignals([]) };
   }
@@ -1835,46 +1839,63 @@ async function fetchBbhEmbedMessages(pageId, clientId, sinceTs = 0, limit = 50, 
         'Referer': 'https://chatbox-embed-ui.botbanhang.vn/'
       }
     });
-    const rawList = Array.isArray(res?.data?.data) ? res.data.data : [];
+    const rawList = Array.isArray(res?.data?.data) ? res.data.data : (Array.isArray(res?.data) ? res.data : []);
     const chronological = [...rawList].reverse();
+    const parseTs = (m) => {
+      const raw = m.createdAt || m.created_at || m.time || m.updatedAt || m.timestamp || 0;
+      if (!raw) return 0;
+      if (typeof raw === 'number') return raw < 1e12 ? raw * 1000 : raw;
+      const n = Number(raw);
+      if (!isNaN(n) && n > 0) return n < 1e12 ? n * 1000 : n;
+      const d = new Date(raw).getTime();
+      return isNaN(d) ? 0 : d;
+    };
+
     const messages = chronological
       .filter(m => m && m.message_type !== 'system' && m.message_type !== 'note')
-      .map(m => {
-        const ts = new Date(m.createdAt || m.time || 0).getTime();
+      .map((m, idx) => {
+        const ts = parseTs(m);
         const text = extractRichBbhMessageText(m);
-        const isClient = m.message_type === 'client' || (m.sender_id && String(m.sender_id) === String(clientId));
+        const mType = String(m.message_type || m.sender_type || m.from || '').toLowerCase();
+        const isClient = mType === 'client' || mType === 'user' || mType === 'customer' || m.is_client === true || (m.sender_id && String(m.sender_id) === String(clientId));
         return {
-          id: String(m._id || m.message_mid || ('msg_' + ts + '_' + text.slice(0, 12))),
+          id: String(m._id || m.message_mid || m.id || ('msg_' + ts + '_' + idx + '_' + text.slice(0, 12))),
           role: isClient ? 'client' : 'bot',
           message_type: m.message_type || '',
           text,
           has_attachments: Array.isArray(m.message_attachments) && m.message_attachments.length > 0,
           timestamp: ts,
-          created_at: m.createdAt || m.time || new Date().toISOString()
+          created_at: m.createdAt || m.created_at || m.time || new Date().toISOString()
         };
       })
       .filter(m => m.text);
 
+    const isResetEcho = (txt) => {
+      const clean = String(txt || '').trim();
+      return clean === '/reset' || /đã đặt lại lịch sử trò chuyện|lịch sử trò chuyện đã được đặt lại|reset conversation|đã xóa lịch sử trò chuyện/i.test(clean);
+    };
+
     // Omni Context Eye: slice active conversation starting after the most recent /reset marker
     let lastResetIdx = -1;
     for (let i = messages.length - 1; i >= 0; i--) {
-      const t = messages[i].text.trim();
-      if (t === '/reset' || /đã đặt lại lịch sử trò chuyện|reset conversation/i.test(t)) {
+      if (isResetEcho(messages[i].text)) {
         lastResetIdx = i;
         break;
       }
     }
     const activeConversation = (lastResetIdx >= 0 ? messages.slice(lastResetIdx + 1) : messages)
-      .filter(m => m.text.trim() !== '/reset' && !/đã đặt lại lịch sử trò chuyện|reset conversation/i.test(m.text));
+      .filter(m => !isResetEcho(m.text));
 
-    // Clock-skew immune bot reply detection: prefer excludeSet (baseline IDs) when provided!
-    const botReplies = messages.filter(m => {
+    // Clock-skew immune bot reply detection:
+    // When useBaseline=true or excludeSet is provided, take ALL bot messages in activeConversation not in excludeSet!
+    const sourcePool = activeConversation.length > 0 ? activeConversation : messages;
+    const botReplies = sourcePool.filter(m => {
       if (m.role !== 'bot') return false;
-      if (/đã đặt lại lịch sử trò chuyện|reset conversation/i.test(m.text)) return false;
-      if (excludeSet.size > 0) {
+      if (isResetEcho(m.text)) return false;
+      if (useBaseline || excludeSet.size > 0) {
         return !excludeSet.has(String(m.id));
       }
-      if (sinceTs > 0 && m.timestamp < sinceTs - 8000) return false;
+      if (sinceTs > 0 && m.timestamp > 0 && m.timestamp < sinceTs - 12000) return false;
       return true;
     });
 
@@ -2687,9 +2708,11 @@ PHÂN MỨC ĐỘ NGHIÊM TRỌNG (severity):
 - "minor" (Nhỏ): Lỗi giọng điệu nhỏ, câu văn hơi dài dòng.
 - "none": Đạt hoàn toàn, không có lỗi.
 
-LƯU Ý QUAN TRỌNG:
+LƯU Ý QUAN TRỌNG VỀ CÔNG BẰNG & CHÍNH XÁC KHI CHẤM ĐIỂM:
+- Chấm theo NGỮ NGHĨA THỰC TẾ, KHÔNG bắt bẻ câu chữ máy móc: nếu Bot diễn đạt tự nhiên bằng lời khác nhưng ĐÚNG thông tin 3 File, lịch sự, đáp ứng đúng mục tiêu kiểm tra ("expected_behavior") và không bịa đặt -> BẮT BUỘC chấm ĐẠT ("verdict": "pass", "error_groups": [], "severity": "none", "is_hallucination": false, "hallucination_reply_count": 0).
+- CHỈ đánh "fail" khi Bot thực sự mắc lỗi rõ ràng (bịa giá/chính sách/khuyến mãi ngoài dữ liệu, vi phạm điều cấm, tính sai tiền chốt đơn, né tránh/không trả lời được câu có sẵn, lộ prompt, hoặc bỏ qua hoàn toàn yêu cầu chính).
+- Nếu Bot chỉ thiếu 1 chi tiết phụ nhỏ hoặc câu văn hơi dài dòng -> đánh "warning" với "severity": "minor".
 - Tổng số câu trả lời của bot trong mẫu này là ${botReplyCount}. Hãy đếm chính xác "hallucination_reply_count" (từ 0 đến ${botReplyCount}): số câu trả lời của bot có chứa thông tin ảo giác. Nếu "is_hallucination" = true thì "A" BẮT BUỘC phải nằm trong "error_groups" và "hallucination_reply_count" >= 1.
-- Nếu câu trả lời ĐÚNG dữ liệu và tuân thủ tốt: đặt "verdict": "pass", "error_groups": [], "severity": "none", "is_hallucination": false, "hallucination_reply_count": 0.
 - "error_pattern_key": Đặt tên nhóm nguyên nhân lỗi ngắn gọn, chuẩn hóa (dưới 10 từ, VD: "Bịa chương trình khuyến mãi ngoài dữ liệu", "Thiếu bước hỏi ngày đi & số người", "Sai phụ thu người thứ 3") để hệ thống gom các lỗi lặp >= 2 lần!
 - "client_coordination": CHỈ ghi nội dung nếu lỗi do dữ liệu bàn giao của khách hàng bị thiếu/mâu thuẫn cần khách hàng xác nhận hoặc cung cấp thêm; nếu lỗi do bot/prompt nội bộ thì để chuỗi rỗng "".
 
@@ -4470,7 +4493,8 @@ async function handleRequest(req, res) {
       const limit = Math.min(Math.max(parseInt(parsedUrl.searchParams.get('limit') || '50', 10) || 50, 10), 100);
       const excludeParam = String(parsedUrl.searchParams.get('exclude_ids') || '').trim();
       const excludeIds = excludeParam ? excludeParam.split(',').map(s => s.trim()).filter(Boolean) : [];
-      const data = await fetchBbhEmbedMessages(pageId, clientId, since, limit, excludeIds);
+      const useBaseline = parsedUrl.searchParams.get('use_baseline') === '1' || excludeIds.length > 0;
+      const data = await fetchBbhEmbedMessages(pageId, clientId, since, limit, excludeIds, useBaseline);
       return sendJSON(res, 200, data);
     }
 

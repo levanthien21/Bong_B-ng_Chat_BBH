@@ -1766,7 +1766,9 @@
       }
 
       if (data.type === 'CLIENT_ID' && data.data_embed_chat) {
-        const cid = data.data_embed_chat.client_id || data.data_embed_chat['client-id'] || '';
+        const cid = typeof extractClientIdFromSdkPayload === 'function'
+          ? extractClientIdFromSdkPayload(data.data_embed_chat)
+          : (data.data_embed_chat.client_id || data.data_embed_chat['client-id'] || (typeof data.data_embed_chat === 'string' ? data.data_embed_chat : ''));
         if (cid) {
           state.clientId = cid;
           localStorage.setItem('bbh_last_client_id', cid);
@@ -7687,18 +7689,67 @@
   let omniEyeLastSnapshot = { activeConversation: [], contextSignals: null, latestSuggestedMsg: '' };
   let omniEyeWatchTimer = null;
 
-  function getActiveBbhClientId() {
+  function extractClientIdFromSdkPayload(raw) {
+    if (!raw) return '';
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
+      if (trimmed.startsWith('{') || trimmed.startsWith('"')) {
+        try {
+          return extractClientIdFromSdkPayload(JSON.parse(trimmed));
+        } catch (e) {}
+      }
+      return trimmed;
+    }
+    if (typeof raw === 'object') {
+      const direct = raw.client_id || raw['client-id'] || raw.clientId || raw.id || raw.fb_client_id || '';
+      if (direct && typeof direct === 'string') return direct.trim();
+      if (raw.data) return extractClientIdFromSdkPayload(raw.data);
+      if (raw.data_embed_chat) return extractClientIdFromSdkPayload(raw.data_embed_chat);
+    }
+    return '';
+  }
+
+  function getActiveBbhClientId(overridePageId = '') {
+    const activePid = String(overridePageId || (state.user && state.user.page_id) || (state.config && state.config.page_id) || '').trim();
+    // 1. PRIORITY: Read directly from native Botbanhang SDK localStorage key ("data_embed_chat_<page_id>")!
+    if (activePid) {
+      try {
+        const sdkRaw = localStorage.getItem('data_embed_chat_' + activePid);
+        const sdkCid = extractClientIdFromSdkPayload(sdkRaw);
+        if (sdkCid) {
+          state.clientId = sdkCid;
+          if (el.clientIdDisplay) el.clientIdDisplay.textContent = sdkCid;
+          return sdkCid;
+        }
+      } catch (e) {}
+    }
+
+    // 2. Fallback: Live state.clientId captured from postMessage
     if (state.clientId && state.clientId !== 'Chưa khởi tạo') return state.clientId;
-    const activePid = (state.user && state.user.page_id) || (state.config && state.config.page_id) || '';
+
+    // 3. Fallback: Scoped bbh_last_client_id_<page_id>
     if (activePid) {
       const scoped = localStorage.getItem('bbh_last_client_id_' + activePid);
       if (scoped) return scoped;
     }
+
+    // 4. Scan any data_embed_chat_* key in localStorage as last resort
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('data_embed_chat_')) {
+          const cid = extractClientIdFromSdkPayload(localStorage.getItem(k));
+          if (cid && (!activePid || k.includes(activePid))) return cid;
+        }
+      }
+    } catch (e) {}
+
     return localStorage.getItem('bbh_last_client_id') || '';
   }
 
   async function captureBotMessageBaselineIds(pageId) {
-    const cid = getActiveBbhClientId();
+    const cid = getActiveBbhClientId(pageId);
     if (!pageId || !cid) return [];
     try {
       const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=50`, 'GET');
@@ -8195,10 +8246,10 @@
         if (finished) return;
         if (state.qaStudio.stopRequested) return done(latestReplies, latestFullRes);
 
-        const cid = getActiveBbhClientId();
+        const cid = getActiveBbhClientId(pageId);
         if (pageId && cid) {
           try {
-            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}&limit=50${excludeParam}`, 'GET');
+            const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&since=${sentAtTs}&limit=50&use_baseline=1${excludeParam}`, 'GET');
             if (res && res.ok) {
               latestFullRes = res;
               if (Array.isArray(res.activeConversation)) omniEyeLastSnapshot.activeConversation = res.activeConversation;
