@@ -7552,14 +7552,19 @@
       } else {
         qaEl.modeDescBox.style.background = 'rgba(124,58,237,0.08)';
         qaEl.modeDescBox.style.borderColor = 'rgba(124,58,237,0.36)';
-        qaEl.modeDescBox.innerHTML = '<b>💬 Chế độ 2 (30 Cuộc Hội Thoại Thực Tế Chuyên Sâu):</b> 15 khách để lại SĐT + 15 khách chưa SĐT. <b>KHÔNG /reset sau 1 câu!</b> Mắt Thần đọc câu AI gốc trả lời → gửi Gemini Key hỏi tiếp thật sâu nhiều lượt liên tiếp tới khi đủ sâu mới <b>/reset</b> sang khách mới.';
+        qaEl.modeDescBox.innerHTML = '<b>💬 Chế độ 2 (30 Cuộc Hội Thoại Chuyên Sâu — KHÔNG /reset):</b> 15 khách để lại SĐT + 15 khách chưa SĐT. <b>KHÔNG gửi /reset!</b> Mắt Thần đọc câu AI gốc trả lời → gửi Gemini Key hỏi tiếp thật sâu nhiều lượt liên tiếp trong mạch hội thoại tự nhiên.';
       }
+    }
+
+    if (qaEl.autoResetCase) {
+      qaEl.autoResetCase.checked = (cleanMode === 'checklist_22');
+      if (persist) saveUiPrefs({ qaAutoResetCase: qaEl.autoResetCase.checked });
     }
 
     if (qaEl.resetRuleLabel) {
       qaEl.resetRuleLabel.innerHTML = cleanMode === 'checklist_22'
         ? 'Tự gửi <b>/reset</b> sau mỗi tình huống để test độc lập 22 ca'
-        : 'Chỉ gửi <b>/reset</b> 1 lần sau khi <b>hết toàn bộ hội thoại nhiều lượt</b> của mỗi khách hàng';
+        : 'Gửi <b>/reset</b> giữa các cuộc hội thoại <span style="color:#7C3AED;font-weight:700;">(Tắt mặc định — Chế độ 2 không /reset)</span>';
     }
     if (qaEl.btnGeneratePlan && !qaEl.btnGeneratePlan.disabled) {
       qaEl.btnGeneratePlan.innerHTML = cleanMode === 'checklist_22'
@@ -8375,16 +8380,19 @@
     item.funnel_stage = 'opening';
     renderQaPlanCases();
 
-    // Reset ONCE at the start of the scenario/dialogue — NEVER between turns of the same dialogue!
-    const doReset = qaEl.autoResetCase ? qaEl.autoResetCase.checked : true;
+    // Mode 1: /reset before each checklist case if enabled.
+    // Mode 2 (30 Deep Dialogues): NEVER /reset unless the user explicitly checks the box!
+    const doReset = isChecklistMode
+      ? (qaEl.autoResetCase ? qaEl.autoResetCase.checked : true)
+      : (qaEl.autoResetCase ? qaEl.autoResetCase.checked === true : false);
     if (doReset) {
       if (qaEl.runStatusText) {
         qaEl.runStatusText.textContent = isChecklistMode
           ? `🔄 Checklist #${idx + 1}: /reset làm sạch trước khi test tình huống mới...`
-          : `🔄 Hội thoại #${idx + 1}: /reset 1 lần để mở cuộc hội thoại thực tế mới (khai thác sâu tới ${maxTurns} lượt)...`;
+          : `🔄 Hội thoại #${idx + 1}: /reset theo tùy chọn...`;
       }
       updateOmniEyePanel({
-        statusText: '🔄 Bắt đầu phiên mới',
+        statusText: '🔄 Làm sạch phiên',
         stage: 'opening',
         msgCount: 0,
         thoughtHtml: `Đang khởi tạo ${isChecklistMode ? 'tình huống Checklist' : 'cuộc hội thoại thực tế chuyên sâu'} <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`,
@@ -8392,6 +8400,14 @@
       });
       sendResetCommand(true);
       await new Promise(r => setTimeout(r, 2500));
+    } else if (!isChecklistMode) {
+      updateOmniEyePanel({
+        statusText: `👁️ Hội thoại #${idx + 1} (Không /reset)`,
+        stage: 'opening',
+        msgCount: 0,
+        thoughtHtml: `Đang chạy nối tiếp <b>KHÔNG /reset</b> cho cuộc hội thoại chuyên sâu <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`,
+        suggestedMessage: ''
+      });
     }
 
     if (state.qaStudio.stopRequested) {
@@ -8483,9 +8499,10 @@
         qaEl.runStatusText.textContent = `👁️🧠 Mắt Thần gửi ngữ cảnh lượt ${turn} cho Gemini Key sinh câu hỏi tiếp theo...`;
       }
       try {
-        const liveCtx = (Array.isArray(waitRes.activeConversation) && waitRes.activeConversation.length >= conversationTurns.length)
-          ? waitRes.activeConversation
-          : conversationTurns;
+        // In no-reset Mode 2, pass the current dialogue's own conversationTurns so Gemini stays sharply focused on this customer!
+        const liveCtx = conversationTurns.length > 0
+          ? conversationTurns
+          : (Array.isArray(waitRes.activeConversation) ? waitRes.activeConversation.slice(-20) : []);
 
         const nextRes = await api('/api/qa-tester/next-human-turn', 'POST', {
           testCase: item,
