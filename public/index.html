@@ -2065,22 +2065,46 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
       </div>
 
       <div class="modal-body" style="padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
-        <!-- Quick Import from Google Sheet / Excel CSV -->
+        <!-- Quick Import from Google Sheet / Private Sheet Bridge / Direct Ctrl+V / Excel CSV -->
         <div style="background: var(--bg-panel); border: 1.5px solid rgba(15,169,140,0.35); border-radius: 12px; padding: 12px 14px;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; flex-wrap: wrap;">
-            <span style="font-size: 11.5px; font-weight: 800; color: #0FA98C; text-transform: uppercase; letter-spacing: 0.4px;">📊 Nhập nhanh từ Google Sheet hoặc File Excel / CSV</span>
-            <div style="display: flex; gap: 6px; align-items: center;">
+            <span style="font-size: 11.5px; font-weight: 800; color: #0FA98C; text-transform: uppercase; letter-spacing: 0.4px;">📊 Nhập nhanh từ Google Sheet (Hỗ trợ cả Sheet Riêng Tư không cần Share)</span>
+            <div style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-paste" style="font-size: 10.5px; font-weight: 700; color: #0FA98C; border-color: rgba(15,169,140,0.4);">📋 Dán bảng từ Sheet (Ctrl+V)</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-bridge" style="font-size: 10.5px; font-weight: 700; color: #7C3AED; border-color: rgba(124,58,237,0.4);">🔗 Cầu nối Sheet Riêng Tư</button>
               <input type="file" id="pb-upload-file" accept=".xlsx,.xls,.csv" style="display: none;">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-upload-file" style="font-size: 10.5px; font-weight: 700;">📁 Tải file Excel/CSV</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-clear-form" style="font-size: 10.5px; color: var(--danger);">🗑️ Xóa trắng form</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-upload-file" style="font-size: 10.5px; font-weight: 700;">📁 Excel/CSV</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-clear-form" style="font-size: 10.5px; color: var(--danger);">🗑️ Xóa trắng</button>
             </div>
           </div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input type="url" class="input input-sm" id="pb-sheet-url" placeholder="Dán link Google Sheet bảng khảo sát khách đã điền (https://docs.google.com/spreadsheets/d/.../edit)..." style="flex: 1; min-width: 240px; font-size: 12px;">
+            <input type="url" class="input input-sm" id="pb-sheet-url" placeholder="Dán link Google Sheet bảng khảo sát (https://docs.google.com/spreadsheets/d/.../edit)..." style="flex: 1; min-width: 240px; font-size: 12px;">
             <button type="button" class="btn btn-primary btn-sm" id="btn-pb-load-sheet" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700; white-space: nowrap;">📊 Tải dữ liệu Sheet</button>
           </div>
-          <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 6px;">
-            Sheet cần bật <b>"Bất kỳ ai có đường liên kết → Người xem"</b> (hoặc tải file Excel/CSV từ máy). Hệ thống sẽ tự điền khớp vào 34 trường bên dưới để bạn kiểm tra trước khi tạo Prompt.
+
+          <!-- Instant Ctrl+V Paste Box (Zero Share Needed!) -->
+          <div id="pb-paste-box" style="display: none; margin-top: 9px; padding: 10px; border-radius: 9px; background: var(--bg-surface); border: 1.5px dashed rgba(15,169,140,0.45);">
+            <div style="font-size: 11px; font-weight: 700; color: #0FA98C; margin-bottom: 5px;">📋 Không cần Share: Mở Google Sheet → bấm Ctrl+A → Ctrl+C → rồi Ctrl+V vào ô dưới đây:</div>
+            <textarea id="pb-paste-raw" class="textarea" rows="4" placeholder="Dán (Ctrl+V) toàn bộ nội dung bảng khảo sát từ Google Sheet vào đây..." style="font-size: 11.5px; font-family: var(--font-mono); margin-bottom: 6px;"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 6px;">
+              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-parse-paste" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700;">⚡ Tự điền 34 trường ngay</button>
+            </div>
+          </div>
+
+          <!-- Private Google Sheet Apps Script Bridge Setup (1-Time Setup -> Read ALL Private Sheets Forever!) -->
+          <div id="pb-bridge-box" style="display: none; margin-top: 9px; padding: 10px 12px; border-radius: 9px; background: rgba(124,58,237,0.06); border: 1.5px dashed rgba(124,58,237,0.4);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
+              <span style="font-size: 11px; font-weight: 800; color: #7C3AED;">🔗 Cầu nối đọc mọi Google Sheet Riêng Tư (Cài 1 lần 30 giây → Đọc vĩnh viễn không cần Share!)</span>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-copy-gas-code" style="font-size: 10px; font-weight: 700; color: #7C3AED; border-color: rgba(124,58,237,0.4);">📋 Copy 15 dòng code Apps Script</button>
+            </div>
+            <div style="font-size: 10.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 6px;">
+              1. Mở <a href="https://script.google.com/home/start" target="_blank" style="color:#7C3AED;font-weight:700;">script.google.com</a> (bằng tài khoản Google có quyền xem Sheet) → <b>Dự án mới</b> → dán 15 dòng code.<br>
+              2. Bấm <b>Triển khai (Deploy) → Tùy chọn triển khai mới → Ứng dụng web</b> (Thực thi dưới tên: <b>Tôi</b> • Ai có quyền truy cập: <b>Bất kỳ ai</b>) → Copy link <code>/exec</code> dán vào ô dưới đây:
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input type="url" class="input input-xs" id="pb-bridge-url" placeholder="Dán link Apps Script của bạn (https://script.google.com/macros/s/.../exec)" style="flex: 1; font-size: 11.5px;">
+              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-save-bridge" style="background: #7C3AED; border-color: #7C3AED; font-weight: 700;">💾 Lưu cầu nối</button>
+            </div>
           </div>
         </div>
 
@@ -2114,6 +2138,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=4.7"></script>
+  <script src="/app.js?v=4.8"></script>
 </body>
 </html>

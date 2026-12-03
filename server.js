@@ -5188,11 +5188,17 @@ async function handleRequest(req, res) {
     // RETION.AI PROMPT BUILDER (GOOGLE SHEET SURVEY -> 10-PART SYSTEM PROMPT)
     // ========================================================================
     function parseFullCsvMatrix(csvText = '') {
+      const text = String(csvText || '').replace(/^\uFEFF/, '');
+      // Auto-detect TSV (direct Copy-Paste Ctrl+C from Google Sheets uses Tab delimiters!)
+      const firstLine = text.split(/\r?\n/)[0] || '';
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const delimiter = (tabCount >= 1 && tabCount >= commaCount) ? '\t' : ',';
+
       const rows = [];
       let row = [];
       let cell = '';
       let inQuote = false;
-      const text = String(csvText || '').replace(/^\uFEFF/, '');
       for (let i = 0; i < text.length; i++) {
         const ch = text[i];
         const next = text[i + 1];
@@ -5208,7 +5214,7 @@ async function handleRequest(req, res) {
         } else {
           if (ch === '"') {
             inQuote = true;
-          } else if (ch === ',') {
+          } else if (ch === delimiter) {
             row.push(cell.trim());
             cell = '';
           } else if (ch === '\r' && next === '\n') {
@@ -5488,34 +5494,70 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
 
           const firstTab = await fetchTabCsv(primaryGid);
           if (!firstTab.ok) {
-            return fail400('Không đọc được Google Sheet (đang ở chế độ riêng tư). Hãy mở Sheet → bấm nút [Chia sẻ] (Share) → chọn "Bất kỳ ai có đường liên kết đều có thể xem" rồi thử lại!');
-          }
-          if (firstTab.text && firstTab.text.trim()) {
-            allCsvTexts.push(firstTab.text);
-          }
-
-          // Check if Sheet has multiple tabs (e.g., Tab 1: Thông tin DN, Tab 2: 25 câu khảo sát)
-          const firstMap = mapSurveyRowsToRetionSchema(parseFullCsvMatrix(firstTab.text));
-          if (firstMap.matchedCount < 10) {
-            try {
-              const htmlRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`, {
-                redirect: 'follow',
-                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-              });
-              if (htmlRes.ok) {
-                const html = await htmlRes.text();
-                const foundGids = Array.from(new Set([...html.matchAll(/gid[:=]\s*["']?(\d+)["']?/g)].map(m => m[1])))
-                  .filter(g => g !== primaryGid)
-                  .slice(0, 4);
-                for (const extraGid of foundGids) {
-                  const tabRes = await fetchTabCsv(extraGid);
-                  if (tabRes.ok && tabRes.text && tabRes.text.trim()) {
-                    allCsvTexts.push(tabRes.text);
-                    sheetTabsScanned++;
+            // Try Private Google Apps Script Bridge if configured by user/admin!
+            const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || '').trim();
+            if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
+              try {
+                const bRes = await fetch(bridgeUrl, {
+                  method: 'POST',
+                  redirect: 'follow',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ url })
+                });
+                const bText = await bRes.text();
+                const bJson = JSON.parse(bText);
+                if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
+                  bJson.tabs.forEach(t => {
+                    if (Array.isArray(t.rows)) {
+                      const csvChunk = t.rows.map(r => (r || []).map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\n');
+                      if (csvChunk.trim()) allCsvTexts.push(csvChunk);
+                    }
+                  });
+                  sheetTabsScanned = bJson.tabs.length;
+                } else {
+                  return fail400('Cầu nối Apps Script báo lỗi: ' + (bJson?.error || 'Không đọc được Sheet. Kiểm tra quyền tài khoản chạy Apps Script.'));
+                }
+              } catch (bErr) {
+                return fail400('Không kết nối được Cầu nối Apps Script: ' + bErr.message);
+              }
+            } else {
+              return fail400('Sheet đang ở chế độ riêng tư! Để đọc KHÔNG CẦN SHARE: (1) Bấm "🔗 Cầu nối đọc Sheet riêng tư" để gắn Apps Script tài khoản của bạn 1 lần duy nhất, HOẶC (2) Bấm "📋 Dán bảng từ Sheet" (Ctrl+A → Ctrl+C trong Sheet rồi Ctrl+V vào đây).');
+            }
+          } else {
+            if (firstTab.text && firstTab.text.trim()) {
+              allCsvTexts.push(firstTab.text);
+            }
+            // Check if Sheet has multiple tabs (e.g., Tab 1: Thông tin DN, Tab 2: 25 câu khảo sát)
+            const firstMap = mapSurveyRowsToRetionSchema(parseFullCsvMatrix(firstTab.text));
+            if (firstMap.matchedCount < 10) {
+              try {
+                const htmlRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`, {
+                  redirect: 'follow',
+                  headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+                });
+                if (htmlRes.ok) {
+                  const html = await htmlRes.text();
+                  const foundGids = Array.from(new Set([...html.matchAll(/gid[:=]\s*["']?(\d+)["']?/g)].map(m => m[1])))
+                    .filter(g => g !== primaryGid)
+                    .slice(0, 4);
+                  for (const extraGid of foundGids) {
+                    const tabRes = await fetchTabCsv(extraGid);
+                    if (tabRes.ok && tabRes.text && tabRes.text.trim()) {
+                      allCsvTexts.push(tabRes.text);
+                      sheetTabsScanned++;
+                    }
                   }
                 }
-              }
-            } catch (e) {}
+              } catch (e) {}
+            }
+          }
+
+          // Persist bridgeUrl if user supplied a valid one
+          if (body.bridgeUrl && String(body.bridgeUrl).trim().startsWith('https://script.google.com/')) {
+            const cleanB = String(body.bridgeUrl).trim();
+            if (auth.user) auth.user.gas_sheet_bridge_url = cleanB;
+            if (auth.user?.role === 'admin') db.config.gas_sheet_bridge_url = cleanB;
+            await saveDB(db);
           }
         }
 

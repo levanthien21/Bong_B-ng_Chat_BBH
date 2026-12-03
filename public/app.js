@@ -9415,6 +9415,15 @@
     progFill: document.getElementById('pb-prog-fill'),
     sheetUrl: document.getElementById('pb-sheet-url'),
     btnLoadSheet: document.getElementById('btn-pb-load-sheet'),
+    btnTogglePaste: document.getElementById('btn-pb-toggle-paste'),
+    pasteBox: document.getElementById('pb-paste-box'),
+    pasteRaw: document.getElementById('pb-paste-raw'),
+    btnParsePaste: document.getElementById('btn-pb-parse-paste'),
+    btnToggleBridge: document.getElementById('btn-pb-toggle-bridge'),
+    bridgeBox: document.getElementById('pb-bridge-box'),
+    bridgeUrl: document.getElementById('pb-bridge-url'),
+    btnSaveBridge: document.getElementById('btn-pb-save-bridge'),
+    btnCopyGasCode: document.getElementById('btn-pb-copy-gas-code'),
     uploadFile: document.getElementById('pb-upload-file'),
     btnUploadFile: document.getElementById('btn-pb-upload-file'),
     btnClearForm: document.getElementById('btn-pb-clear-form'),
@@ -9434,21 +9443,26 @@
       const data = pbGatherData();
       const payload = {
         sheetUrl: pbEl.sheetUrl ? pbEl.sheetUrl.value.trim() : '',
+        bridgeUrl: pbEl.bridgeUrl ? pbEl.bridgeUrl.value.trim() : (localStorage.getItem('bbh_gas_sheet_bridge_url') || ''),
         meta: data.meta,
         answers: data.answers,
         output: pbEl.outputText ? pbEl.outputText.value : '',
         updated_at: new Date().toISOString()
       };
       localStorage.setItem('bbh_prompt_builder_vault_v1', JSON.stringify(payload));
+      if (payload.bridgeUrl) localStorage.setItem('bbh_gas_sheet_bridge_url', payload.bridgeUrl);
     } catch (e) {}
   }
 
   function pbLoadVault() {
     try {
+      const savedBridge = localStorage.getItem('bbh_gas_sheet_bridge_url') || (state.config && state.config.gas_sheet_bridge_url) || '';
+      if (pbEl.bridgeUrl && savedBridge) pbEl.bridgeUrl.value = savedBridge;
       const raw = localStorage.getItem('bbh_prompt_builder_vault_v1');
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (pbEl.sheetUrl && parsed.sheetUrl) pbEl.sheetUrl.value = parsed.sheetUrl;
+      if (pbEl.bridgeUrl && parsed.bridgeUrl) pbEl.bridgeUrl.value = parsed.bridgeUrl;
       pbPopulateForm(parsed.meta || {}, parsed.answers || {});
       if (parsed.output && pbEl.outputText && pbEl.resultBox) {
         pbEl.outputText.value = parsed.output;
@@ -9593,22 +9607,85 @@
         showToast('Vui lòng dán link Google Sheet bảng khảo sát trước.', 'warning');
         return;
       }
+      const bridgeUrl = (pbEl.bridgeUrl && pbEl.bridgeUrl.value.trim()) || localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
       pbEl.btnLoadSheet.disabled = true;
       pbEl.btnLoadSheet.textContent = '⏳ Đang đọc...';
       if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ Đang tải và tự động phân tích bảng khảo sát từ Google Sheet...';
       try {
-        const res = await api('/api/prompt-builder/load-sheet', 'POST', { url });
+        const res = await api('/api/prompt-builder/load-sheet', 'POST', { url, bridgeUrl });
         pbPopulateForm(res.meta || {}, res.answers || {});
         pbSaveVault();
         if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã tự điền <b>${res.matchedCount} mục</b> từ Google Sheet! Kiểm tra lại rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
         showToast(res.message || `Đã điền ${res.matchedCount} mục từ Google Sheet!`, 'success');
       } catch (err) {
         if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ ${escapeHtml(err.message)}</span>`;
+        if (/riêng tư/i.test(err.message) && pbEl.bridgeBox) {
+          pbEl.bridgeBox.style.display = 'block';
+        }
         showToast(err.message, 'error');
       } finally {
         pbEl.btnLoadSheet.disabled = false;
         pbEl.btnLoadSheet.textContent = '📊 Tải dữ liệu Sheet';
       }
+    });
+  }
+
+  if (pbEl.btnTogglePaste && pbEl.pasteBox) {
+    pbEl.btnTogglePaste.addEventListener('click', () => {
+      const show = pbEl.pasteBox.style.display === 'none';
+      pbEl.pasteBox.style.display = show ? 'block' : 'none';
+      if (show && pbEl.pasteRaw) pbEl.pasteRaw.focus();
+    });
+  }
+
+  if (pbEl.btnParsePaste) {
+    pbEl.btnParsePaste.addEventListener('click', async () => {
+      const rawText = pbEl.pasteRaw ? pbEl.pasteRaw.value.trim() : '';
+      if (!rawText) {
+        showToast('Hãy bấm Ctrl+A → Ctrl+C trong Google Sheet rồi dán (Ctrl+V) vào ô trước nhé!', 'warning');
+        return;
+      }
+      pbEl.btnParsePaste.disabled = true;
+      pbEl.btnParsePaste.textContent = '⏳ Đang bóc tách...';
+      try {
+        const res = await api('/api/prompt-builder/load-sheet', 'POST', { csvText: rawText });
+        pbPopulateForm(res.meta || {}, res.answers || {});
+        pbSaveVault();
+        if (pbEl.pasteBox) pbEl.pasteBox.style.display = 'none';
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã tự động điền <b>${res.matchedCount} mục</b> từ nội dung bạn vừa dán!`;
+        showToast(`✅ Đã điền ${res.matchedCount} mục từ bảng vừa dán!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        pbEl.btnParsePaste.disabled = false;
+        pbEl.btnParsePaste.textContent = '⚡ Tự điền 34 trường ngay';
+      }
+    });
+  }
+
+  if (pbEl.btnToggleBridge && pbEl.bridgeBox) {
+    pbEl.btnToggleBridge.addEventListener('click', () => {
+      pbEl.bridgeBox.style.display = pbEl.bridgeBox.style.display === 'none' ? 'block' : 'none';
+    });
+  }
+
+  if (pbEl.btnSaveBridge) {
+    pbEl.btnSaveBridge.addEventListener('click', () => {
+      const bUrl = pbEl.bridgeUrl ? pbEl.bridgeUrl.value.trim() : '';
+      if (!bUrl.startsWith('https://script.google.com/')) {
+        showToast('Link Apps Script phải bắt đầu bằng https://script.google.com/macros/s/.../exec', 'warning');
+        return;
+      }
+      localStorage.setItem('bbh_gas_sheet_bridge_url', bUrl);
+      pbSaveVault();
+      showToast('✅ Đã lưu Cầu nối đọc Sheet Riêng Tư! Giờ bạn có thể dán bất kỳ link Sheet nào không cần Share.', 'success');
+    });
+  }
+
+  if (pbEl.btnCopyGasCode) {
+    pbEl.btnCopyGasCode.addEventListener('click', () => {
+      const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var tabs = ss.getSheets().slice(0, 6).map(function(sh) {\n      return { name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
+      copyTextToClipboard(gasSnippet, '📋 Đã copy 14 dòng code Apps Script! Dán vào script.google.com → Deploy Web App.');
     });
   }
 
