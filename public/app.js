@@ -9456,7 +9456,8 @@
 
   function pbLoadVault() {
     try {
-      const savedBridge = localStorage.getItem('bbh_gas_sheet_bridge_url') || (state.config && state.config.gas_sheet_bridge_url) || '';
+      const DEFAULT_GAS_BRIDGE = 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec';
+      const savedBridge = localStorage.getItem('bbh_gas_sheet_bridge_url') || (state.config && state.config.gas_sheet_bridge_url) || DEFAULT_GAS_BRIDGE;
       if (pbEl.bridgeUrl && savedBridge) pbEl.bridgeUrl.value = savedBridge;
       const raw = localStorage.getItem('bbh_prompt_builder_vault_v1');
       if (!raw) return;

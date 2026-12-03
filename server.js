@@ -5132,9 +5132,43 @@ async function handleRequest(req, res) {
         const contentType = response.headers.get('content-type') || '';
 
         if (!response.ok || text.includes('accounts.google.com') || (contentType && contentType.includes('text/html'))) {
+          const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
+          if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
+            try {
+              const bRes = await fetch(bridgeUrl, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+              });
+              const bJson = JSON.parse(await bRes.text());
+              if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
+                let formatted = `### DỮ LIỆU TỪ GOOGLE SHEET NỘI BỘ (Nạp ngày ${new Date().toLocaleDateString('vi-VN')} lúc ${new Date().toLocaleTimeString('vi-VN')})\n\n`;
+                let totalRows = 0;
+                bJson.tabs.forEach(t => {
+                  const nonEmptyRows = (t.rows || []).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim()));
+                  if (nonEmptyRows.length === 0) return;
+                  formatted += `#### TAB: ${t.name || 'Sheet'}\n\n`;
+                  const hdr = nonEmptyRows[0].map(c => String(c || '').trim());
+                  formatted += `| ${hdr.join(' | ')} |\n| ${hdr.map(() => '---').join(' | ')} |\n`;
+                  for (let i = 1; i < nonEmptyRows.length; i++) {
+                    formatted += `| ${nonEmptyRows[i].map(c => String(c || '').trim().replace(/\r?\n/g, ' ')).join(' | ')} |\n`;
+                    totalRows++;
+                  }
+                  formatted += '\n';
+                });
+                return sendJSON(res, 200, {
+                  ok: true,
+                  content: formatted.trim(),
+                  totalRows,
+                  message: `✅ Đã đọc ${bJson.tabs.length} tab (${totalRows} dòng) từ Google Sheet nội bộ (không cần Share)!`
+                });
+              }
+            } catch (bErr) {}
+          }
           return sendJSON(res, 400, {
             ok: false,
-            message: 'Không thể truy cập Google Sheet. Vui lòng mở Google Sheet -> Bấm nút [Chia sẻ] (Share) ở góc trên bên phải -> Chọn "Bất kỳ ai có đường liên kết đều có thể xem" (Anyone with the link can view) rồi thử lại.'
+            message: 'Không thể truy cập Google Sheet. Vui lòng kiểm tra quyền xem của tài khoản Cầu nối Apps Script hoặc bật quyền xem link.'
           });
         }
 
@@ -5494,8 +5528,8 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
 
           const firstTab = await fetchTabCsv(primaryGid);
           if (!firstTab.ok) {
-            // Try Private Google Apps Script Bridge if configured by user/admin!
-            const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || '').trim();
+            // Try Private Google Apps Script Bridge (defaults to configured company bridge!)
+            const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
             if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
               try {
                 const bRes = await fetch(bridgeUrl, {
