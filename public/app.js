@@ -9434,6 +9434,7 @@
     btnClearForm: document.getElementById('btn-pb-clear-form'),
     formContainer: document.getElementById('pb-form-container'),
     statusMsg: document.getElementById('pb-status-msg'),
+    modelSelect: document.getElementById('pb-model-select'),
     btnGenerate: document.getElementById('btn-pb-generate'),
     btnGenerateInline: document.getElementById('btn-pb-generate-inline'),
     resultBox: document.getElementById('pb-result-box'),
@@ -9449,6 +9450,19 @@
   };
 
   let pbReaderMode = 'preview'; // 'preview' | 'raw'
+  if (pbEl.modelSelect) {
+    try {
+      const savedPbModel = localStorage.getItem('bbh_pb_model');
+      if (savedPbModel && Array.from(pbEl.modelSelect.options).some(o => o.value === savedPbModel)) {
+        pbEl.modelSelect.value = savedPbModel;
+      } else {
+        pbEl.modelSelect.value = 'gemini-4-neon';
+      }
+    } catch (_) {}
+    pbEl.modelSelect.addEventListener('change', () => {
+      try { localStorage.setItem('bbh_pb_model', pbEl.modelSelect.value); } catch (_) {}
+    });
+  }
 
   function pbFormatPromptMarkdownHtml(mdText = '') {
     const raw = String(mdText || '').trim();
@@ -9937,9 +9951,10 @@
       pbEl.btnGenerateInline.disabled = true;
       pbEl.btnGenerateInline.textContent = '⏳ Đang tạo Prompt...';
     }
-    if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ AI đang tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...';
+    const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = `⏳ Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...`;
     try {
-      const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers });
+      const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers, model: selectedPbModel });
       pbReaderMode = 'preview';
       pbSyncPromptReader(res.prompt || '');
       pbSaveVault();

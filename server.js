@@ -1336,7 +1336,7 @@ function getDefaultGeminiKey() {
   return process.env.GEMINI_API_KEY || '';
 }
 
-async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, overrideModel = 'gemini-2.5-flash') {
+async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, overrideModel = 'gemini-2.5-flash', metaOut = null) {
   const rawKey = overrideKey || db.config.gemini_api_key || process.env.GEMINI_API_KEY || '';
   const apiKey = String(rawKey).trim().replace(/^["']|["']$/g, '');
   if (!apiKey || apiKey.startsWith('••••') || apiKey.includes('•') || apiKey.includes(' ')) {
@@ -1380,9 +1380,13 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
 
   async function requestGemini(targetModel) {
     const bodyObj = JSON.parse(JSON.stringify(reqBody));
-    // Disable slow thinking tokens on gemini-2.5-flash to prevent Vercel serverless timeouts (5x faster!)
-    if (String(targetModel).includes('2.5')) {
+    const isHighTier = /^gemini-(4-|3\.|2\.5-pro)/.test(String(targetModel));
+    // Disable slow thinking tokens ONLY on gemini-2.5-flash to keep fast Auto-QA snappy
+    if (String(targetModel) === 'gemini-2.5-flash') {
       bodyObj.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+    if (metaOut && metaOut.maxOutputTokens) {
+      bodyObj.generationConfig.maxOutputTokens = metaOut.maxOutputTokens;
     }
     const payload = JSON.stringify(bodyObj);
     const targetUrl = new URL(`https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`);
@@ -1396,7 +1400,7 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(payload)
         },
-        timeout: 25000
+        timeout: isHighTier ? 48000 : 25000
       }, (res) => {
         let data = '';
         res.on('data', chunk => data += chunk);
@@ -1428,18 +1432,24 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
     });
   }
 
-  const candidateModels = Array.from(new Set([
-    cleanModel,
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-flash-latest',
-    'gemini-flash-lite-latest'
-  ]));
+  let fallbackChain = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+  if (cleanModel === 'gemini-4-neon') {
+    fallbackChain = ['gemini-4-neon', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  } else if (cleanModel === 'gemini-4-argon') {
+    fallbackChain = ['gemini-4-argon', 'gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  } else if (cleanModel === 'gemini-4-carbon') {
+    fallbackChain = ['gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon', 'gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  } else if (cleanModel === 'gemini-3.8-flash' || cleanModel === 'gemini-2.5-pro') {
+    fallbackChain = [cleanModel, 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  }
+  const candidateModels = Array.from(new Set([cleanModel, ...fallbackChain]));
 
   let lastErr = null;
   for (const mdl of candidateModels) {
     try {
-      return await requestGemini(mdl);
+      const out = await requestGemini(mdl);
+      if (metaOut && typeof metaOut === 'object') metaOut.actualModel = mdl;
+      return out;
     } catch (err) {
       lastErr = err;
       // Stop immediately on invalid API key (400 API_KEY_INVALID / 403 PERMISSION_DENIED on key)
@@ -1670,6 +1680,12 @@ function getEffectiveAIConfig(user, requestedModel = null, overrideApiKey = null
   const hasKey = provider === 'local' || provider === 'ollama' || Boolean(apiKey);
   let displayName = 'Smart Local AI (Miễn phí 0đ)';
   if (provider === 'ollama') displayName = `Ollama (${ollamaModel} - 0đ Local)`;
+  else if (model === 'gemini-4-neon') displayName = 'Gemini 4 Neon';
+  else if (model === 'gemini-4-argon') displayName = 'Gemini 4 Argon';
+  else if (model === 'gemini-4-carbon') displayName = 'Gemini 4 Carbon';
+  else if (model === 'gemini-4-hydrogen') displayName = 'Gemini 4 Hydrogen';
+  else if (model === 'gemini-3.8-flash') displayName = 'Gemini 3.8 Flash';
+  else if (model === 'gemini-2.5-pro') displayName = 'Gemini 2.5 Pro';
   else if (model === 'gemini-2.5-flash') displayName = 'Gemini 2.5 Flash (Free)';
   else if (model === 'gemini-1.5-flash') displayName = 'Gemini Flash (Free)';
   else if (model === 'gemini-2.0-flash') displayName = 'Gemini 2.0 Flash (Free)';
@@ -1731,7 +1747,7 @@ async function callUnifiedAI(messages, temperature = 0.4, aiConfig = {}) {
   }
 
   if (provider === 'gemini') {
-    return await callGeminiAPI(messages, temperature, apiKey, model);
+    return await callGeminiAPI(messages, temperature, apiKey, model, aiConfig);
   }
   if (provider === 'groq') {
     return await callGroqAPI(messages, temperature, apiKey, model);
@@ -5729,7 +5745,13 @@ TRẢ VỀ JSON DUY NHẤT: { "meta": { ... }, "answers": { ... } }`
         return sendJSON(res, 400, { ok: false, message: 'Cần điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh để tạo Prompt.' });
       }
 
-      const aiConfig = getEffectiveAIConfig(auth.user, body.model, body.apiKey);
+      // Default Prompt Studio to highest-tier Gemini 4 Neon when Gemini key is available
+      const requestedModel = String(body.model || '').trim() || 'gemini-4-neon';
+      let aiConfig = getEffectiveAIConfig(auth.user, requestedModel, body.apiKey);
+      if (!aiConfig.hasKey && !body.model) {
+        aiConfig = getEffectiveAIConfig(auth.user, null, body.apiKey);
+      }
+      aiConfig.maxOutputTokens = 8192;
       let finalPrompt = '';
       let usedEngine = aiConfig.displayName || 'Smart 10-Part Prompt Engine';
 
@@ -5765,6 +5787,19 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
             { role: 'user', content: usrPrompt }
           ], 0.35, aiConfig);
           const parsed = extractJSON(raw);
+          if (aiConfig.actualModel) {
+            const actualNameMap = {
+              'gemini-4-neon': 'Gemini 4 Neon',
+              'gemini-4-argon': 'Gemini 4 Argon',
+              'gemini-4-carbon': 'Gemini 4 Carbon',
+              'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+              'gemini-3.8-flash': 'Gemini 3.8 Flash',
+              'gemini-2.5-pro': 'Gemini 2.5 Pro',
+              'gemini-2.5-flash': 'Gemini 2.5 Flash',
+              'gemini-2.0-flash': 'Gemini 2.0 Flash'
+            };
+            usedEngine = actualNameMap[aiConfig.actualModel] || aiConfig.actualModel;
+          }
           if (parsed && typeof parsed.prompt === 'string' && parsed.prompt.trim().length > 150) {
             finalPrompt = parsed.prompt.trim();
           } else if (typeof raw === 'string' && raw.trim().length > 150) {

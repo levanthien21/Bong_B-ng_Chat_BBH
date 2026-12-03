@@ -652,6 +652,10 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
                 </div>
                 <select class="select select-xs" id="agent-quick-model-select" style="font-weight: 600; width: 100%;">
                   <optgroup label="🌟 Miễn Phí (Tiết kiệm 100% chi phí)">
+                    <option value="gemini-4-neon">💎 Google Gemini 4 Neon (Cao cấp - Tạo Prompt/Phân tích sâu)</option>
+                    <option value="gemini-4-argon">⚡ Google Gemini 4 Argon (Frontier Reasoning)</option>
+                    <option value="gemini-4-carbon">👑 Google Gemini 4 Carbon (Tối đa)</option>
+                    <option value="gemini-2.5-pro">🧠 Google Gemini 2.5 Pro (Chuyên sâu)</option>
                     <option value="gemini-2.5-flash" selected>🌟 Google Gemini 2.5 Flash (Khuyên dùng - Chuẩn nhất)</option>
                     <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc)</option>
                     <option value="gemini-1.5-flash">🌟 Google Gemini Flash (Tự động chọn bản mới)</option>
@@ -1136,6 +1140,10 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <label class="form-label" style="font-weight: 700;">Chọn Mô hình AI vận hành:</label>
               <select class="select" id="ds-model-select" style="font-weight: 600;">
                 <optgroup label="🌟 Mô hình Miễn Phí (Khuyên dùng để tránh tốn phí)">
+                  <option value="gemini-4-neon">💎 Google Gemini 4 Neon (Cao cấp - Tạo Prompt/Phân tích sâu)</option>
+                  <option value="gemini-4-argon">⚡ Google Gemini 4 Argon (Frontier Reasoning)</option>
+                  <option value="gemini-4-carbon">👑 Google Gemini 4 Carbon (Tối đa)</option>
+                  <option value="gemini-2.5-pro">🧠 Google Gemini 2.5 Pro (Chuyên sâu)</option>
                   <option value="gemini-2.5-flash" selected>🌟 Google Gemini 2.5 Flash (Khuyên dùng - Google AI Studio)</option>
                   <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc - Google AI Studio)</option>
                   <option value="gemini-1.5-flash">🌟 Google Gemini Flash (Tự động chọn bản mới nhất)</option>
@@ -2081,6 +2089,15 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
             </div>
           </div>
 
+          <select id="pb-model-select" class="select select-xs" title="Chọn Model Gemini để tạo System Prompt (Mặc định: Gemini 4 Neon)" style="font-size: 11px; font-weight: 800; color: #4F46E5; border-color: rgba(79,70,229,0.4); background: rgba(79,70,229,0.06); padding: 6px 8px; border-radius: 8px;">
+            <option value="gemini-4-neon" selected>💎 Gemini 4 Neon</option>
+            <option value="gemini-4-argon">⚡ Gemini 4 Argon</option>
+            <option value="gemini-4-carbon">👑 Gemini 4 Carbon</option>
+            <option value="gemini-3.8-flash">🚀 Gemini 3.8 Flash</option>
+            <option value="gemini-2.5-pro">🧠 Gemini 2.5 Pro</option>
+            <option value="gemini-2.5-flash">🌟 Gemini 2.5 Flash</option>
+          </select>
+
           <button type="button" class="btn btn-primary btn-sm" id="btn-pb-generate" style="background: linear-gradient(135deg, #243A73 0%, #4F46E5 100%); border-color: #243A73; font-weight: 800; padding: 8px 16px; font-size: 12.5px; border-radius: 9px; white-space: nowrap;">
             ✨ Tạo Prompt 10 Phần
           </button>
@@ -2176,6 +2193,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=5.1"></script>
+  <script src="/app.js?v=5.2"></script>
 </body>
 </html>
