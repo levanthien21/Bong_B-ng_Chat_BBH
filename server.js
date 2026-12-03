@@ -5448,63 +5448,153 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
   3. Luôn dẫn dắt tự nhiên sang bước tiếp theo trong quy trình tư vấn.`;
     }
 
-    // 1. Load & Parse Survey Google Sheet / CSV into 34 Retion Prompt Builder Fields
+    // 1. Load & Parse Survey Google Sheet / CSV into 34 Retion Prompt Builder Fields (Multi-tab + AI Auto-Extract)
     if (pathname === '/api/prompt-builder/load-sheet' && req.method === 'POST') {
       const body = await parseBody(req);
       const url = String(body.url || '').trim();
       const rawCsv = String(body.csvText || '').trim();
 
+      const fail400 = (msg) => sendJSON(res, 400, { ok: false, success: false, message: msg, error: msg });
+
       try {
-        let csvText = rawCsv;
-        if (!csvText) {
+        let allCsvTexts = [];
+        let sheetTabsScanned = 1;
+
+        if (rawCsv) {
+          allCsvTexts.push(rawCsv);
+        } else {
           if (!url) {
-            return sendJSON(res, 400, { ok: false, success: false, error: 'Vui lòng dán link Google Sheet bảng khảo sát.' });
+            return fail400('Vui lòng dán link Google Sheet bảng khảo sát.');
           }
           const match = url.match(/\/spreadsheets\/(?:d|u\/\d+\/d)\/([a-zA-Z0-9-_]+)/);
           if (!match) {
-            return sendJSON(res, 400, { ok: false, success: false, error: 'Link Google Sheet không hợp lệ. Cần có dạng: https://docs.google.com/spreadsheets/d/.../edit' });
+            return fail400('Link Google Sheet không hợp lệ. Link chuẩn có dạng: https://docs.google.com/spreadsheets/d/.../edit');
           }
           const sheetId = match[1];
           const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
-          const gid = gidMatch ? gidMatch[1] : '0';
-          const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
-          const response = await fetch(exportUrl, {
-            redirect: 'follow',
-            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-          });
-          csvText = await response.text();
-          const contentType = response.headers.get('content-type') || '';
-          if (!response.ok || csvText.includes('accounts.google.com') || (contentType && contentType.includes('text/html'))) {
-            return sendJSON(res, 400, {
-              ok: false,
-              success: false,
-              error: 'Sheet đang ở chế độ riêng tư. Hãy bấm Chia sẻ (Share) -> "Bất kỳ ai có đường liên kết -> Người xem" rồi thử lại!'
+          const primaryGid = gidMatch ? gidMatch[1] : '0';
+
+          const fetchTabCsv = async (gid) => {
+            const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+            const response = await fetch(exportUrl, {
+              redirect: 'follow',
+              headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
             });
+            const text = await response.text();
+            const contentType = response.headers.get('content-type') || '';
+            const isPrivate = !response.ok || text.includes('accounts.google.com') || (contentType && contentType.includes('text/html'));
+            return { ok: !isPrivate, text, status: response.status };
+          };
+
+          const firstTab = await fetchTabCsv(primaryGid);
+          if (!firstTab.ok) {
+            return fail400('Không đọc được Google Sheet (đang ở chế độ riêng tư). Hãy mở Sheet → bấm nút [Chia sẻ] (Share) → chọn "Bất kỳ ai có đường liên kết đều có thể xem" rồi thử lại!');
+          }
+          if (firstTab.text && firstTab.text.trim()) {
+            allCsvTexts.push(firstTab.text);
+          }
+
+          // Check if Sheet has multiple tabs (e.g., Tab 1: Thông tin DN, Tab 2: 25 câu khảo sát)
+          const firstMap = mapSurveyRowsToRetionSchema(parseFullCsvMatrix(firstTab.text));
+          if (firstMap.matchedCount < 10) {
+            try {
+              const htmlRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`, {
+                redirect: 'follow',
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+              });
+              if (htmlRes.ok) {
+                const html = await htmlRes.text();
+                const foundGids = Array.from(new Set([...html.matchAll(/gid[:=]\s*["']?(\d+)["']?/g)].map(m => m[1])))
+                  .filter(g => g !== primaryGid)
+                  .slice(0, 4);
+                for (const extraGid of foundGids) {
+                  const tabRes = await fetchTabCsv(extraGid);
+                  if (tabRes.ok && tabRes.text && tabRes.text.trim()) {
+                    allCsvTexts.push(tabRes.text);
+                    sheetTabsScanned++;
+                  }
+                }
+              }
+            } catch (e) {}
           }
         }
 
-        const rows = parseFullCsvMatrix(csvText);
-        const mapped = mapSurveyRowsToRetionSchema(rows);
-        if (mapped.matchedCount === 0) {
-          return sendJSON(res, 400, {
-            ok: false,
-            success: false,
-            error: `Đã đọc được ${rows.length} dòng nhưng không nhận diện được cột khảo sát chuẩn (Tên DN, Lĩnh vực, Xưng hô, Quy trình...). Hãy kiểm tra đúng tab (gid) của bảng khảo sát!`
+        const mergedMeta = {};
+        const mergedAnswers = {};
+        let totalRows = 0;
+        const combinedRowsText = [];
+
+        allCsvTexts.forEach(csvStr => {
+          const rows = parseFullCsvMatrix(csvStr);
+          totalRows += rows.length;
+          rows.slice(0, 120).forEach(r => {
+            const line = r.filter(Boolean).join(' | ').trim();
+            if (line) combinedRowsText.push(line);
           });
+          const mapped = mapSurveyRowsToRetionSchema(rows);
+          Object.entries(mapped.meta).forEach(([k, v]) => { if (v && !mergedMeta[k]) mergedMeta[k] = v; });
+          Object.entries(mapped.answers).forEach(([k, v]) => { if (v && !mergedAnswers[k]) mergedAnswers[k] = v; });
+        });
+
+        let matchedCount = Object.keys(mergedMeta).length + Object.keys(mergedAnswers).length;
+
+        // Smart AI Auto-Extract: if Sheet uses a custom layout (matchedCount < 4) & AI Key is available, let Gemini map it into the 34 fields!
+        if (matchedCount < 4 && combinedRowsText.length > 0) {
+          const aiConfig = getEffectiveAIConfig(auth.user, body.model, body.apiKey);
+          if (aiConfig.hasKey && aiConfig.provider !== 'local') {
+            try {
+              const aiRaw = await callUnifiedAI([
+                {
+                  role: 'system',
+                  content: `Bạn là bộ trích xuất dữ liệu khảo sát doanh nghiệp từ Google Sheet.
+Hãy đọc nội dung bảng sau và điền thông tin có thật vào đúng các khóa JSON sau (chỉ điền những khóa CÓ thông tin trong bảng, KHÔNG bịa thêm):
+- meta keys: ten_dn, diachi, hotline, taikhoan, website, giohoatdong, slogan, doitra, baohanh
+- answers keys: q1 (Lĩnh vực KD), q2 (Mô hình vận hành), q3 (Kênh triển khai), q4 (Đối tượng KH), q5 (Mục tiêu AI), q6 (Mức độ can thiệp), q7 (Việc AI không làm), q8 (Xưng hô), q9 (Phong cách), q10 (Ngôn ngữ), q11 (Emoji/độ dài), q12 (Câu chào), q13 (Quy trình tư vấn), q14 (Thông tin cần thu), q15 (Điểm bàn giao Handoff), q16 (Khi chưa có TT), q17 (Khách tiêu cực), q18 (Ngoài giờ), q19 (Vùng cấm), q20 (Ràng buộc pháp lý), q21 (Xin SĐT), q22 (USP điểm mạnh), q23 (Cam kết nổi bật), q24 (Follow-up), q25 (Mẫu hội thoại hay)
+
+TRẢ VỀ JSON DUY NHẤT: { "meta": { ... }, "answers": { ... } }`
+                },
+                { role: 'user', content: combinedRowsText.join('\n').slice(0, 12000) }
+              ], 0.1, aiConfig);
+              const parsed = extractJSON(aiRaw);
+              if (parsed && typeof parsed === 'object') {
+                Object.entries(parsed.meta || {}).forEach(([k, v]) => {
+                  if (v && String(v).trim() && !mergedMeta[k]) mergedMeta[k] = String(v).trim();
+                });
+                Object.entries(parsed.answers || {}).forEach(([k, v]) => {
+                  if (v && String(v).trim() && !mergedAnswers[k]) mergedAnswers[k] = String(v).trim();
+                });
+                matchedCount = Object.keys(mergedMeta).length + Object.keys(mergedAnswers).length;
+              }
+            } catch (aiErr) {
+              console.warn('[PROMPT-BUILDER] AI sheet auto-extract notice:', aiErr.message);
+            }
+          }
         }
 
-        addAuditLog(auth.user.name, auth.user.role, `Nạp bảng khảo sát tạo Prompt (${mapped.matchedCount}/34 mục)`);
+        // Last resort: if Sheet has readable rows but custom format and no AI key, put summary into q1 & q13 so user can edit immediately instead of failing 400!
+        if (matchedCount === 0 && combinedRowsText.length > 0) {
+          mergedAnswers.q1 = combinedRowsText.slice(0, 3).join(' — ').slice(0, 300);
+          mergedAnswers.q13 = combinedRowsText.slice(0, 30).join('\n').slice(0, 2500);
+          matchedCount = 2;
+        }
+
+        if (matchedCount === 0) {
+          return fail400('Google Sheet trống hoàn toàn (không có dòng dữ liệu nào). Hãy kiểm tra lại nội dung file Sheet!');
+        }
+
+        addAuditLog(auth.user.name, auth.user.role, `Nạp bảng khảo sát tạo Prompt (${matchedCount}/34 mục từ ${sheetTabsScanned} tab)`);
         return sendJSON(res, 200, {
           ok: true,
           success: true,
-          meta: mapped.meta,
-          answers: mapped.answers,
-          matchedCount: mapped.matchedCount,
-          totalRows: rows.length,
-          message: `Đã tự động điền ${mapped.matchedCount} mục từ Google Sheet!`
+          meta: mergedMeta,
+          answers: mergedAnswers,
+          matchedCount,
+          tabsScanned: sheetTabsScanned,
+          totalRows,
+          message: `✅ Đã đọc ${sheetTabsScanned} tab (${totalRows} dòng) và tự động điền ${matchedCount} mục vào form!`
         });
       } catch (err) {
-        return sendJSON(res, 500, { ok: false, success: false, error: 'Lỗi đọc Google Sheet: ' + err.message });
+        return sendJSON(res, 500, { ok: false, success: false, message: 'Lỗi đọc Google Sheet: ' + err.message, error: 'Lỗi đọc Google Sheet: ' + err.message });
       }
     }
 
