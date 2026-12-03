@@ -9435,12 +9435,105 @@
     formContainer: document.getElementById('pb-form-container'),
     statusMsg: document.getElementById('pb-status-msg'),
     btnGenerate: document.getElementById('btn-pb-generate'),
+    btnGenerateInline: document.getElementById('btn-pb-generate-inline'),
     resultBox: document.getElementById('pb-result-box'),
+    promptStats: document.getElementById('pb-prompt-stats'),
+    emptyReader: document.getElementById('pb-empty-reader'),
+    previewReader: document.getElementById('pb-preview-reader'),
+    btnViewPreview: document.getElementById('btn-pb-view-preview'),
+    btnViewRaw: document.getElementById('btn-pb-view-raw'),
     outputText: document.getElementById('pb-output-text'),
     btnApplyFile2: document.getElementById('btn-pb-apply-file2'),
     btnCopy: document.getElementById('btn-pb-copy'),
     btnDownload: document.getElementById('btn-pb-download')
   };
+
+  let pbReaderMode = 'preview'; // 'preview' | 'raw'
+
+  function pbFormatPromptMarkdownHtml(mdText = '') {
+    const raw = String(mdText || '').trim();
+    if (!raw) return '';
+    const lines = raw.split(/\r?\n/);
+    let html = '';
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        html += '<div style="height:8px;"></div>';
+        return;
+      }
+      const inlineFmt = (s) => escapeHtml(s)
+        .replace(/\*\*(.+?)\*\*/g, '<strong style="color:var(--text-primary);">$1</strong>')
+        .replace(/`([^`]+)`/g, '<code style="background:var(--bg-panel);padding:1px 5px;border-radius:4px;font-size:12px;">$1</code>');
+
+      if (/^#\s+/.test(trimmed)) {
+        html += `<h2 style="font-size:16px;font-weight:900;color:#243A73;margin:4px 0 12px 0;padding-bottom:8px;border-bottom:2px solid rgba(15,169,140,0.35);">${inlineFmt(trimmed.replace(/^#\s+/, ''))}</h2>`;
+      } else if (/^##\s+/.test(trimmed)) {
+        html += `<h3 style="font-size:14px;font-weight:800;color:#0FA98C;margin:16px 0 6px 0;padding:5px 10px;background:rgba(15,169,140,0.08);border-left:3px solid #0FA98C;border-radius:0 6px 6px 0;">${inlineFmt(trimmed.replace(/^##\s+/, ''))}</h3>`;
+      } else if (/^###\s+/.test(trimmed)) {
+        html += `<h4 style="font-size:13px;font-weight:700;color:var(--text-primary);margin:10px 0 4px 0;">${inlineFmt(trimmed.replace(/^###\s+/, ''))}</h4>`;
+      } else if (/^[-*•]\s+/.test(trimmed)) {
+        html += `<div style="padding-left:14px;position:relative;margin:3px 0;"><span style="position:absolute;left:2px;color:#0FA98C;font-weight:900;">•</span>${inlineFmt(trimmed.replace(/^[-*•]\s+/, ''))}</div>`;
+      } else if (/^\d+\.\s+/.test(trimmed)) {
+        const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
+        html += `<div style="padding-left:22px;position:relative;margin:3px 0;"><span style="position:absolute;left:0;color:#243A73;font-weight:800;">${escapeHtml(m[1])}</span>${inlineFmt(m[2])}</div>`;
+      } else {
+        html += `<div style="margin:3px 0;">${inlineFmt(trimmed)}</div>`;
+      }
+    });
+    return html;
+  }
+
+  function pbSyncPromptReader(text = null) {
+    const val = (text !== null ? String(text) : (pbEl.outputText ? pbEl.outputText.value : '')).trim();
+    if (pbEl.outputText && text !== null) pbEl.outputText.value = val;
+
+    const hasPrompt = val.length > 0;
+    if (pbEl.promptStats) {
+      if (hasPrompt) {
+        const linesCount = val.split(/\r?\n/).filter(l => l.trim()).length;
+        pbEl.promptStats.textContent = `${val.length.toLocaleString('vi-VN')} ký tự • ${linesCount} dòng`;
+        pbEl.promptStats.style.background = 'rgba(15,169,140,0.14)';
+        pbEl.promptStats.style.color = '#0FA98C';
+      } else {
+        pbEl.promptStats.textContent = 'Chưa tạo';
+        pbEl.promptStats.style.background = 'var(--bg-panel)';
+        pbEl.promptStats.style.color = 'var(--text-secondary)';
+      }
+    }
+
+    if (pbEl.emptyReader) pbEl.emptyReader.style.display = hasPrompt ? 'none' : 'flex';
+    if (pbEl.previewReader) {
+      if (hasPrompt) pbEl.previewReader.innerHTML = pbFormatPromptMarkdownHtml(val);
+      pbEl.previewReader.style.display = (hasPrompt && pbReaderMode === 'preview') ? 'block' : 'none';
+    }
+    if (pbEl.outputText) {
+      pbEl.outputText.style.display = (hasPrompt && pbReaderMode === 'raw') ? 'block' : 'none';
+    }
+    if (pbEl.btnViewPreview) pbEl.btnViewPreview.classList.toggle('active', pbReaderMode === 'preview');
+    if (pbEl.btnViewRaw) pbEl.btnViewRaw.classList.toggle('active', pbReaderMode === 'raw');
+  }
+
+  if (pbEl.btnViewPreview) {
+    pbEl.btnViewPreview.addEventListener('click', () => {
+      pbReaderMode = 'preview';
+      pbSyncPromptReader();
+    });
+  }
+  if (pbEl.btnViewRaw) {
+    pbEl.btnViewRaw.addEventListener('click', () => {
+      pbReaderMode = 'raw';
+      pbSyncPromptReader();
+    });
+  }
+  if (pbEl.outputText) {
+    pbEl.outputText.addEventListener('input', () => {
+      pbSaveVault();
+      if (pbEl.promptStats) {
+        const v = pbEl.outputText.value.trim();
+        pbEl.promptStats.textContent = `${v.length.toLocaleString('vi-VN')} ký tự`;
+      }
+    });
+  }
 
   function pbSaveVault() {
     if (!pbEl.formContainer) return;
@@ -9470,10 +9563,7 @@
       if (pbEl.sheetUrl && parsed.sheetUrl) pbEl.sheetUrl.value = parsed.sheetUrl;
       if (pbEl.bridgeUrl && parsed.bridgeUrl) pbEl.bridgeUrl.value = parsed.bridgeUrl;
       pbPopulateForm(parsed.meta || {}, parsed.answers || {});
-      if (parsed.output && pbEl.outputText && pbEl.resultBox) {
-        pbEl.outputText.value = parsed.output;
-        pbEl.resultBox.style.display = 'block';
-      }
+      pbSyncPromptReader(parsed.output || '');
     } catch (e) {}
   }
 
@@ -9689,8 +9779,7 @@
         pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => { inp.value = ''; });
       }
       if (pbEl.sheetUrl) pbEl.sheetUrl.value = '';
-      if (pbEl.outputText) pbEl.outputText.value = '';
-      if (pbEl.resultBox) pbEl.resultBox.style.display = 'none';
+      pbSyncPromptReader('');
       pbUpdateProgress();
       pbSaveVault();
       showToast('Đã xóa trắng form tạo Prompt.', 'info');
@@ -9833,42 +9922,58 @@
     });
   }
 
-  if (pbEl.btnGenerate) {
-    pbEl.btnGenerate.addEventListener('click', async () => {
-      const data = pbGatherData();
-      if (!data.meta.ten_dn && !data.answers.q1) {
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = '<span style="color:var(--danger);">⚠️ Cần điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b>.</span>';
-        showToast('Vui lòng điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh.', 'warning');
-        return;
-      }
+  async function pbTriggerGenerate() {
+    const data = pbGatherData();
+    if (!data.meta.ten_dn && !data.answers.q1) {
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = '<span style="color:var(--danger);">⚠️ Cần điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b>.</span>';
+      showToast('Vui lòng điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh.', 'warning');
+      return;
+    }
+    if (pbEl.btnGenerate) {
       pbEl.btnGenerate.disabled = true;
-      pbEl.btnGenerate.textContent = '⏳ Đang tạo System Prompt...';
-      if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ AI đang tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...';
-      try {
-        const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers });
-        if (pbEl.outputText) pbEl.outputText.value = res.prompt || '';
-        if (pbEl.resultBox) {
-          pbEl.resultBox.style.display = 'block';
-          pbEl.resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        pbSaveVault();
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Kiểm tra, sao chép hoặc bấm <b>Áp dụng ngay vào File 2</b>.`;
-        showToast(res.message || '✨ Đã tạo System Prompt chuẩn 10 phần thành công!', 'success');
-      } catch (err) {
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
-        showToast(err.message, 'error');
-      } finally {
+      pbEl.btnGenerate.textContent = '⏳ Đang tạo Prompt...';
+    }
+    if (pbEl.btnGenerateInline) {
+      pbEl.btnGenerateInline.disabled = true;
+      pbEl.btnGenerateInline.textContent = '⏳ Đang tạo Prompt...';
+    }
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ AI đang tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...';
+    try {
+      const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers });
+      pbReaderMode = 'preview';
+      pbSyncPromptReader(res.prompt || '');
+      pbSaveVault();
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Đọc duyệt ngay ở khung bên phải rồi bấm <b>📋 Copy Prompt</b> hoặc <b>💾 Lưu vào File 2</b>.`;
+      showToast(res.message || '✨ Đã tạo System Prompt chuẩn 10 phần thành công!', 'success');
+    } catch (err) {
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
+      showToast(err.message, 'error');
+    } finally {
+      if (pbEl.btnGenerate) {
         pbEl.btnGenerate.disabled = false;
-        pbEl.btnGenerate.textContent = '✨ Tạo System Prompt 10 Phần';
+        pbEl.btnGenerate.textContent = '✨ Tạo Prompt 10 Phần';
       }
-    });
+      if (pbEl.btnGenerateInline) {
+        pbEl.btnGenerateInline.disabled = false;
+        pbEl.btnGenerateInline.textContent = '✨ Tạo System Prompt Ngay';
+      }
+    }
   }
+
+  if (pbEl.btnGenerate) pbEl.btnGenerate.addEventListener('click', pbTriggerGenerate);
+  if (pbEl.btnGenerateInline) pbEl.btnGenerateInline.addEventListener('click', pbTriggerGenerate);
 
   if (pbEl.btnCopy) {
     pbEl.btnCopy.addEventListener('click', () => {
-      const txt = pbEl.outputText ? pbEl.outputText.value : '';
-      if (!txt) return;
-      copyTextToClipboard(txt, '📋 Đã sao chép toàn bộ System Prompt 10 phần!');
+      const txt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
+      if (!txt) {
+        showToast('Chưa có Prompt để sao chép! Hãy bấm "✨ Tạo Prompt 10 Phần" trước.', 'warning');
+        return;
+      }
+      copyTextToClipboard(txt, '📋 Đã copy toàn bộ System Prompt 10 phần!');
+      const orig = pbEl.btnCopy.textContent;
+      pbEl.btnCopy.textContent = '✅ Đã Copy!';
+      setTimeout(() => { pbEl.btnCopy.textContent = orig; }, 1600);
     });
   }
 
