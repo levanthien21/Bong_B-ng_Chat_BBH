@@ -9481,8 +9481,8 @@
 
       if (/^#\s+/.test(trimmed)) {
         html += `<h2 style="font-size:16px;font-weight:900;color:#243A73;margin:4px 0 12px 0;padding-bottom:8px;border-bottom:2px solid rgba(15,169,140,0.35);">${inlineFmt(trimmed.replace(/^#\s+/, ''))}</h2>`;
-      } else if (/^##\s+/.test(trimmed)) {
-        html += `<h3 style="font-size:14px;font-weight:800;color:#0FA98C;margin:16px 0 6px 0;padding:5px 10px;background:rgba(15,169,140,0.08);border-left:3px solid #0FA98C;border-radius:0 6px 6px 0;">${inlineFmt(trimmed.replace(/^##\s+/, ''))}</h3>`;
+      } else if (/^##\s+/.test(trimmed) || /^\d{1,2}\s*·\s+/.test(trimmed)) {
+        html += `<h3 style="font-size:14px;font-weight:800;color:#0FA98C;margin:16px 0 6px 0;padding:6px 11px;background:rgba(15,169,140,0.08);border-left:3px solid #0FA98C;border-radius:0 6px 6px 0;">${inlineFmt(trimmed.replace(/^##\s+/, ''))}</h3>`;
       } else if (/^###\s+/.test(trimmed)) {
         html += `<h4 style="font-size:13px;font-weight:700;color:var(--text-primary);margin:10px 0 4px 0;">${inlineFmt(trimmed.replace(/^###\s+/, ''))}</h4>`;
       } else if (/^[-*•]\s+/.test(trimmed)) {
@@ -9952,21 +9952,21 @@
       pbEl.btnGenerateInline.textContent = '⏳ Đang tạo Prompt...';
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
-    if (pbEl.statusMsg) pbEl.statusMsg.textContent = `⏳ Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...`;
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = `⏳ Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 12 phần...`;
     try {
       const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers, model: selectedPbModel });
       pbReaderMode = 'preview';
       pbSyncPromptReader(res.prompt || '');
       pbSaveVault();
       if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Đọc duyệt ngay ở khung bên phải rồi bấm <b>📋 Copy Prompt</b> hoặc <b>💾 Lưu vào File 2</b>.`;
-      showToast(res.message || '✨ Đã tạo System Prompt chuẩn 10 phần thành công!', 'success');
+      showToast(res.message || '✨ Đã tạo System Prompt chuẩn 12 phần thành công!', 'success');
     } catch (err) {
       if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
       showToast(err.message, 'error');
     } finally {
       if (pbEl.btnGenerate) {
         pbEl.btnGenerate.disabled = false;
-        pbEl.btnGenerate.textContent = '✨ Tạo Prompt 10 Phần';
+        pbEl.btnGenerate.textContent = '✨ Tạo Prompt 12 Phần';
       }
       if (pbEl.btnGenerateInline) {
         pbEl.btnGenerateInline.disabled = false;
@@ -9982,10 +9982,10 @@
     pbEl.btnCopy.addEventListener('click', () => {
       const txt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
       if (!txt) {
-        showToast('Chưa có Prompt để sao chép! Hãy bấm "✨ Tạo Prompt 10 Phần" trước.', 'warning');
+        showToast('Chưa có Prompt để sao chép! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
         return;
       }
-      copyTextToClipboard(txt, '📋 Đã copy toàn bộ System Prompt 10 phần!');
+      copyTextToClipboard(txt, '📋 Đã copy toàn bộ System Prompt 12 phần!');
       const orig = pbEl.btnCopy.textContent;
       pbEl.btnCopy.textContent = '✅ Đã Copy!';
       setTimeout(() => { pbEl.btnCopy.textContent = orig; }, 1600);
