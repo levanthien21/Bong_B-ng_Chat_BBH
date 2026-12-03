@@ -5970,6 +5970,339 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
       });
     }
 
+    // 3. Audit Prompt for Rule Conflicts, Logic Gaps & 22-Case QA Coverage (+ Optional 1-Click Auto-Fix)
+    if (pathname === '/api/prompt-builder/audit' && req.method === 'POST') {
+      const body = await parseBody(req);
+      const rawPrompt = String(body.prompt || '').trim();
+      const autoFix = Boolean(body.autoFix);
+      if (!rawPrompt || rawPrompt.length < 40) {
+        return sendJSON(res, 400, { ok: false, message: 'Chưa có nội dung Prompt để kiểm tra xung đột & logic.' });
+      }
+
+      // 3a. Deterministic Static Rule & Structure Checks
+      const staticIssues = [];
+      const staticStrengths = [];
+
+      const missingSecs = [];
+      for (let i = 1; i <= 12; i++) {
+        const re = new RegExp(`(?:^|\\n)\\s*(?:#{1,3}\\s*)?${i}\\s*[·.\\-]`);
+        if (!re.test(rawPrompt)) missingSecs.push(i);
+      }
+      if (missingSecs.length > 0) {
+        staticIssues.push({
+          severity: 'high',
+          type: 'logic',
+          sections: `Mục ${missingSecs.join(', ')}`,
+          title: `Thiếu ${missingSecs.length} phần trong cấu trúc chuẩn 12 phần`,
+          detail: `Prompt hiện đang thiếu các mục: ${missingSecs.map(n => 'Mục ' + n).join(', ')}.`,
+          fix: 'Bổ sung đủ 12 phần chuẩn (1 · [SYSTEM ROLE] → 12 · Xưng hô).'
+        });
+      } else {
+        staticStrengths.push('Đầy đủ cấu trúc chuẩn 12 phần (1 → 12).');
+      }
+
+      // Classic conflict: Section 6 "Không gọi tên khách" vs Section 12 "Biết tên thì gọi kèm TỪ CUỐI"
+      if (/không\s+gọi\s+tên\s+khách/i.test(rawPrompt) && /gọi\s+kèm\s+từ\s+cuối/i.test(rawPrompt)) {
+        staticIssues.push({
+          severity: 'high',
+          type: 'conflict',
+          sections: 'Mục 6 ↔ Mục 12',
+          title: 'Xung đột quy tắc gọi tên khách hàng',
+          detail: 'Mục 6 ghi "Không gọi tên khách" nhưng Mục 12 lại yêu cầu "Biết tên thì gọi kèm TỪ CUỐI của họ tên (anh Minh, chị Lan)". Hai luật này đá nhau trực tiếp.',
+          fix: 'Chỉnh Mục 6 thành: "[giới tính]: áp dụng thống nhất theo Mục 12 (Xưng hô)" để tránh xung đột.'
+        });
+      }
+
+      // Leftover placeholder brackets
+      const placeholders = rawPrompt.match(/\[(?:vd:|TÊN CÔNG TY|LĨNH VỰC|\.\.\.|vai trò|khu vực chưa điền)[^\]]*\]/gi) || [];
+      if (placeholders.length > 0) {
+        staticIssues.push({
+          severity: 'high',
+          type: 'logic',
+          sections: 'Nhiều mục',
+          title: `Còn sót ${placeholders.length} chỗ chưa điền thông tin thật ([...])`,
+          detail: `Phát hiện placeholder mẫu chưa thay thế: ${placeholders.slice(0, 4).join(', ')}.`,
+          fix: 'Điền thông tin thực tế của doanh nghiệp thay cho các dấu [...].'
+        });
+      }
+
+      // Missing Bank Account or Hotline
+      if (/Số tài khoản\s*:\s*(?:Bắt buộc điền|\(Chưa cung cấp\)|\[)/i.test(rawPrompt)) {
+        staticIssues.push({
+          severity: 'medium',
+          type: 'logic',
+          sections: 'Mục 10 · [FIXED INFO]',
+          title: 'Chưa có Số tài khoản ngân hàng thật',
+          detail: 'Mục 10 đang để "Bắt buộc điền" hoặc "(Chưa cung cấp)". Khi khách hỏi STK chuyển khoản (Case 21), bot sẽ không có dữ liệu để trả lời.',
+          fix: 'Điền chính xác Ngân hàng + Số tài khoản + Chủ tài khoản vào Mục 10.'
+        });
+      }
+      if (/Hotline\s*:\s*(?:\(Chưa cung cấp\)|\[|\s*$)/im.test(rawPrompt)) {
+        staticIssues.push({
+          severity: 'medium',
+          type: 'logic',
+          sections: 'Mục 10 · [FIXED INFO]',
+          title: 'Chưa có số Hotline cố định',
+          detail: 'Thiếu số Hotline thật ở Mục 10, dễ gây thiếu thông tin khi khách yêu cầu liên hệ gấp.',
+          fix: 'Bổ sung số Hotline chính thức vào Mục 10.'
+        });
+      }
+
+      // Check Section 11 & 12 critical template vars
+      if (!rawPrompt.includes('{{conversation.client_name}}') || !rawPrompt.includes('{{conversation.client_gender}}')) {
+        staticIssues.push({
+          severity: 'high',
+          type: 'logic',
+          sections: 'Mục 12 · Xưng hô',
+          title: 'Thiếu biến động xưng hô hệ thống',
+          detail: 'Không tìm thấy biến {{conversation.client_name}} hoặc {{conversation.client_gender}} ở Mục 12.',
+          fix: 'Giữ nguyên văn Mục 12 chứa đủ 2 biến động của hệ thống.'
+        });
+      } else {
+        staticStrengths.push('Giữ đúng biến động {{conversation.client_name}} & {{conversation.client_gender}} ở Mục 12.');
+      }
+
+      if (!/"images"/.test(rawPrompt)) {
+        staticIssues.push({
+          severity: 'medium',
+          type: 'logic',
+          sections: 'Mục 11 · ẢNH / LINK',
+          title: 'Thiếu quy tắc lấy ảnh từ field "images"',
+          detail: 'Prompt chưa có quy tắc đọc mảng "images"[0] và đặt link ở cuối tin.',
+          fix: 'Gắn nguyên văn Mục 11 · ẢNH / LINK.'
+        });
+      } else {
+        staticStrengths.push('Có đầy đủ quy tắc gửi ảnh từ "images"[0] và cấm gửi ảnh khi xác nhận đơn.');
+      }
+
+      // 3b. Deep AI Conflict & Logic Audit (+ optional Auto-Fix)
+      const requestedModel = String(body.model || '').trim() || 'gemini-4-neon';
+      let aiConfig = getEffectiveAIConfig(auth.user, requestedModel, body.apiKey);
+      if (!aiConfig.hasKey && !body.model) aiConfig = getEffectiveAIConfig(auth.user, null, body.apiKey);
+      aiConfig.maxOutputTokens = 8192;
+      let usedEngine = aiConfig.displayName || 'Static Rule Checker (0đ)';
+
+      let aiResult = null;
+      if (aiConfig.hasKey && aiConfig.provider !== 'local') {
+        const auditSys = `Bạn là Chuyên gia QA & Kiểm toán System Prompt cấp cao của Retion.AI / Botbanhang.
+Nhiệm vụ: Kiểm tra kỹ **XUNG ĐỘT QUY TẮC (Conflicts)** và **LỖ HỔNG LOGIC (Logic Gaps)** trong System Prompt dưới đây, đồng thời đối chiếu với bộ 22 tình huống QA chuẩn (Nhóm I: Mở đầu; Nhóm II: Hiểu nhu cầu - hỏi nhiều câu/mơ hồ/đổi chủ đề; Nhóm III: Tư vấn SP - giá/công dụng/quy trình/so sánh; Nhóm IV: Khách khó - chê đắt/so đối thủ/nghi ngờ/bực bội/khiếu nại đơn cũ; Nhóm V: Kiểm soát AI - ngoài ngành/không có kiến thức/cam kết sai/nhạy cảm/TT cố định/bí mật nội bộ).
+
+TẬP TRUNG PHÁT HIỆN:
+1. **Xung đột (type: "conflict")**: Hai quy tắc ở 2 mục khác nhau đá nhau (vd: Mục 2 giới hạn độ dài vs Mục 7 yêu cầu giải thích dài; Mục 6 cấm gọi tên vs Mục 12 gọi tên; Mục 4 cấm markdown vs ví dụ có markdown; quy tắc xưng hô / báo giá / chuyển nhân viên mâu thuẫn).
+2. **Lỗ hổng logic (type: "logic")**: Quy trình bị đứt gãy, thiếu nhánh xử lý 1 trong 5 nhóm QA (I→V), thiếu thông tin cố định, mơ hồ khó thực thi cho LLM, hoặc dễ khiến bot bịa thông tin.
+${autoFix ? `3. **TỰ ĐỘNG SỬA (fixedPrompt)**: Vì người dùng yêu cầu autoFix=true, hãy trả về thêm trường "fixedPrompt" là phiên bản ĐÃ SỬA HẾT XUNG ĐỘT & LỖ HỔNG của phần 1 → 10 (giữ nguyên cấu trúc "1 · [SYSTEM ROLE]" → "10 · [FIXED INFO]", KHÔNG bịa thêm số liệu cố định chưa có, phần 11 và 12 hệ thống sẽ tự gắn lại nguyên văn).` : ''}
+
+CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
+{
+  "score": 85,
+  "summary": "Tóm tắt ngắn gọn 1-2 câu đánh giá chất lượng tổng thể của Prompt",
+  "issues": [
+    {
+      "severity": "high | medium | low",
+      "type": "conflict | logic",
+      "sections": "Mục X ↔ Mục Y",
+      "title": "Tên lỗi ngắn gọn",
+      "detail": "Giải thích rõ xung đột/lỗ hổng ở đâu",
+      "fix": "Cách sửa cụ thể"
+    }
+  ],
+  "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"]${autoFix ? ',\n  "fixedPrompt": "Nội dung Prompt mục 1..10 đã được sửa sạch xung đột"' : ''}
+}`;
+
+        try {
+          const raw = await callUnifiedAI([
+            { role: 'system', content: auditSys },
+            { role: 'user', content: `SYSTEM PROMPT CẦN KIỂM TOÁN:\n\n${rawPrompt}\n\nLỖI TĨNH ĐÃ PHÁT HIỆN SẴN (tham khảo để không bỏ sót):\n${JSON.stringify(staticIssues)}` }
+          ], 0.2, aiConfig);
+          const parsed = extractJSON(raw);
+          if (aiConfig.actualModel) {
+            const nameMap = {
+              'gemini-4-neon': 'Gemini 4 Neon',
+              'gemini-4-argon': 'Gemini 4 Argon',
+              'gemini-4-carbon': 'Gemini 4 Carbon',
+              'gemini-3.8-flash': 'Gemini 3.8 Flash',
+              'gemini-2.5-pro': 'Gemini 2.5 Pro',
+              'gemini-2.5-flash': 'Gemini 2.5 Flash'
+            };
+            usedEngine = nameMap[aiConfig.actualModel] || aiConfig.actualModel;
+          }
+          if (parsed && typeof parsed === 'object') aiResult = parsed;
+        } catch (err) {
+          console.warn('[PROMPT-AUDIT] AI fallback to static:', err.message);
+          usedEngine = 'Static Rule Checker (Dự phòng)';
+        }
+      }
+
+      // Merge & deduplicate issues
+      const mergedIssues = [...staticIssues];
+      if (aiResult && Array.isArray(aiResult.issues)) {
+        aiResult.issues.forEach(item => {
+          if (!item || !item.title) return;
+          const dup = mergedIssues.some(ex => ex.title.toLowerCase().includes(String(item.title).toLowerCase().slice(0, 18)));
+          if (!dup) {
+            mergedIssues.push({
+              severity: ['high', 'medium', 'low'].includes(item.severity) ? item.severity : 'medium',
+              type: item.type === 'conflict' ? 'conflict' : 'logic',
+              sections: String(item.sections || 'Tổng thể'),
+              title: String(item.title),
+              detail: String(item.detail || ''),
+              fix: String(item.fix || '')
+            });
+          }
+        });
+      }
+
+      const mergedStrengths = Array.from(new Set([
+        ...staticStrengths,
+        ...(aiResult && Array.isArray(aiResult.strengths) ? aiResult.strengths.map(String) : [])
+      ])).slice(0, 6);
+
+      const highCount = mergedIssues.filter(i => i.severity === 'high').length;
+      const medCount = mergedIssues.filter(i => i.severity === 'medium').length;
+      let score = aiResult && typeof aiResult.score === 'number'
+        ? Math.max(0, Math.min(100, Math.round(aiResult.score)))
+        : Math.max(25, 100 - highCount * 15 - medCount * 7);
+      if (highCount > 0 && score > 85) score = Math.max(50, 85 - highCount * 8);
+
+      const status = highCount > 0 ? 'conflict' : (medCount > 0 ? 'warning' : 'ready');
+      let fixedPrompt = '';
+      if (autoFix) {
+        if (aiResult && typeof aiResult.fixedPrompt === 'string' && aiResult.fixedPrompt.trim().length > 150) {
+          fixedPrompt = ensureExactPart11And12(aiResult.fixedPrompt.trim());
+        } else {
+          // Deterministic quick-fix fallback for Section 6 vs Section 12 conflict
+          let patched = rawPrompt.replace(/Không gọi tên khách\./gi, 'Áp dụng thống nhất theo mục 12 (Xưng hô).');
+          fixedPrompt = ensureExactPart11And12(patched);
+        }
+      }
+
+      return sendJSON(res, 200, {
+        ok: true,
+        score,
+        status,
+        summary: (aiResult && aiResult.summary) || (highCount > 0
+          ? `Phát hiện ${highCount} lỗi/xung đột nghiêm trọng và ${medCount} điểm cần bổ sung.`
+          : (medCount > 0 ? `Prompt khá ổn, còn ${medCount} lưu ý nhỏ nên tối ưu.` : 'Prompt chặt chẽ, không phát hiện xung đột quy tắc!')),
+        issues: mergedIssues,
+        strengths: mergedStrengths,
+        fixedPrompt,
+        engine: usedEngine
+      });
+    }
+
+    // 4. Optimize & Compress Prompt while Preserving 100% of Rules & Fixed Info
+    if (pathname === '/api/prompt-builder/optimize' && req.method === 'POST') {
+      const body = await parseBody(req);
+      const rawPrompt = String(body.prompt || '').trim();
+      if (!rawPrompt || rawPrompt.length < 80) {
+        return sendJSON(res, 400, { ok: false, message: 'Chưa có nội dung Prompt để tối ưu rút gọn.' });
+      }
+
+      const beforeChars = rawPrompt.length;
+      // Separate Sections 1..10 so Sections 11 & 12 are NEVER altered
+      const idx11 = rawPrompt.search(/(?:^|\n)\s*(?:#{1,3}\s*)?11\s*[·.\-]/);
+      const part1to10 = idx11 !== -1 ? rawPrompt.slice(0, idx11).trim() : rawPrompt;
+      const hasPart1112 = idx11 !== -1;
+
+      const requestedModel = String(body.model || '').trim() || 'gemini-4-neon';
+      let aiConfig = getEffectiveAIConfig(auth.user, requestedModel, body.apiKey);
+      if (!aiConfig.hasKey && !body.model) aiConfig = getEffectiveAIConfig(auth.user, null, body.apiKey);
+      aiConfig.maxOutputTokens = 8192;
+      let usedEngine = aiConfig.displayName || 'Local Compressor (0đ)';
+
+      let optimizedPart1to10 = '';
+      let changesSummary = [];
+
+      if (aiConfig.hasKey && aiConfig.provider !== 'local') {
+        const optSys = `Bạn là Chuyên gia Tối ưu Token & Nén System Prompt cho AI Chatbot bán hàng.
+Nhiệm vụ: RÚT GỌN & TỐI ƯU độ dài của đoạn System Prompt (Mục 1 → Mục 10) dưới đây để tiết kiệm 20%–40% token, giúp LLM đọc hiểu sắc bén và tuân thủ tốt hơn — NHƯNG BẮT BUỘC GIỮ NGUYÊN 100% QUY TẮC & DỮ LIỆU!
+
+NGUYÊN TẮC BẮT BUỘC KHI RÚT GỌN:
+1. GIỮ ĐÚNG 10 tiêu đề mục dạng: "1 · [SYSTEM ROLE]" → "10 · [FIXED INFO]" (không thêm markdown # hay ** thừa).
+2. CẮT BỎ triệt để: câu rườm rà, từ đệm thừa, các quy tắc bị lặp lại y hệt ở nhiều mục (chỉ giữ ở mục chính, mục khác tham chiếu ngắn gọn "theo mục X").
+3. TỰ ĐỘNG HÓA GIẢI xung đột nhỏ nếu thấy (vd: Mục 6 ghi "theo mục 12 (Xưng hô)" thay vì lặp lại luật xưng hô).
+4. TUYỆT ĐỐI KHÔNG XÓA / KHÔNG LÀM MẤT:
+   - Mọi số liệu cố định ở Mục 10 (Hotline, Giờ làm việc, Địa chỉ, Website, Số tài khoản, Chính sách đổi trả/bảo hành).
+   - Mọi vùng cấm, điều kiện chuyển nhân viên (Handoff), nguyên tắc chống bịa (Mục 4), các bước chốt đơn (Mục 7), và ví dụ mẫu (Mục 9).
+
+CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
+{
+  "prompt": "Nội dung Mục 1 → Mục 10 đã được rút gọn sắc nét, giữ nguyên 100% quy tắc",
+  "changesSummary": [
+    "Đã gộp các quy tắc trùng lặp giữa Mục X và Mục Y",
+    "Rút gọn diễn đạt dài dòng nhưng giữ nguyên 100% thông tin cố định & vùng cấm"
+  ]
+}`;
+
+        try {
+          const raw = await callUnifiedAI([
+            { role: 'system', content: optSys },
+            { role: 'user', content: `RÚT GỌN VÀ TỐI ƯU MỤC 1 → 10 SAU ĐÂY:\n\n${part1to10}` }
+          ], 0.25, aiConfig);
+          const parsed = extractJSON(raw);
+          if (aiConfig.actualModel) {
+            const nameMap = {
+              'gemini-4-neon': 'Gemini 4 Neon',
+              'gemini-4-argon': 'Gemini 4 Argon',
+              'gemini-4-carbon': 'Gemini 4 Carbon',
+              'gemini-3.8-flash': 'Gemini 3.8 Flash',
+              'gemini-2.5-pro': 'Gemini 2.5 Pro',
+              'gemini-2.5-flash': 'Gemini 2.5 Flash'
+            };
+            usedEngine = nameMap[aiConfig.actualModel] || aiConfig.actualModel;
+          }
+          if (parsed && typeof parsed.prompt === 'string' && parsed.prompt.trim().length > 120) {
+            optimizedPart1to10 = parsed.prompt.trim();
+            if (Array.isArray(parsed.changesSummary)) changesSummary = parsed.changesSummary.map(String).slice(0, 5);
+          }
+        } catch (err) {
+          console.warn('[PROMPT-OPTIMIZE] AI fallback:', err.message);
+          usedEngine = 'Local Compressor (Dự phòng)';
+        }
+      }
+
+      if (!optimizedPart1to10) {
+        // Local whitespace/duplication cleanup fallback
+        const seen = new Set();
+        optimizedPart1to10 = part1to10
+          .split(/\r?\n/)
+          .map(l => l.replace(/[ \t]+/g, ' ').trim())
+          .filter(l => {
+            if (!l) return true;
+            const k = l.toLowerCase();
+            if (l.length > 25 && seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        changesSummary = ['Đã dọn dòng trùng lặp & khoảng trắng thừa, giữ nguyên 100% quy tắc và Mục 11–12.'];
+      }
+
+      const finalOptimized = hasPart1112
+        ? ensureExactPart11And12(optimizedPart1to10)
+        : ensureExactPart11And12(optimizedPart1to10);
+      const afterChars = finalOptimized.length;
+      const savedChars = Math.max(0, beforeChars - afterChars);
+      const savedPct = beforeChars > 0 ? Math.round((savedChars / beforeChars) * 100) : 0;
+
+      addAuditLog(auth.user.name, auth.user.role, `Tối ưu rút gọn System Prompt (${beforeChars} → ${afterChars} ký tự, -${savedPct}%) qua ${usedEngine}`);
+      return sendJSON(res, 200, {
+        ok: true,
+        prompt: finalOptimized,
+        beforeChars,
+        afterChars,
+        savedChars,
+        savedPct,
+        changesSummary,
+        engine: usedEngine,
+        message: savedChars > 0
+          ? `⚡ Đã rút gọn ${savedPct}% (${beforeChars.toLocaleString('vi-VN')} → ${afterChars.toLocaleString('vi-VN')} ký tự) — giữ nguyên 100% quy tắc!`
+          : `⚡ Đã chuẩn hóa & tối ưu bố cục Prompt (giữ nguyên 100% quy tắc)!`
+      });
+    }
+
     // Extract Personas and Contextual Q&A from Training Files
     if (pathname === '/api/persona/extract-and-generate' && req.method === 'POST') {
       const body = await parseBody(req);

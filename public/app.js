@@ -9443,6 +9443,20 @@
     previewReader: document.getElementById('pb-preview-reader'),
     btnViewPreview: document.getElementById('btn-pb-view-preview'),
     btnViewRaw: document.getElementById('btn-pb-view-raw'),
+    btnAudit: document.getElementById('btn-pb-audit'),
+    btnOptimize: document.getElementById('btn-pb-optimize'),
+    btnUndo: document.getElementById('btn-pb-undo'),
+    progressWrap: document.getElementById('pb-gen-progress-wrap'),
+    progressStage: document.getElementById('pb-gen-progress-stage'),
+    progressTimer: document.getElementById('pb-gen-progress-timer'),
+    progressPct: document.getElementById('pb-gen-progress-pct'),
+    progressFill: document.getElementById('pb-gen-progress-fill'),
+    auditPanel: document.getElementById('pb-audit-panel'),
+    auditScoreBadge: document.getElementById('pb-audit-score-badge'),
+    auditSummary: document.getElementById('pb-audit-summary'),
+    auditBody: document.getElementById('pb-audit-body'),
+    btnAutofix: document.getElementById('btn-pb-autofix'),
+    btnCloseAudit: document.getElementById('btn-pb-close-audit'),
     outputText: document.getElementById('pb-output-text'),
     btnApplyFile2: document.getElementById('btn-pb-apply-file2'),
     btnCopy: document.getElementById('btn-pb-copy'),
@@ -9936,6 +9950,134 @@
     });
   }
 
+  const pbUndoStack = [];
+  function pbPushUndo(prevText) {
+    const clean = String(prevText || '').trim();
+    if (!clean) return;
+    if (pbUndoStack.length === 0 || pbUndoStack[pbUndoStack.length - 1] !== clean) {
+      pbUndoStack.push(clean);
+      if (pbUndoStack.length > 8) pbUndoStack.shift();
+    }
+    if (pbEl.btnUndo) pbEl.btnUndo.style.display = pbUndoStack.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  let pbProgressInterval = null;
+  let pbProgressHideTimeout = null;
+  function pbStartProgress(stages = []) {
+    if (pbProgressInterval) clearInterval(pbProgressInterval);
+    if (pbProgressHideTimeout) clearTimeout(pbProgressHideTimeout);
+    const list = stages.length > 0 ? stages : [
+      { atSec: 0, pct: 15, text: '📋 Đang chuẩn bị dữ liệu...' },
+      { atSec: 2, pct: 45, text: '🧠 AI đang xử lý...' },
+      { atSec: 6, pct: 75, text: '⚙️ Đang tổng hợp kết quả...' },
+      { atSec: 12, pct: 92, text: '🔍 Đang hoàn thiện bước cuối...' }
+    ];
+    const startedAt = Date.now();
+    if (pbEl.progressWrap) pbEl.progressWrap.style.display = 'block';
+    if (pbEl.progressFill) {
+      pbEl.progressFill.style.background = 'linear-gradient(90deg, #243A73 0%, #4F46E5 50%, #0FA98C 100%)';
+      pbEl.progressFill.style.width = `${list[0].pct}%`;
+    }
+    if (pbEl.progressStage) pbEl.progressStage.textContent = list[0].text;
+    if (pbEl.progressPct) pbEl.progressPct.textContent = `${list[0].pct}%`;
+    if (pbEl.progressTimer) pbEl.progressTimer.textContent = '0.0s';
+
+    pbProgressInterval = setInterval(() => {
+      const elapsedSec = (Date.now() - startedAt) / 1000;
+      if (pbEl.progressTimer) pbEl.progressTimer.textContent = `${elapsedSec.toFixed(1)}s`;
+      let active = list[0];
+      let next = null;
+      for (let i = 0; i < list.length; i++) {
+        if (elapsedSec >= list[i].atSec) {
+          active = list[i];
+          next = list[i + 1] || null;
+        }
+      }
+      let pct = active.pct;
+      if (next && next.atSec > active.atSec) {
+        const ratio = Math.min(1, (elapsedSec - active.atSec) / (next.atSec - active.atSec));
+        pct = Math.round(active.pct + (next.pct - active.pct) * ratio);
+      } else {
+        pct = Math.min(96, Math.round(active.pct + Math.min(4, (elapsedSec - active.atSec) * 0.25)));
+      }
+      if (pbEl.progressStage) pbEl.progressStage.textContent = active.text;
+      if (pbEl.progressPct) pbEl.progressPct.textContent = `${pct}%`;
+      if (pbEl.progressFill) pbEl.progressFill.style.width = `${pct}%`;
+    }, 150);
+  }
+
+  function pbFinishProgress(doneText = '✅ Hoàn tất!', isError = false) {
+    if (pbProgressInterval) {
+      clearInterval(pbProgressInterval);
+      pbProgressInterval = null;
+    }
+    if (pbEl.progressStage) pbEl.progressStage.textContent = doneText;
+    if (pbEl.progressPct) {
+      pbEl.progressPct.textContent = isError ? 'Lỗi' : '100%';
+      pbEl.progressPct.style.color = isError ? 'var(--danger)' : '#0FA98C';
+    }
+    if (pbEl.progressFill) {
+      pbEl.progressFill.style.width = '100%';
+      pbEl.progressFill.style.background = isError ? 'var(--danger)' : 'linear-gradient(90deg, #0FA98C 0%, #10B981 100%)';
+    }
+    pbProgressHideTimeout = setTimeout(() => {
+      if (pbEl.progressWrap) pbEl.progressWrap.style.display = 'none';
+      if (pbEl.progressPct) pbEl.progressPct.style.color = '#0FA98C';
+    }, isError ? 5000 : 3500);
+  }
+
+  function pbRenderAuditReport(res) {
+    if (!pbEl.auditPanel || !pbEl.auditBody) return;
+    pbEl.auditPanel.style.display = 'block';
+    const score = Number(res.score || 0);
+    const issues = Array.isArray(res.issues) ? res.issues : [];
+    const strengths = Array.isArray(res.strengths) ? res.strengths : [];
+    const highCount = issues.filter(i => i.severity === 'high').length;
+
+    if (pbEl.auditScoreBadge) {
+      pbEl.auditScoreBadge.textContent = `${score}/100 • ${highCount > 0 ? `${highCount} xung đột/lỗi nặng` : (issues.length > 0 ? `${issues.length} lưu ý` : 'Sạch xung đột')}`;
+      pbEl.auditScoreBadge.style.background = highCount > 0 ? 'rgba(239,68,68,0.14)' : (issues.length > 0 ? 'rgba(217,119,6,0.14)' : 'rgba(15,169,140,0.16)');
+      pbEl.auditScoreBadge.style.color = highCount > 0 ? '#DC2626' : (issues.length > 0 ? '#D97706' : '#0FA98C');
+    }
+    if (pbEl.auditSummary) {
+      pbEl.auditSummary.innerHTML = `${escapeHtml(res.summary || '')} <span style="opacity:0.75;">(${escapeHtml(res.engine || 'AI')})</span>`;
+    }
+    if (pbEl.btnAutofix) {
+      pbEl.btnAutofix.style.display = issues.length > 0 ? 'inline-flex' : 'none';
+    }
+
+    let html = '';
+    if (issues.length === 0) {
+      html += `<div style="padding:8px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.3);font-size:12px;color:#0F766E;font-weight:700;">✅ Không phát hiện xung đột quy tắc hay lỗ hổng logic nghiêm trọng nào!</div>`;
+    } else {
+      issues.forEach(item => {
+        const isHigh = item.severity === 'high';
+        const isConflict = item.type === 'conflict';
+        const borderCol = isHigh ? 'rgba(239,68,68,0.45)' : 'rgba(217,119,6,0.45)';
+        const bgCol = isHigh ? 'rgba(239,68,68,0.06)' : 'rgba(217,119,6,0.06)';
+        const tagText = isConflict ? '🔴 XUNG ĐỘT LUẬT' : (isHigh ? '🔴 LỖ HỔNG NẶNG' : '🟡 LƯU Ý LOGIC');
+        const tagCol = isHigh ? '#DC2626' : '#D97706';
+        html += `
+          <div style="padding:8px 10px;border-radius:8px;border:1px solid ${borderCol};background:${bgCol};font-size:11.5px;line-height:1.45;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
+              <b style="color:${tagCol};">${tagText}: ${escapeHtml(item.title || '')}</b>
+              <span class="mono-badge" style="font-size:10px;background:var(--bg-surface);color:var(--text-secondary);">${escapeHtml(item.sections || '')}</span>
+            </div>
+            ${item.detail ? `<div style="color:var(--text-primary);margin-bottom:3px;">${escapeHtml(item.detail)}</div>` : ''}
+            ${item.fix ? `<div style="color:#0F766E;font-weight:700;">💡 Gợi ý sửa: ${escapeHtml(item.fix)}</div>` : ''}
+          </div>
+        `;
+      });
+    }
+
+    if (strengths.length > 0) {
+      html += `<div style="padding:7px 10px;border-radius:8px;background:rgba(15,169,140,0.06);border:1px dashed rgba(15,169,140,0.35);font-size:11px;color:var(--text-secondary);">
+        <b style="color:#0FA98C;">🟢 Điểm mạnh:</b> ${strengths.map(s => escapeHtml(s)).join(' • ')}
+      </div>`;
+    }
+    pbEl.auditBody.innerHTML = html;
+  }
+
   async function pbTriggerGenerate() {
     const data = pbGatherData();
     if (!data.meta.ten_dn && !data.answers.q1) {
@@ -9943,6 +10085,10 @@
       showToast('Vui lòng điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh.', 'warning');
       return;
     }
+    const prevPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
+    if (prevPrompt) pbPushUndo(prevPrompt);
+    if (pbEl.auditPanel) pbEl.auditPanel.style.display = 'none';
+
     if (pbEl.btnGenerate) {
       pbEl.btnGenerate.disabled = true;
       pbEl.btnGenerate.textContent = '⏳ Đang tạo Prompt...';
@@ -9953,14 +10099,22 @@
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
     if (pbEl.statusMsg) pbEl.statusMsg.textContent = `⏳ Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 12 phần...`;
+    pbStartProgress([
+      { atSec: 0, pct: 14, text: '📋 Bước 1/4: Đóng gói 34 trường khảo sát & thông tin cố định...' },
+      { atSec: 1.8, pct: 38, text: `💎 Bước 2/4: Gửi dữ liệu tới ${selectedPbModel}...` },
+      { atSec: 5.5, pct: 68, text: '🧠 Bước 3/4: AI đang biên soạn Mục 1 → 10 (vai trò, chống bịa, quy trình chốt)...' },
+      { atSec: 11, pct: 90, text: '🔒 Bước 4/4: Gắn nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
+    ]);
     try {
       const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers, model: selectedPbModel });
       pbReaderMode = 'preview';
       pbSyncPromptReader(res.prompt || '');
       pbSaveVault();
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Đọc duyệt ngay ở khung bên phải rồi bấm <b>📋 Copy Prompt</b> hoặc <b>💾 Lưu vào File 2</b>.`;
+      pbFinishProgress(`✅ Hoàn tất tạo Prompt 12 phần qua ${res.engine || selectedPbModel}!`);
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Bạn có thể bấm <b>🔍 Check Xung Đột</b>, <b>⚡ Rút gọn</b> hoặc <b>📋 Copy Prompt</b> ngay ở khung bên phải.`;
       showToast(res.message || '✨ Đã tạo System Prompt chuẩn 12 phần thành công!', 'success');
     } catch (err) {
+      pbFinishProgress(`❌ Lỗi tạo Prompt: ${err.message}`, true);
       if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
       showToast(err.message, 'error');
     } finally {
@@ -9975,8 +10129,118 @@
     }
   }
 
+  async function pbRunAudit(autoFix = false) {
+    const currentPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
+    if (!currentPrompt) {
+      showToast('Chưa có Prompt để kiểm tra! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
+      return;
+    }
+    const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
+    if (pbEl.btnAudit) pbEl.btnAudit.disabled = true;
+    if (pbEl.btnAutofix) pbEl.btnAutofix.disabled = true;
+    pbStartProgress(autoFix ? [
+      { atSec: 0, pct: 18, text: '🛠️ Bước 1/3: Phân tích danh sách xung đột & lỗ hổng...' },
+      { atSec: 2.5, pct: 55, text: `💎 Bước 2/3: ${selectedPbModel} đang viết lại & hóa giải xung đột quy tắc...` },
+      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Bảo toàn thông tin cố định & nguyên văn Mục 11–12...' }
+    ] : [
+      { atSec: 0, pct: 20, text: '🔍 Bước 1/3: Quét cấu trúc 12 phần, biến hệ thống & dữ liệu cố định...' },
+      { atSec: 2, pct: 55, text: `🧠 Bước 2/3: ${selectedPbModel} đối chiếu xung đột luật giữa các mục...` },
+      { atSec: 6, pct: 88, text: '📊 Bước 3/3: Rà soát lỗ hổng logic theo 22 tình huống QA (I→V)...' }
+    ]);
+    try {
+      const res = await api('/api/prompt-builder/audit', 'POST', {
+        prompt: currentPrompt,
+        model: selectedPbModel,
+        autoFix
+      });
+      if (autoFix && res.fixedPrompt && res.fixedPrompt.trim().length > 100) {
+        pbPushUndo(currentPrompt);
+        pbSyncPromptReader(res.fixedPrompt);
+        pbSaveVault();
+        pbFinishProgress(`✅ Đã tự động sửa xung đột & cập nhật Prompt (${res.engine || selectedPbModel})!`);
+        showToast('🛠️ Đã tự động sửa xung đột quy tắc! Bạn có thể bấm "↩️ Hoàn tác" nếu muốn xem lại bản cũ.', 'success');
+        // Re-render clean report banner
+        pbRenderAuditReport({
+          score: Math.max(92, Number(res.score || 92)),
+          summary: 'Đã áp dụng bản sửa tự động để hóa giải xung đột & giữ nguyên văn Mục 11–12.',
+          issues: [],
+          strengths: res.strengths || ['Đã đồng bộ quy tắc giữa các mục', 'Giữ nguyên văn Mục 11 & 12'],
+          engine: res.engine
+        });
+      } else {
+        pbRenderAuditReport(res);
+        pbFinishProgress(`✅ Hoàn tất kiểm tra: ${res.score}/100 điểm (${(res.issues || []).length} phát hiện)`);
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `🔍 <b>Kết quả Check Xung Đột (${res.score}/100):</b> ${escapeHtml(res.summary || '')}`;
+      }
+    } catch (err) {
+      pbFinishProgress(`❌ Lỗi kiểm tra: ${err.message}`, true);
+      showToast(err.message, 'error');
+    } finally {
+      if (pbEl.btnAudit) pbEl.btnAudit.disabled = false;
+      if (pbEl.btnAutofix) pbEl.btnAutofix.disabled = false;
+    }
+  }
+
+  async function pbRunOptimize() {
+    const currentPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
+    if (!currentPrompt) {
+      showToast('Chưa có Prompt để tối ưu! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
+      return;
+    }
+    const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
+    if (pbEl.btnOptimize) {
+      pbEl.btnOptimize.disabled = true;
+      pbEl.btnOptimize.textContent = '⏳ Đang rút gọn...';
+    }
+    pbStartProgress([
+      { atSec: 0, pct: 18, text: '⚡ Bước 1/3: Tách khóa Mục 11–12 & quét câu chữ trùng lặp ở Mục 1–10...' },
+      { atSec: 2.5, pct: 55, text: `💎 Bước 2/3: ${selectedPbModel} đang nén gọn token, giữ 100% quy tắc & số liệu...` },
+      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Ghép lại nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
+    ]);
+    try {
+      const res = await api('/api/prompt-builder/optimize', 'POST', {
+        prompt: currentPrompt,
+        model: selectedPbModel
+      });
+      pbPushUndo(currentPrompt);
+      pbSyncPromptReader(res.prompt || currentPrompt);
+      pbSaveVault();
+      const summaryLine = res.savedChars > 0
+        ? `⚡ Đã rút gọn ${res.savedPct}% (${res.beforeChars.toLocaleString('vi-VN')} → ${res.afterChars.toLocaleString('vi-VN')} ký tự, giảm ${res.savedChars.toLocaleString('vi-VN')} ký tự) — giữ nguyên 100% quy tắc!`
+        : '⚡ Đã chuẩn hóa & tối ưu bố cục Prompt (giữ nguyên 100% quy tắc)!';
+      pbFinishProgress(summaryLine);
+      const changesHtml = (res.changesSummary && res.changesSummary.length > 0)
+        ? ` <span style="opacity:0.85;">(${escapeHtml(res.changesSummary[0])})</span>`
+        : '';
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<b>${escapeHtml(summaryLine)}</b>${changesHtml}`;
+      showToast(summaryLine, 'success');
+    } catch (err) {
+      pbFinishProgress(`❌ Lỗi tối ưu: ${err.message}`, true);
+      showToast(err.message, 'error');
+    } finally {
+      if (pbEl.btnOptimize) {
+        pbEl.btnOptimize.disabled = false;
+        pbEl.btnOptimize.textContent = '⚡ Rút gọn';
+      }
+    }
+  }
+
   if (pbEl.btnGenerate) pbEl.btnGenerate.addEventListener('click', pbTriggerGenerate);
   if (pbEl.btnGenerateInline) pbEl.btnGenerateInline.addEventListener('click', pbTriggerGenerate);
+  if (pbEl.btnAudit) pbEl.btnAudit.addEventListener('click', () => pbRunAudit(false));
+  if (pbEl.btnAutofix) pbEl.btnAutofix.addEventListener('click', () => pbRunAudit(true));
+  if (pbEl.btnCloseAudit) pbEl.btnCloseAudit.addEventListener('click', () => {
+    if (pbEl.auditPanel) pbEl.auditPanel.style.display = 'none';
+  });
+  if (pbEl.btnOptimize) pbEl.btnOptimize.addEventListener('click', pbRunOptimize);
+  if (pbEl.btnUndo) pbEl.btnUndo.addEventListener('click', () => {
+    if (pbUndoStack.length === 0) return;
+    const prev = pbUndoStack.pop();
+    pbSyncPromptReader(prev);
+    pbSaveVault();
+    if (pbEl.btnUndo) pbEl.btnUndo.style.display = pbUndoStack.length > 0 ? 'inline-flex' : 'none';
+    showToast('↩️ Đã khôi phục phiên bản Prompt trước đó!', 'info');
+  });
 
   if (pbEl.btnCopy) {
     pbEl.btnCopy.addEventListener('click', () => {

@@ -2154,26 +2154,59 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <span id="pb-prompt-stats" class="mono-badge" style="font-size: 10px; background: var(--bg-panel); color: var(--text-secondary);">Chưa tạo</span>
             </div>
 
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
               <!-- Preview vs Edit Mode Switcher -->
               <div class="segmented-control" id="pb-view-mode-switch" style="padding: 2px;">
-                <button type="button" class="seg-btn active" id="btn-pb-view-preview" style="font-size: 10.5px; padding: 3px 9px; font-weight: 700;">👁️ Đọc đẹp</button>
-                <button type="button" class="seg-btn" id="btn-pb-view-raw" style="font-size: 10.5px; padding: 3px 9px; font-weight: 700;">✏️ Chỉnh sửa</button>
+                <button type="button" class="seg-btn active" id="btn-pb-view-preview" style="font-size: 10.5px; padding: 3px 8px; font-weight: 700;">👁️ Đọc đẹp</button>
+                <button type="button" class="seg-btn" id="btn-pb-view-raw" style="font-size: 10.5px; padding: 3px 8px; font-weight: 700;">✏️ Sửa</button>
               </div>
-              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-copy" style="background: #243A73; border-color: #243A73; font-weight: 800; padding: 5px 12px; font-size: 11px;">📋 Copy Prompt</button>
-              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-apply-file2" style="background: #0FA98C; border-color: #0FA98C; font-weight: 800; padding: 5px 10px; font-size: 11px;">💾 Lưu vào File 2</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-download" style="font-weight: 700; padding: 5px 9px; font-size: 11px;">📥 .txt</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-audit" title="Kiểm tra xung đột quy tắc, lỗ hổng logic & đối chiếu 22 tình huống QA" style="font-weight: 800; padding: 5px 9px; font-size: 11px; color: #D97706; border-color: rgba(217,119,6,0.45); background: rgba(217,119,6,0.08);">🔍 Check Xung Đột</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-optimize" title="Tối ưu rút gọn câu chữ trùng lặp, giữ nguyên 100% quy tắc & Mục 11-12" style="font-weight: 800; padding: 5px 9px; font-size: 11px; color: #7C3AED; border-color: rgba(124,58,237,0.45); background: rgba(124,58,237,0.08);">⚡ Rút gọn</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-undo" title="Khôi phục bản Prompt trước khi tối ưu / tự động sửa" style="display: none; font-weight: 700; padding: 5px 8px; font-size: 11px;">↩️ Hoàn tác</button>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-copy" style="background: #243A73; border-color: #243A73; font-weight: 800; padding: 5px 11px; font-size: 11px;">📋 Copy Prompt</button>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-apply-file2" style="background: #0FA98C; border-color: #0FA98C; font-weight: 800; padding: 5px 9px; font-size: 11px;">💾 Lưu File 2</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-download" style="font-weight: 700; padding: 5px 8px; font-size: 11px;">📥 .txt</button>
             </div>
+          </div>
+
+          <!-- Live Generation / Audit / Optimize Progress Bar -->
+          <div id="pb-gen-progress-wrap" style="display: none; flex-shrink: 0; padding: 10px 16px; background: linear-gradient(90deg, rgba(36,58,115,0.07) 0%, rgba(15,169,140,0.09) 100%); border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11.5px;">
+              <div id="pb-gen-progress-stage" style="font-weight: 800; color: #243A73; display: flex; align-items: center; gap: 6px;">⏳ Đang khởi tạo...</div>
+              <div style="display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 800;">
+                <span id="pb-gen-progress-timer" style="color: var(--text-muted);">0.0s</span>
+                <span id="pb-gen-progress-pct" style="color: #0FA98C;">0%</span>
+              </div>
+            </div>
+            <div style="height: 7px; width: 100%; background: var(--border-subtle); border-radius: 99px; overflow: hidden;">
+              <div id="pb-gen-progress-fill" style="height: 100%; width: 0%; background: linear-gradient(90deg, #243A73 0%, #4F46E5 50%, #0FA98C 100%); border-radius: 99px; transition: width 0.3s ease;"></div>
+            </div>
+          </div>
+
+          <!-- Conflict & Logic Audit Report Panel (Collapsible) -->
+          <div id="pb-audit-panel" style="display: none; flex-shrink: 0; max-height: 44%; overflow-y: auto; padding: 12px 16px; background: var(--bg-panel); border-bottom: 2px solid rgba(217,119,6,0.35);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 13px; font-weight: 800; color: var(--text-primary);">🔍 Báo cáo Xung đột &amp; Logic Prompt</span>
+                <span id="pb-audit-score-badge" class="mono-badge" style="font-size: 11px; font-weight: 800;">--/100</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-pb-autofix" style="background: #D97706; border-color: #D97706; font-weight: 800; padding: 4px 10px; font-size: 11px;">🛠️ Tự động sửa xung đột</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-close-audit" style="padding: 4px 8px; font-size: 11px;">✕ Đóng</button>
+              </div>
+            </div>
+            <div id="pb-audit-summary" style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;"></div>
+            <div id="pb-audit-body" style="display: flex; flex-direction: column; gap: 6px;"></div>
           </div>
 
           <!-- Empty State (Shown before prompt is generated) -->
           <div id="pb-empty-reader" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px; color: var(--text-muted); gap: 12px;">
             <div style="width: 56px; height: 56px; border-radius: 16px; background: rgba(36,58,115,0.08); display: flex; align-items: center; justify-content: center; font-size: 26px;">📝</div>
-            <div style="font-size: 15px; font-weight: 800; color: var(--text-primary);">Khung Đọc &amp; Copy System Prompt</div>
-            <div style="font-size: 12.5px; max-width: 380px; line-height: 1.55;">
+            <div style="font-size: 15px; font-weight: 800; color: var(--text-primary);">Khung Đọc, Kiểm Tra &amp; Copy System Prompt</div>
+            <div style="font-size: 12.5px; max-width: 400px; line-height: 1.55;">
               1. Dán link Google Sheet lên thanh trên và bấm <b>📊 Tải Sheet</b>.<br>
               2. Kiểm tra dữ liệu đã tự điền ở cột giữa.<br>
-              3. Bấm <b>✨ Tạo Prompt 10 Phần</b> — toàn bộ Prompt sẽ hiện đẹp ngay tại đây để bạn đọc duyệt &amp; bấm <b>📋 Copy Prompt</b>!
+              3. Bấm <b>✨ Tạo Prompt 12 Phần</b> — theo dõi thanh tiến trình trực tiếp, sau đó có thể <b>🔍 Check Xung Đột</b>, <b>⚡ Rút gọn</b> &amp; <b>📋 Copy Prompt</b>!
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="btn-pb-generate-inline" style="background: linear-gradient(135deg, #243A73 0%, #4F46E5 100%); border-color: #243A73; font-weight: 800; padding: 9px 20px; border-radius: 10px; margin-top: 4px;">
               ✨ Tạo System Prompt Ngay
@@ -2193,6 +2226,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=5.3"></script>
+  <script src="/app.js?v=5.4"></script>
 </body>
 </html>
