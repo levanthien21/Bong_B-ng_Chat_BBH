@@ -9323,6 +9323,397 @@
     });
   }
 
+  // ============================================================================
+  // RETION.AI — TRÌNH TẠO SYSTEM PROMPT CHUẨN 10 PHẦN TỪ GOOGLE SHEET (34 MỤC)
+  // ============================================================================
+  const PB_METAS = [
+    { id: 'ten_dn', label: 'Tên doanh nghiệp / Shop', required: true },
+    { id: 'diachi', label: 'Địa chỉ cửa hàng chính' },
+    { id: 'hotline', label: 'Số điện thoại hotline' },
+    { id: 'taikhoan', label: 'Số tài khoản ngân hàng', hint: 'Số TK + Tên chủ TK + Ngân hàng', area: true },
+    { id: 'website', label: 'Website / Fanpage', hint: '(nếu có)' },
+    { id: 'giohoatdong', label: 'Giờ hoạt động', hint: 'VD: 8:00 – 22:00 hàng ngày' },
+    { id: 'slogan', label: 'Slogan / câu chào thương hiệu', hint: '(nếu có)' },
+    { id: 'doitra', label: 'Chính sách đổi trả', hint: 'Ngắn gọn — nếu quá chi tiết thì để ở knowledge base', area: true },
+    { id: 'baohanh', label: 'Chính sách bảo hành', hint: 'Ngắn gọn — nếu quá chi tiết thì để ở knowledge base', area: true }
+  ];
+
+  const PB_SCHEMA = [
+    {
+      section: 'I. BỐI CẢNH & MÔ HÌNH VẬN HÀNH',
+      items: [
+        { id: 'q1', label: 'Lĩnh vực kinh doanh', question: 'Doanh nghiệp bán sản phẩm gì / cung cấp dịch vụ gì? (khái quát)', hint: 'VD: Shop thời trang nữ / Spa / Nhà hàng lẩu' },
+        { id: 'q2', label: 'Mô hình vận hành của AI', question: 'AI phục vụ theo mô hình nào? (chọn nhiều được)', hint: 'Bán SP–chốt đơn / Đặt lịch / F&B / B2B–báo giá' },
+        { id: 'q3', label: 'Kênh triển khai', question: 'AI trực trên (những) kênh nào?', hint: 'Facebook, Zalo OA, Website, TikTok...' },
+        { id: 'q4', label: 'Đối tượng khách hàng', question: 'Độ tuổi, giới tính, phân khúc của khách?', hint: 'Trẻ 18–25 / Công sở / Cao cấp' }
+      ]
+    },
+    {
+      section: 'II. VAI TRÒ & MỤC TIÊU CỦA AI',
+      items: [
+        { id: 'q5', label: 'Mục tiêu chính của AI', question: 'AI sinh ra chủ yếu để làm gì?', hint: 'Tư vấn & chốt đơn / Đặt lịch / Thu lead / CSKH' },
+        { id: 'q6', label: 'Mức độ can thiệp', question: 'AI tham gia tới đâu trong hội thoại?', hint: 'Chỉ tư vấn & lấy thông tin / Tham gia đến chốt' },
+        { id: 'q7', label: 'Việc AI KHÔNG đảm nhận', question: 'Việc nào để dành cho người thật?', hint: 'VD: không báo giá sỉ, không xử lý khiếu nại' }
+      ]
+    },
+    {
+      section: 'III. TÍNH CÁCH & GIỌNG ĐIỆU',
+      items: [
+        { id: 'q8', label: 'Xưng hô', question: 'AI xưng là gì? Gọi khách là gì?', hint: 'VD: xưng "Shop", gọi "Bạn"/"Anh-Chị"' },
+        { id: 'q9', label: 'Phong cách trò chuyện', question: 'Giọng điệu mong muốn?', hint: 'Trẻ trung–thân thiện / Chuyên nghiệp / Nhiệt tình' },
+        { id: 'q10', label: 'Ngôn ngữ', question: 'Tiếng Việt thuần hay chuyên ngành? Đa ngôn ngữ?', hint: 'VD: TV thuần; thêm tiếng Anh nếu có khách nước ngoài' },
+        { id: 'q11', label: 'Emoji & độ dài câu', question: 'Có dùng emoji không? Câu ngắn hay dài?', hint: 'VD: emoji vừa phải, ưu tiên câu ngắn' }
+      ]
+    },
+    {
+      section: 'IV. LUỒNG HỘI THOẠI & THÔNG TIN CẦN THU',
+      items: [
+        { id: 'q12', label: 'Câu chào mở đầu', question: 'Lời chào đầu tiên khi khách vừa nhắn?', hint: 'VD: "Dạ shop X xin chào, em hỗ trợ gì ạ?"' },
+        { id: 'q13', label: 'Quy trình tư vấn mẫu ★', question: 'Các bước từ khi khách hỏi đến chốt/đặt lịch. Ghi rõ chỗ lưu ý.', hint: 'VD: Chào→hỏi nhu cầu→tư vấn→báo giá→xin SĐT→chốt' },
+        { id: 'q14', label: 'Thông tin AI cần thu', question: 'Lấy được gì thì coi là "đủ" để chốt/bàn giao?', hint: 'VD: Tên+SĐT+nhu cầu / dịch vụ+giờ+chi nhánh' }
+      ]
+    },
+    {
+      section: 'V. XỬ LÝ TÌNH HUỐNG',
+      items: [
+        { id: 'q15', label: 'Điểm bàn giao (Handoff)', question: 'Khi nào AI chuyển sang người thật?', hint: 'Khiếu nại / đòi gặp chủ / giá sỉ / VIP / tiêu cực' },
+        { id: 'q16', label: 'Khi chưa có thông tin', question: 'AI nói gì khi chưa biết trả lời? (không bịa)', hint: 'VD: "Em kiểm tra lại rồi báo mình nhé"' },
+        { id: 'q17', label: 'Khách tiêu cực', question: 'Khách gắt/chửi thì AI xử lý theo cấp độ nào?', hint: 'Mức 1 xin lỗi → 2 nhắc nhở → 3 chuyển người' },
+        { id: 'q18', label: 'Ngoài giờ làm việc', question: 'Ngoài giờ trực, AI phản hồi thế nào?', hint: 'Vẫn tư vấn / báo liên hệ lại / chỉ thu thông tin' }
+      ]
+    },
+    {
+      section: 'VI. VÙNG CẤM (GUARDRAILS)',
+      items: [
+        { id: 'q19', label: 'Điều AI tuyệt đối KHÔNG nói/cam kết', question: 'Vùng cấm nội dung?', hint: 'Không so sánh đối thủ / cam kết hiệu quả / tư vấn y khoa' },
+        { id: 'q20', label: 'Ràng buộc pháp lý theo ngành', question: 'Ngành có bị luật quản lý ngôn từ không?', hint: 'VD: TPCN không nói "chữa khỏi bệnh"' },
+        { id: 'q21', label: 'Khi xin thông tin cá nhân', question: 'Câu xin SĐT để khách đồng ý (NĐ 13/2023)?', hint: 'VD: "Bạn để lại SĐT để shop tư vấn kỹ hơn nhé"' }
+      ]
+    },
+    {
+      section: 'VII. ĐỊNH VỊ & THUYẾT PHỤC',
+      items: [
+        { id: 'q22', label: 'Điểm mạnh / USP', question: 'Lý do khách chọn mình (để AI thuyết phục)?', hint: 'VD: Chính hãng, bảo hành, giao nhanh' },
+        { id: 'q23', label: 'Cam kết muốn AI nhấn mạnh', question: 'Chính sách nổi bật AI nên chủ động nhắc?', hint: 'VD: Đổi trả 30 ngày, freeship' }
+      ]
+    },
+    {
+      section: 'VIII. FOLLOW-UP & MẪU THAM KHẢO',
+      items: [
+        { id: 'q24', label: 'Kịch bản follow-up', question: 'Khách chưa chốt — nhắc lại sau bao lâu, nói gì?', hint: 'VD: nhắc sau 1 ngày, kèm ưu đãi nhẹ' },
+        { id: 'q25', label: 'Mẫu hội thoại hay', question: '3–5 đoạn hội thoại tốt (để AI học giọng)', hint: 'Link/nội dung vài cuộc chốt/CSKH tốt' }
+      ]
+    }
+  ];
+
+  const PB_TOTAL = PB_METAS.length + PB_SCHEMA.reduce((n, s) => n + s.items.length, 0);
+  const pbEl = {
+    btnOpen: document.getElementById('btn-open-prompt-builder'),
+    modal: document.getElementById('modal-prompt-builder'),
+    btnClose: document.getElementById('btn-close-prompt-builder'),
+    progText: document.getElementById('pb-prog-text'),
+    progFill: document.getElementById('pb-prog-fill'),
+    sheetUrl: document.getElementById('pb-sheet-url'),
+    btnLoadSheet: document.getElementById('btn-pb-load-sheet'),
+    uploadFile: document.getElementById('pb-upload-file'),
+    btnUploadFile: document.getElementById('btn-pb-upload-file'),
+    btnClearForm: document.getElementById('btn-pb-clear-form'),
+    formContainer: document.getElementById('pb-form-container'),
+    statusMsg: document.getElementById('pb-status-msg'),
+    btnGenerate: document.getElementById('btn-pb-generate'),
+    resultBox: document.getElementById('pb-result-box'),
+    outputText: document.getElementById('pb-output-text'),
+    btnApplyFile2: document.getElementById('btn-pb-apply-file2'),
+    btnCopy: document.getElementById('btn-pb-copy'),
+    btnDownload: document.getElementById('btn-pb-download')
+  };
+
+  function pbSaveVault() {
+    if (!pbEl.formContainer) return;
+    try {
+      const data = pbGatherData();
+      const payload = {
+        sheetUrl: pbEl.sheetUrl ? pbEl.sheetUrl.value.trim() : '',
+        meta: data.meta,
+        answers: data.answers,
+        output: pbEl.outputText ? pbEl.outputText.value : '',
+        updated_at: new Date().toISOString()
+      };
+      localStorage.setItem('bbh_prompt_builder_vault_v1', JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function pbLoadVault() {
+    try {
+      const raw = localStorage.getItem('bbh_prompt_builder_vault_v1');
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (pbEl.sheetUrl && parsed.sheetUrl) pbEl.sheetUrl.value = parsed.sheetUrl;
+      pbPopulateForm(parsed.meta || {}, parsed.answers || {});
+      if (parsed.output && pbEl.outputText && pbEl.resultBox) {
+        pbEl.outputText.value = parsed.output;
+        pbEl.resultBox.style.display = 'block';
+      }
+    } catch (e) {}
+  }
+
+  function pbUpdateProgress() {
+    if (!pbEl.formContainer) return;
+    let filled = 0;
+    pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => {
+      if (inp.value && inp.value.trim()) filled++;
+    });
+    if (pbEl.progText) pbEl.progText.textContent = `Đã điền ${filled} / ${PB_TOTAL}`;
+    if (pbEl.progFill) pbEl.progFill.style.width = `${Math.round((filled / PB_TOTAL) * 100)}%`;
+  }
+
+  function pbGatherData() {
+    const meta = {};
+    const answers = {};
+    if (!pbEl.formContainer) return { meta, answers };
+    pbEl.formContainer.querySelectorAll('[data-pb-meta]').forEach(inp => {
+      const v = inp.value.trim();
+      if (v) meta[inp.getAttribute('data-pb-meta')] = v;
+    });
+    pbEl.formContainer.querySelectorAll('[data-pb-ans]').forEach(inp => {
+      const v = inp.value.trim();
+      if (v) answers[inp.getAttribute('data-pb-ans')] = v;
+    });
+    return { meta, answers };
+  }
+
+  function pbPopulateForm(meta = {}, answers = {}) {
+    if (!pbEl.formContainer) return;
+    pbEl.formContainer.querySelectorAll('[data-pb-meta]').forEach(inp => {
+      const id = inp.getAttribute('data-pb-meta');
+      if (meta[id] !== undefined && meta[id] !== '') inp.value = meta[id];
+    });
+    pbEl.formContainer.querySelectorAll('[data-pb-ans]').forEach(inp => {
+      const id = inp.getAttribute('data-pb-ans');
+      if (answers[id] !== undefined && answers[id] !== '') inp.value = answers[id];
+    });
+    pbUpdateProgress();
+  }
+
+  function pbRenderForm() {
+    if (!pbEl.formContainer) return;
+    const renderField = (id, label, hint, area, attr, req, ph) => {
+      const inputHtml = area
+        ? `<textarea class="textarea" rows="2" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="min-height:46px;font-size:12px;"></textarea>`
+        : `<input type="text" class="input input-sm" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="font-size:12px;">`;
+      return `
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <label style="font-size:11.5px;font-weight:700;color:var(--text-primary);">${escapeHtml(label)}${req ? ' <span style="color:var(--danger);">*</span>' : ''}</label>
+          ${hint ? `<span style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(hint)}</span>` : ''}
+          ${inputHtml}
+        </div>`;
+    };
+
+    let html = `
+      <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:14px 16px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span style="width:24px;height:24px;border-radius:6px;background:#0FA98C;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">A</span>
+          <b style="font-size:13px;">Thông tin cố định doanh nghiệp</b>
+          <span class="mono-badge" style="margin-left:auto;background:rgba(15,169,140,0.12);color:#0FA98C;font-size:10px;">AI dùng trực tiếp</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:10px;">
+          ${PB_METAS.map(m => renderField(m.id, m.label, m.hint, m.area, 'data-pb-meta', m.required, '')).join('')}
+        </div>
+      </div>`;
+
+    PB_SCHEMA.forEach(sec => {
+      const m = sec.section.match(/^([IVX]+)\.\s*(.*)$/);
+      const chip = m ? m[1] : '•';
+      const title = m ? m[2] : sec.section;
+      html += `
+        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:14px 16px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+            <span style="width:24px;height:24px;border-radius:6px;background:#243A73;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">${escapeHtml(chip)}</span>
+            <b style="font-size:13px;">${escapeHtml(title)}</b>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
+            ${sec.items.map(it => renderField(it.id, it.label, it.hint, true, 'data-pb-ans', false, it.question)).join('')}
+          </div>
+        </div>`;
+    });
+
+    pbEl.formContainer.innerHTML = html;
+    pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        pbUpdateProgress();
+        pbSaveVault();
+      });
+    });
+    pbLoadVault();
+    pbUpdateProgress();
+  }
+
+  function openPromptBuilderModal() {
+    if (!pbEl.modal) return;
+    if (pbEl.formContainer && !pbEl.formContainer.innerHTML.trim()) {
+      pbRenderForm();
+    }
+    pbEl.modal.classList.add('open');
+    el.body.classList.add('modal-open');
+  }
+
+  function closePromptBuilderModal() {
+    if (!pbEl.modal) return;
+    pbEl.modal.classList.remove('open');
+    el.body.classList.remove('modal-open');
+  }
+
+  if (pbEl.btnOpen) pbEl.btnOpen.addEventListener('click', openPromptBuilderModal);
+  if (pbEl.btnClose) pbEl.btnClose.addEventListener('click', closePromptBuilderModal);
+  if (pbEl.modal) {
+    pbEl.modal.addEventListener('click', (e) => {
+      if (e.target === pbEl.modal) closePromptBuilderModal();
+    });
+  }
+
+  if (pbEl.btnClearForm) {
+    pbEl.btnClearForm.addEventListener('click', () => {
+      if (!confirm('Xóa trắng toàn bộ 34 trường trong Trình tạo Prompt?')) return;
+      if (pbEl.formContainer) {
+        pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => { inp.value = ''; });
+      }
+      if (pbEl.sheetUrl) pbEl.sheetUrl.value = '';
+      if (pbEl.outputText) pbEl.outputText.value = '';
+      if (pbEl.resultBox) pbEl.resultBox.style.display = 'none';
+      pbUpdateProgress();
+      pbSaveVault();
+      showToast('Đã xóa trắng form tạo Prompt.', 'info');
+    });
+  }
+
+  if (pbEl.btnLoadSheet) {
+    pbEl.btnLoadSheet.addEventListener('click', async () => {
+      const url = pbEl.sheetUrl ? pbEl.sheetUrl.value.trim() : '';
+      if (!url) {
+        showToast('Vui lòng dán link Google Sheet bảng khảo sát trước.', 'warning');
+        return;
+      }
+      pbEl.btnLoadSheet.disabled = true;
+      pbEl.btnLoadSheet.textContent = '⏳ Đang đọc...';
+      if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ Đang tải và tự động phân tích bảng khảo sát từ Google Sheet...';
+      try {
+        const res = await api('/api/prompt-builder/load-sheet', 'POST', { url });
+        pbPopulateForm(res.meta || {}, res.answers || {});
+        pbSaveVault();
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã tự điền <b>${res.matchedCount} mục</b> từ Google Sheet! Kiểm tra lại rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
+        showToast(res.message || `Đã điền ${res.matchedCount} mục từ Google Sheet!`, 'success');
+      } catch (err) {
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ ${escapeHtml(err.message)}</span>`;
+        showToast(err.message, 'error');
+      } finally {
+        pbEl.btnLoadSheet.disabled = false;
+        pbEl.btnLoadSheet.textContent = '📊 Tải dữ liệu Sheet';
+      }
+    });
+  }
+
+  if (pbEl.btnUploadFile && pbEl.uploadFile) {
+    pbEl.btnUploadFile.addEventListener('click', () => pbEl.uploadFile.click());
+    pbEl.uploadFile.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        let csvText = '';
+        if (/\.(xlsx|xls)$/i.test(file.name) && typeof XLSX !== 'undefined') {
+          const buf = await file.arrayBuffer();
+          const wb = XLSX.read(buf, { type: 'array' });
+          csvText = wb.SheetNames.map(s => XLSX.utils.sheet_to_csv(wb.Sheets[s])).join('\n');
+        } else {
+          csvText = await file.text();
+        }
+        const res = await api('/api/prompt-builder/load-sheet', 'POST', { csvText });
+        pbPopulateForm(res.meta || {}, res.answers || {});
+        pbSaveVault();
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã nạp <b>${res.matchedCount} mục</b> từ file "${escapeHtml(file.name)}"!`;
+        showToast(`Đã điền ${res.matchedCount} mục từ file "${file.name}"!`, 'success');
+      } catch (err) {
+        showToast('Lỗi đọc file khảo sát: ' + err.message, 'error');
+      } finally {
+        pbEl.uploadFile.value = '';
+      }
+    });
+  }
+
+  if (pbEl.btnGenerate) {
+    pbEl.btnGenerate.addEventListener('click', async () => {
+      const data = pbGatherData();
+      if (!data.meta.ten_dn && !data.answers.q1) {
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = '<span style="color:var(--danger);">⚠️ Cần điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b>.</span>';
+        showToast('Vui lòng điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh.', 'warning');
+        return;
+      }
+      pbEl.btnGenerate.disabled = true;
+      pbEl.btnGenerate.textContent = '⏳ Đang tạo System Prompt...';
+      if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ AI đang tổng hợp 34 trường khảo sát thành System Prompt chuẩn 10 phần...';
+      try {
+        const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers });
+        if (pbEl.outputText) pbEl.outputText.value = res.prompt || '';
+        if (pbEl.resultBox) {
+          pbEl.resultBox.style.display = 'block';
+          pbEl.resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        pbSaveVault();
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Kiểm tra, sao chép hoặc bấm <b>Áp dụng ngay vào File 2</b>.`;
+        showToast(res.message || '✨ Đã tạo System Prompt chuẩn 10 phần thành công!', 'success');
+      } catch (err) {
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
+        showToast(err.message, 'error');
+      } finally {
+        pbEl.btnGenerate.disabled = false;
+        pbEl.btnGenerate.textContent = '✨ Tạo System Prompt 10 Phần';
+      }
+    });
+  }
+
+  if (pbEl.btnCopy) {
+    pbEl.btnCopy.addEventListener('click', () => {
+      const txt = pbEl.outputText ? pbEl.outputText.value : '';
+      if (!txt) return;
+      copyTextToClipboard(txt, '📋 Đã sao chép toàn bộ System Prompt 10 phần!');
+    });
+  }
+
+  if (pbEl.btnDownload) {
+    pbEl.btnDownload.addEventListener('click', () => {
+      const txt = pbEl.outputText ? pbEl.outputText.value : '';
+      if (!txt) return;
+      const dn = (pbGatherData().meta.ten_dn || 'chatbot').replace(/\s+/g, '_');
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Prompt_${dn}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('📥 Đã tải file System Prompt (.txt)!', 'success');
+    });
+  }
+
+  if (pbEl.btnApplyFile2) {
+    pbEl.btnApplyFile2.addEventListener('click', async () => {
+      const txt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
+      if (!txt) return;
+      const dn = pbGatherData().meta.ten_dn || 'Doanh nghiệp';
+      const title = `File 2: System Prompt 10 Phần — ${dn}`;
+      try {
+        const res = await api('/api/training-files/prompt-rules', 'POST', { title, content: txt });
+        state.promptRules = res.promptRules || { title, content: txt, updated_at: new Date().toISOString() };
+        if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title;
+        if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content;
+        saveHistoryToLocalVault();
+        updateQaContextReadiness();
+        showToast('✅ Đã áp dụng & lưu System Prompt mới vào File 2 thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi lưu vào File 2: ' + err.message, 'error');
+      }
+    });
+  }
+
   // Initial sync for File 3 & QA UI
   updateQaContextReadiness();
 
