@@ -5342,6 +5342,21 @@ async function handleRequest(req, res) {
         return null;
       };
 
+      // Helper: reject hint / placeholder / example text so empty template tabs NEVER pollute real customer data!
+      const isHintOrPlaceholder = (val = '') => {
+        const s = String(val || '').trim();
+        if (!s) return true;
+        const norm = removeAccents(s).toLowerCase();
+        if (/^(vd|vi du)\s*[:.]/.test(norm)) return true;
+        if (/^\(neu co\)$/.test(norm)) return true;
+        if (/^ngan gon\s*[—–\-]/.test(norm)) return true;
+        if (/^(tra loi|cau tra loi|phan hoi khach hang|noi dung|goi y|dien vao day|chua co|khong ap dung)$/.test(norm)) return true;
+        if (/^1\.\s*chao khach\s*→/.test(norm)) return true;
+        if (/^chi tu van,\s*tu van va lay thong tin/.test(norm)) return true;
+        if (/^thoi trang,\s*my pham,\s*noi that/.test(norm)) return true;
+        return false;
+      };
+
       // Detect Google Form horizontal layout (Row 0 has many matching headers, last row has values)
       const firstRow = rows[0] || [];
       let headerMatchHits = 0;
@@ -5352,7 +5367,7 @@ async function handleRequest(req, res) {
         const latestRow = rows[rows.length - 1] || [];
         firstRow.forEach((col, cIdx) => {
           const val = String(latestRow[cIdx] || '').trim();
-          if (!val) return;
+          if (isHintOrPlaceholder(val)) return;
           const m = matchField(col);
           if (m) {
             if (m.type === 'meta' && !meta[m.id]) meta[m.id] = val;
@@ -5360,27 +5375,38 @@ async function handleRequest(req, res) {
           }
         });
       } else {
-        // Standard vertical survey table: find answer column index if header row defines it
-        let preferredValCol = -1;
-        for (let r = 0; r < Math.min(5, rows.length); r++) {
-          rows[r].forEach((cell, cIdx) => {
-            const nc = removeAccents(cell).toLowerCase();
-            if (/tra loi|noi dung khach|thong tin khach|khach dien|cau tra loi|gia tri|answer|value|dien thong tin/.test(nc)) {
-              preferredValCol = cIdx;
+        // Standard vertical Retion/BBH survey table:
+        // Section A (METAS): Col 0 = Field Label, Col 2 (or 1/3/4) = Customer Value (ignoring hints starting with "VD:" / "(nếu có)" / "Ngắn gọn —")
+        // Section I..VIII (Q1..Q25): Header row defines "PHẢN HỒI KHÁCH HÀNG" column (typically Col 4) vs "GỢI Ý / VÍ DỤ" (Col 3)!
+        let qAnswerCol = -1;
+        let qHintCol = -1;
+
+        for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+          const r = rows[rIdx];
+          if (!Array.isArray(r) || r.length < 2) continue;
+
+          // Detect Q-section table header row (e.g. ["STT", "HẠNG MỤC", "NỘI DUNG CẦN KHẢO SÁT", "GỢI Ý / VÍ DỤ", "PHẢN HỒI KHÁCH HÀNG"])
+          let foundAnsHeader = -1;
+          let foundHintHeader = -1;
+          r.forEach((cell, cIdx) => {
+            const nc = removeAccents(String(cell || '')).toLowerCase().trim();
+            if (/phan hoi khach|tra loi cua khach|noi dung khach|thong tin khach|khach dien|cau tra loi|answer|mong muon cua khach/.test(nc)) {
+              foundAnsHeader = cIdx;
+            }
+            if (/goi y|vi du|example|huong dan|noi dung can khao sat|chi tiet noi dung/.test(nc)) {
+              foundHintHeader = cIdx;
             }
           });
-        }
+          if (foundAnsHeader >= 2) {
+            qAnswerCol = foundAnsHeader;
+            if (foundHintHeader >= 0) qHintCol = foundHintHeader;
+            continue;
+          }
 
-        for (const r of rows) {
-          if (!Array.isArray(r) || r.length < 2) continue;
-          const nonEmptyIdx = [];
-          r.forEach((c, idx) => { if (String(c || '').trim()) nonEmptyIdx.push(idx); });
-          if (nonEmptyIdx.length < 2) continue;
-
-          // Try matching any of the first 3 columns as code/label
+          // Try matching first 2 columns as field label/code
           let matched = null;
           let labelCol = -1;
-          for (let c = 0; c < Math.min(3, r.length - 1); c++) {
+          for (let c = 0; c < Math.min(2, r.length - 1); c++) {
             const candidate = matchField(r[c], c > 0 ? r[0] : '');
             if (candidate) {
               matched = candidate;
@@ -5390,25 +5416,32 @@ async function handleRequest(req, res) {
           }
           if (!matched) continue;
 
-          // Pick answer value column
           let val = '';
-          if (preferredValCol > labelCol && r[preferredValCol] && String(r[preferredValCol]).trim()) {
-            val = String(r[preferredValCol]).trim();
+          if (matched.type === 'ans' && qAnswerCol > labelCol) {
+            // STRICTLY read from the "PHẢN HỒI KHÁCH HÀNG" column so we NEVER grab the "GỢI Ý / VÍ DỤ" column!
+            val = String(r[qAnswerCol] || '').trim();
+          } else if (matched.type === 'meta') {
+            // For Section A (Thông tin cố định): customer writes in Col 2 (or Col 1/3/4) — pick first non-hint non-empty cell after labelCol
+            for (let c = labelCol + 1; c < r.length; c++) {
+              const cand = String(r[c] || '').trim();
+              if (cand && !isHintOrPlaceholder(cand)) {
+                val = cand;
+                break;
+              }
+            }
           } else {
-            // Take the rightmost non-empty cell after labelCol (skipping pure hint/example columns if a further column has content)
+            // Generic 2-col or 3-col fallback when no formal header row exists
             for (let c = r.length - 1; c > labelCol; c--) {
-              const candidateVal = String(r[c] || '').trim();
-              if (candidateVal) {
-                val = candidateVal;
+              if (c === qHintCol) continue;
+              const cand = String(r[c] || '').trim();
+              if (cand && !isHintOrPlaceholder(cand)) {
+                val = cand;
                 break;
               }
             }
           }
 
-          // Ignore placeholder/header values
-          const normVal = removeAccents(val).toLowerCase();
-          if (!val || /^(tra loi|cau tra loi|noi dung|vi du|vd:|dien vao day|chua co)$/.test(normVal)) continue;
-
+          if (isHintOrPlaceholder(val)) continue;
           if (matched.type === 'meta' && !meta[matched.id]) meta[matched.id] = val;
           if (matched.type === 'ans' && !answers[matched.id]) answers[matched.id] = val;
         }
@@ -5497,11 +5530,12 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
       const fail400 = (msg) => sendJSON(res, 400, { ok: false, success: false, message: msg, error: msg });
 
       try {
-        let allCsvTexts = [];
-        let sheetTabsScanned = 1;
+        // Store each tab with its name & parsed rows so we pick the BEST survey tab (never polluted by empty template/Timeline tabs!)
+        let namedTabs = [];
+        const requestedTabName = String(body.tabName || '').trim();
 
         if (rawCsv) {
-          allCsvTexts.push(rawCsv);
+          namedTabs.push({ name: 'Dữ liệu đã nhập', rows: parseFullCsvMatrix(rawCsv) });
         } else {
           if (!url) {
             return fail400('Vui lòng dán link Google Sheet bảng khảo sát.');
@@ -5543,11 +5577,9 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
                 if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
                   bJson.tabs.forEach(t => {
                     if (Array.isArray(t.rows)) {
-                      const csvChunk = t.rows.map(r => (r || []).map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\n');
-                      if (csvChunk.trim()) allCsvTexts.push(csvChunk);
+                      namedTabs.push({ name: String(t.name || 'Sheet').trim(), rows: t.rows });
                     }
                   });
-                  sheetTabsScanned = bJson.tabs.length;
                 } else {
                   return fail400('Cầu nối Apps Script báo lỗi: ' + (bJson?.error || 'Không đọc được Sheet. Kiểm tra quyền tài khoản chạy Apps Script.'));
                 }
@@ -5555,14 +5587,13 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
                 return fail400('Không kết nối được Cầu nối Apps Script: ' + bErr.message);
               }
             } else {
-              return fail400('Sheet đang ở chế độ riêng tư! Để đọc KHÔNG CẦN SHARE: (1) Bấm "🔗 Cầu nối đọc Sheet riêng tư" để gắn Apps Script tài khoản của bạn 1 lần duy nhất, HOẶC (2) Bấm "📋 Dán bảng từ Sheet" (Ctrl+A → Ctrl+C trong Sheet rồi Ctrl+V vào đây).');
+              return fail400('Sheet đang ở chế độ riêng tư! Để đọc KHÔNG CẦN SHARE: (1) Bấm "🔗 Cầu nối Sheet Riêng Tư" để gắn Apps Script, HOẶC (2) Bấm "📋 Dán bảng từ Sheet" (Ctrl+A → Ctrl+C rồi Ctrl+V).');
             }
           } else {
             if (firstTab.text && firstTab.text.trim()) {
-              allCsvTexts.push(firstTab.text);
+              namedTabs.push({ name: `Tab (${primaryGid})`, rows: parseFullCsvMatrix(firstTab.text) });
             }
-            // Check if Sheet has multiple tabs (e.g., Tab 1: Thông tin DN, Tab 2: 25 câu khảo sát)
-            const firstMap = mapSurveyRowsToRetionSchema(parseFullCsvMatrix(firstTab.text));
+            const firstMap = mapSurveyRowsToRetionSchema(namedTabs[0]?.rows || []);
             if (firstMap.matchedCount < 10) {
               try {
                 const htmlRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`, {
@@ -5573,12 +5604,11 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
                   const html = await htmlRes.text();
                   const foundGids = Array.from(new Set([...html.matchAll(/gid[:=]\s*["']?(\d+)["']?/g)].map(m => m[1])))
                     .filter(g => g !== primaryGid)
-                    .slice(0, 4);
+                    .slice(0, 5);
                   for (const extraGid of foundGids) {
                     const tabRes = await fetchTabCsv(extraGid);
                     if (tabRes.ok && tabRes.text && tabRes.text.trim()) {
-                      allCsvTexts.push(tabRes.text);
-                      sheetTabsScanned++;
+                      namedTabs.push({ name: `Tab (${extraGid})`, rows: parseFullCsvMatrix(tabRes.text) });
                     }
                   }
                 }
@@ -5586,7 +5616,6 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
             }
           }
 
-          // Persist bridgeUrl if user supplied a valid one
           if (body.bridgeUrl && String(body.bridgeUrl).trim().startsWith('https://script.google.com/')) {
             const cleanB = String(body.bridgeUrl).trim();
             if (auth.user) auth.user.gas_sheet_bridge_url = cleanB;
@@ -5595,26 +5624,42 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
           }
         }
 
-        const mergedMeta = {};
-        const mergedAnswers = {};
-        let totalRows = 0;
-        const combinedRowsText = [];
-
-        allCsvTexts.forEach(csvStr => {
-          const rows = parseFullCsvMatrix(csvStr);
-          totalRows += rows.length;
-          rows.slice(0, 120).forEach(r => {
-            const line = r.filter(Boolean).join(' | ').trim();
-            if (line) combinedRowsText.push(line);
-          });
-          const mapped = mapSurveyRowsToRetionSchema(rows);
-          Object.entries(mapped.meta).forEach(([k, v]) => { if (v && !mergedMeta[k]) mergedMeta[k] = v; });
-          Object.entries(mapped.answers).forEach(([k, v]) => { if (v && !mergedAnswers[k]) mergedAnswers[k] = v; });
+        // Score every tab by how many REAL survey fields it actually fills (ignoring empty templates & Timeline/Q&A tabs!)
+        const evaluatedTabs = namedTabs.map(t => {
+          const mapped = mapSurveyRowsToRetionSchema(t.rows || []);
+          const normName = removeAccents(t.name || '').toLowerCase();
+          const isSurveyNamed = /khao sat|survey|thong tin|prompt/.test(normName) && !/timeline|q&a|kien thuc|checklist/.test(normName);
+          const score = mapped.matchedCount * 10 + (isSurveyNamed ? 5 : 0);
+          return {
+            name: t.name,
+            rowCount: (t.rows || []).length,
+            matchedCount: mapped.matchedCount,
+            score,
+            meta: mapped.meta,
+            answers: mapped.answers,
+            rows: t.rows || []
+          };
         });
+
+        let selectedTab = null;
+        if (requestedTabName) {
+          selectedTab = evaluatedTabs.find(t => t.name === requestedTabName) || null;
+        }
+        if (!selectedTab && evaluatedTabs.length > 0) {
+          selectedTab = [...evaluatedTabs].sort((a, b) => b.score - a.score)[0];
+        }
+
+        const mergedMeta = { ...(selectedTab?.meta || {}) };
+        const mergedAnswers = { ...(selectedTab?.answers || {}) };
+        const totalRows = selectedTab?.rowCount || 0;
+        const selectedTabName = selectedTab?.name || 'Sheet';
+        const combinedRowsText = (selectedTab?.rows || []).slice(0, 120)
+          .map(r => (r || []).filter(Boolean).join(' | ').trim())
+          .filter(Boolean);
 
         let matchedCount = Object.keys(mergedMeta).length + Object.keys(mergedAnswers).length;
 
-        // Smart AI Auto-Extract: if Sheet uses a custom layout (matchedCount < 4) & AI Key is available, let Gemini map it into the 34 fields!
+        // Smart AI Auto-Extract: only if selected tab has < 4 matched fields & has content
         if (matchedCount < 4 && combinedRowsText.length > 0) {
           const aiConfig = getEffectiveAIConfig(auth.user, body.model, body.apiKey);
           if (aiConfig.hasKey && aiConfig.provider !== 'local') {
@@ -5623,9 +5668,9 @@ ${val(answers.q25, '(Tham khảo phong cách tư vấn ngắn gọn, đi thẳng
                 {
                   role: 'system',
                   content: `Bạn là bộ trích xuất dữ liệu khảo sát doanh nghiệp từ Google Sheet.
-Hãy đọc nội dung bảng sau và điền thông tin có thật vào đúng các khóa JSON sau (chỉ điền những khóa CÓ thông tin trong bảng, KHÔNG bịa thêm):
+Hãy đọc nội dung bảng sau và điền thông tin CÓ THẬT của khách hàng vào đúng các khóa JSON sau (TUYỆT ĐỐI KHÔNG lấy dòng gợi ý "VD:" và KHÔNG bịa thêm):
 - meta keys: ten_dn, diachi, hotline, taikhoan, website, giohoatdong, slogan, doitra, baohanh
-- answers keys: q1 (Lĩnh vực KD), q2 (Mô hình vận hành), q3 (Kênh triển khai), q4 (Đối tượng KH), q5 (Mục tiêu AI), q6 (Mức độ can thiệp), q7 (Việc AI không làm), q8 (Xưng hô), q9 (Phong cách), q10 (Ngôn ngữ), q11 (Emoji/độ dài), q12 (Câu chào), q13 (Quy trình tư vấn), q14 (Thông tin cần thu), q15 (Điểm bàn giao Handoff), q16 (Khi chưa có TT), q17 (Khách tiêu cực), q18 (Ngoài giờ), q19 (Vùng cấm), q20 (Ràng buộc pháp lý), q21 (Xin SĐT), q22 (USP điểm mạnh), q23 (Cam kết nổi bật), q24 (Follow-up), q25 (Mẫu hội thoại hay)
+- answers keys: q1..q25
 
 TRẢ VỀ JSON DUY NHẤT: { "meta": { ... }, "answers": { ... } }`
                 },
@@ -5647,7 +5692,6 @@ TRẢ VỀ JSON DUY NHẤT: { "meta": { ... }, "answers": { ... } }`
           }
         }
 
-        // Last resort: if Sheet has readable rows but custom format and no AI key, put summary into q1 & q13 so user can edit immediately instead of failing 400!
         if (matchedCount === 0 && combinedRowsText.length > 0) {
           mergedAnswers.q1 = combinedRowsText.slice(0, 3).join(' — ').slice(0, 300);
           mergedAnswers.q13 = combinedRowsText.slice(0, 30).join('\n').slice(0, 2500);
@@ -5658,16 +5702,18 @@ TRẢ VỀ JSON DUY NHẤT: { "meta": { ... }, "answers": { ... } }`
           return fail400('Google Sheet trống hoàn toàn (không có dòng dữ liệu nào). Hãy kiểm tra lại nội dung file Sheet!');
         }
 
-        addAuditLog(auth.user.name, auth.user.role, `Nạp bảng khảo sát tạo Prompt (${matchedCount}/34 mục từ ${sheetTabsScanned} tab)`);
+        addAuditLog(auth.user.name, auth.user.role, `Nạp bảng khảo sát tạo Prompt (${matchedCount}/34 mục từ tab "${selectedTabName}")`);
         return sendJSON(res, 200, {
           ok: true,
           success: true,
           meta: mergedMeta,
           answers: mergedAnswers,
           matchedCount,
-          tabsScanned: sheetTabsScanned,
+          selectedTab: selectedTabName,
+          availableTabs: evaluatedTabs.map(t => ({ name: t.name, matchedCount: t.matchedCount, rowCount: t.rowCount })),
+          tabsScanned: evaluatedTabs.length,
           totalRows,
-          message: `✅ Đã đọc ${sheetTabsScanned} tab (${totalRows} dòng) và tự động điền ${matchedCount} mục vào form!`
+          message: `✅ Đã tự chọn tab "${selectedTabName}" và điền chính xác ${matchedCount}/34 mục khảo sát!`
         });
       } catch (err) {
         return sendJSON(res, 500, { ok: false, success: false, message: 'Lỗi đọc Google Sheet: ' + err.message, error: 'Lỗi đọc Google Sheet: ' + err.message });

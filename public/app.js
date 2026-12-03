@@ -9413,6 +9413,11 @@
     btnClose: document.getElementById('btn-close-prompt-builder'),
     progText: document.getElementById('pb-prog-text'),
     progFill: document.getElementById('pb-prog-fill'),
+    activeTabPill: document.getElementById('pb-active-tab-pill'),
+    tabSelect: document.getElementById('pb-tab-select'),
+    tocList: document.getElementById('pb-toc-list'),
+    filterBar: document.getElementById('pb-filter-bar'),
+    scrollArea: document.getElementById('pb-scroll-area'),
     sheetUrl: document.getElementById('pb-sheet-url'),
     btnLoadSheet: document.getElementById('btn-pb-load-sheet'),
     btnTogglePaste: document.getElementById('btn-pb-toggle-paste'),
@@ -9472,14 +9477,67 @@
     } catch (e) {}
   }
 
+  let pbCurrentFilter = 'all';
+
+  function pbApplyFieldFilter(mode = pbCurrentFilter) {
+    pbCurrentFilter = mode;
+    if (pbEl.filterBar) {
+      pbEl.filterBar.querySelectorAll('.pb-filter-btn').forEach(b => {
+        const isAct = b.getAttribute('data-pb-filter') === mode;
+        b.classList.toggle('active', isAct);
+        b.style.background = isAct ? '#243A73' : '';
+        b.style.color = isAct ? '#fff' : (b.getAttribute('data-pb-filter') === 'filled' ? '#0FA98C' : '');
+      });
+    }
+    if (!pbEl.formContainer) return;
+    pbEl.formContainer.querySelectorAll('.pb-field-row').forEach(row => {
+      const inp = row.querySelector('[data-pb-meta], [data-pb-ans]');
+      const hasVal = Boolean(inp && inp.value && inp.value.trim());
+      if (mode === 'filled') row.style.display = hasVal ? 'flex' : 'none';
+      else if (mode === 'empty') row.style.display = !hasVal ? 'flex' : 'none';
+      else row.style.display = 'flex';
+    });
+    pbEl.formContainer.querySelectorAll('.pb-section-card').forEach(sec => {
+      const visibleRows = sec.querySelectorAll('.pb-field-row:not([style*="display: none"])').length;
+      sec.style.display = (mode === 'all' || visibleRows > 0) ? 'block' : 'none';
+    });
+  }
+
   function pbUpdateProgress() {
     if (!pbEl.formContainer) return;
     let filled = 0;
-    pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => {
-      if (inp.value && inp.value.trim()) filled++;
+    pbEl.formContainer.querySelectorAll('.pb-field-row').forEach(row => {
+      const inp = row.querySelector('[data-pb-meta], [data-pb-ans]');
+      const badge = row.querySelector('.pb-field-filled-tag');
+      const hasVal = Boolean(inp && inp.value && inp.value.trim());
+      if (hasVal) filled++;
+      if (inp) {
+        inp.style.borderColor = hasVal ? 'rgba(15,169,140,0.65)' : '';
+        inp.style.background = hasVal ? 'rgba(15,169,140,0.035)' : '';
+      }
+      if (badge) badge.style.display = hasVal ? 'inline-flex' : 'none';
     });
     if (pbEl.progText) pbEl.progText.textContent = `Đã điền ${filled} / ${PB_TOTAL}`;
     if (pbEl.progFill) pbEl.progFill.style.width = `${Math.round((filled / PB_TOTAL) * 100)}%`;
+
+    // Update Sidebar TOC counts
+    if (pbEl.tocList) {
+      pbEl.tocList.querySelectorAll('.pb-toc-item').forEach(item => {
+        const secId = item.getAttribute('data-target-sec');
+        const secEl = document.getElementById(secId);
+        if (!secEl) return;
+        const allInputs = secEl.querySelectorAll('[data-pb-meta], [data-pb-ans]');
+        let secFilled = 0;
+        allInputs.forEach(i => { if (i.value && i.value.trim()) secFilled++; });
+        const cntEl = item.querySelector('.pb-toc-cnt');
+        if (cntEl) {
+          cntEl.textContent = `${secFilled}/${allInputs.length}`;
+          cntEl.style.background = secFilled > 0 ? 'rgba(15,169,140,0.16)' : 'var(--bg-surface)';
+          cntEl.style.color = secFilled > 0 ? '#0FA98C' : 'var(--text-muted)';
+        }
+      });
+    }
+    if (pbCurrentFilter !== 'all') pbApplyFieldFilter(pbCurrentFilter);
   }
 
   function pbGatherData() {
@@ -9497,8 +9555,11 @@
     return { meta, answers };
   }
 
-  function pbPopulateForm(meta = {}, answers = {}) {
+  function pbPopulateForm(meta = {}, answers = {}, clearFirst = false) {
     if (!pbEl.formContainer) return;
+    if (clearFirst) {
+      pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => { inp.value = ''; });
+    }
     pbEl.formContainer.querySelectorAll('[data-pb-meta]').forEach(inp => {
       const id = inp.getAttribute('data-pb-meta');
       if (meta[id] !== undefined && meta[id] !== '') inp.value = meta[id];
@@ -9514,45 +9575,79 @@
     if (!pbEl.formContainer) return;
     const renderField = (id, label, hint, area, attr, req, ph) => {
       const inputHtml = area
-        ? `<textarea class="textarea" rows="2" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="min-height:46px;font-size:12px;"></textarea>`
-        : `<input type="text" class="input input-sm" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="font-size:12px;">`;
+        ? `<textarea class="textarea" rows="2" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="min-height:54px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:9px;"></textarea>`
+        : `<input type="text" class="input" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="font-size:13px;padding:9px 12px;border-radius:9px;">`;
       return `
-        <div style="display:flex;flex-direction:column;gap:3px;">
-          <label style="font-size:11.5px;font-weight:700;color:var(--text-primary);">${escapeHtml(label)}${req ? ' <span style="color:var(--danger);">*</span>' : ''}</label>
-          ${hint ? `<span style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(hint)}</span>` : ''}
+        <div class="pb-field-row" style="display:flex;flex-direction:column;gap:4px;padding-bottom:10px;border-bottom:1px dashed var(--border-subtle);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label style="font-size:13px;font-weight:700;color:var(--text-primary);">${escapeHtml(label)}${req ? ' <span style="color:var(--danger);">*</span>' : ''}</label>
+            <span class="pb-field-filled-tag mono-badge" style="display:none;background:rgba(15,169,140,0.14);color:#0FA98C;font-size:9.5px;font-weight:800;">✓ Đã có</span>
+          </div>
+          ${hint ? `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(hint)}</span>` : ''}
           ${inputHtml}
         </div>`;
     };
 
+    const tocEntries = [];
+    tocEntries.push({ id: 'pb-sec-meta', chip: 'A', chipBg: '#0FA98C', title: 'Thông tin cố định', total: PB_METAS.length });
+
     let html = `
-      <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:14px 16px;">
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-          <span style="width:24px;height:24px;border-radius:6px;background:#0FA98C;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">A</span>
-          <b style="font-size:13px;">Thông tin cố định doanh nghiệp</b>
-          <span class="mono-badge" style="margin-left:auto;background:rgba(15,169,140,0.12);color:#0FA98C;font-size:10px;">AI dùng trực tiếp</span>
+      <div class="pb-section-card" id="pb-sec-meta" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:14px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.025);">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
+          <span style="width:26px;height:26px;border-radius:7px;background:#0FA98C;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;">A</span>
+          <b style="font-size:14.5px;color:var(--text-primary);">Thông tin cố định doanh nghiệp</b>
+          <span class="mono-badge" style="margin-left:auto;background:rgba(15,169,140,0.12);color:#0FA98C;font-size:10.5px;font-weight:700;">AI dùng trực tiếp</span>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:12px;">
           ${PB_METAS.map(m => renderField(m.id, m.label, m.hint, m.area, 'data-pb-meta', m.required, '')).join('')}
         </div>
       </div>`;
 
-    PB_SCHEMA.forEach(sec => {
+    PB_SCHEMA.forEach((sec, sIdx) => {
       const m = sec.section.match(/^([IVX]+)\.\s*(.*)$/);
-      const chip = m ? m[1] : '•';
+      const chip = m ? m[1] : String(sIdx + 1);
       const title = m ? m[2] : sec.section;
+      const secId = `pb-sec-${sIdx}`;
+      tocEntries.push({ id: secId, chip, chipBg: '#243A73', title, total: sec.items.length });
+
       html += `
-        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:12px;padding:14px 16px;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
-            <span style="width:24px;height:24px;border-radius:6px;background:#243A73;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;">${escapeHtml(chip)}</span>
-            <b style="font-size:13px;">${escapeHtml(title)}</b>
+        <div class="pb-section-card" id="${secId}" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:14px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.025);">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
+            <span style="width:26px;height:26px;border-radius:7px;background:#243A73;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;">${escapeHtml(chip)}</span>
+            <b style="font-size:14.5px;color:var(--text-primary);">${escapeHtml(title)}</b>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:12px;">
             ${sec.items.map(it => renderField(it.id, it.label, it.hint, true, 'data-pb-ans', false, it.question)).join('')}
           </div>
         </div>`;
     });
 
     pbEl.formContainer.innerHTML = html;
+
+    // Render Left Sidebar TOC
+    if (pbEl.tocList) {
+      pbEl.tocList.innerHTML = tocEntries.map(t => `
+        <button type="button" class="pb-toc-item" data-target-sec="${t.id}" style="display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:7px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;color:var(--text-primary);font-size:11.5px;font-weight:600;transition:background 0.15s;">
+          <span style="width:20px;height:20px;border-radius:5px;background:${t.chipBg};color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(t.chip)}</span>
+          <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.title)}</span>
+          <span class="pb-toc-cnt mono-badge" style="font-size:9.5px;padding:1px 5px;">0/${t.total}</span>
+        </button>
+      `).join('');
+
+      pbEl.tocList.querySelectorAll('.pb-toc-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetEl = document.getElementById(btn.getAttribute('data-target-sec'));
+          if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
+
+    if (pbEl.filterBar) {
+      pbEl.filterBar.querySelectorAll('.pb-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => pbApplyFieldFilter(btn.getAttribute('data-pb-filter')));
+      });
+    }
+
     pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => {
       inp.addEventListener('input', () => {
         pbUpdateProgress();
@@ -9561,6 +9656,7 @@
     });
     pbLoadVault();
     pbUpdateProgress();
+    pbApplyFieldFilter('all');
   }
 
   function openPromptBuilderModal() {
@@ -9601,34 +9697,54 @@
     });
   }
 
-  if (pbEl.btnLoadSheet) {
-    pbEl.btnLoadSheet.addEventListener('click', async () => {
-      const url = pbEl.sheetUrl ? pbEl.sheetUrl.value.trim() : '';
-      if (!url) {
-        showToast('Vui lòng dán link Google Sheet bảng khảo sát trước.', 'warning');
-        return;
-      }
-      const bridgeUrl = (pbEl.bridgeUrl && pbEl.bridgeUrl.value.trim()) || localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
+  async function pbLoadFromSheet(tabName = '') {
+    const url = pbEl.sheetUrl ? pbEl.sheetUrl.value.trim() : '';
+    if (!url) {
+      showToast('Vui lòng dán link Google Sheet bảng khảo sát trước.', 'warning');
+      return;
+    }
+    const bridgeUrl = (pbEl.bridgeUrl && pbEl.bridgeUrl.value.trim()) || localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
+    if (pbEl.btnLoadSheet) {
       pbEl.btnLoadSheet.disabled = true;
       pbEl.btnLoadSheet.textContent = '⏳ Đang đọc...';
-      if (pbEl.statusMsg) pbEl.statusMsg.textContent = '⏳ Đang tải và tự động phân tích bảng khảo sát từ Google Sheet...';
-      try {
-        const res = await api('/api/prompt-builder/load-sheet', 'POST', { url, bridgeUrl });
-        pbPopulateForm(res.meta || {}, res.answers || {});
-        pbSaveVault();
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã tự điền <b>${res.matchedCount} mục</b> từ Google Sheet! Kiểm tra lại rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
-        showToast(res.message || `Đã điền ${res.matchedCount} mục từ Google Sheet!`, 'success');
-      } catch (err) {
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ ${escapeHtml(err.message)}</span>`;
-        if (/riêng tư/i.test(err.message) && pbEl.bridgeBox) {
-          pbEl.bridgeBox.style.display = 'block';
-        }
-        showToast(err.message, 'error');
-      } finally {
+    }
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = tabName ? `⏳ Đang chuyển sang tab "${tabName}"...` : '⏳ Đang đọc Google Sheet & tự động chọn đúng Tab Khảo sát có dữ liệu...';
+    try {
+      const res = await api('/api/prompt-builder/load-sheet', 'POST', { url, bridgeUrl, tabName });
+      pbPopulateForm(res.meta || {}, res.answers || {}, true);
+      pbSaveVault();
+
+      if (pbEl.activeTabPill && res.selectedTab) {
+        pbEl.activeTabPill.textContent = `📑 Tab: ${res.selectedTab} (${res.matchedCount}/34)`;
+        pbEl.activeTabPill.style.display = 'inline-flex';
+      }
+      if (pbEl.tabSelect && Array.isArray(res.availableTabs) && res.availableTabs.length > 1) {
+        pbEl.tabSelect.innerHTML = res.availableTabs.map(t =>
+          `<option value="${escapeHtml(t.name)}" ${t.name === res.selectedTab ? 'selected' : ''}>📑 ${escapeHtml(t.name)} (${t.matchedCount} mục)</option>`
+        ).join('');
+        pbEl.tabSelect.style.display = 'inline-block';
+      }
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã nạp chính xác <b>${res.matchedCount}/34 mục</b> từ tab <b>"${escapeHtml(res.selectedTab || 'Sheet')}"</b>! Kiểm tra rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
+      showToast(res.message || `Đã điền ${res.matchedCount} mục từ Google Sheet!`, 'success');
+    } catch (err) {
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ ${escapeHtml(err.message)}</span>`;
+      if (/riêng tư/i.test(err.message) && pbEl.bridgeBox) {
+        pbEl.bridgeBox.style.display = 'block';
+      }
+      showToast(err.message, 'error');
+    } finally {
+      if (pbEl.btnLoadSheet) {
         pbEl.btnLoadSheet.disabled = false;
         pbEl.btnLoadSheet.textContent = '📊 Tải dữ liệu Sheet';
       }
-    });
+    }
+  }
+
+  if (pbEl.btnLoadSheet) {
+    pbEl.btnLoadSheet.addEventListener('click', () => pbLoadFromSheet(''));
+  }
+  if (pbEl.tabSelect) {
+    pbEl.tabSelect.addEventListener('change', () => pbLoadFromSheet(pbEl.tabSelect.value));
   }
 
   if (pbEl.btnTogglePaste && pbEl.pasteBox) {

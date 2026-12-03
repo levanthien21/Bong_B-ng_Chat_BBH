@@ -2041,96 +2041,112 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   </div>
 
   <!-- ====================================================================
-       MODAL: RETION.AI — TRÌNH TẠO SYSTEM PROMPT CHUẨN 10 PHẦN TỪ GOOGLE SHEET
+       MODAL: RETION.AI — TRÌNH TẠO SYSTEM PROMPT CHUẨN 10 PHẦN (STUDIO 2-CỘT)
        ==================================================================== -->
   <div class="modal-backdrop" id="modal-prompt-builder">
-    <div class="modal-card" style="max-width: 960px; max-height: 92vh;">
-      <div class="modal-header" style="background: linear-gradient(135deg, rgba(36,58,115,0.08) 0%, rgba(15,169,140,0.08) 100%);">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div class="brand-logo" style="width: 30px; height: 30px; font-size: 15px; font-weight: 800; background: #243A73; color: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center;">R</div>
+    <div class="modal-card" style="max-width: 1140px; width: 96vw; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden;">
+      <!-- Studio Top Header -->
+      <div class="modal-header" style="flex-shrink: 0; padding: 14px 20px; background: linear-gradient(135deg, rgba(36,58,115,0.09) 0%, rgba(15,169,140,0.09) 100%); border-bottom: 1px solid var(--border-subtle);">
+        <div style="display: flex; align-items: center; gap: 11px;">
+          <div style="width: 34px; height: 34px; font-size: 16px; font-weight: 800; background: #243A73; color: #fff; border-radius: 9px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(36,58,115,0.28);">R</div>
           <div>
-            <h2 style="font-size: 15px; font-weight: 800; margin: 0;">Retion.AI · Trình Tạo System Prompt Chuẩn 10 Phần</h2>
-            <p style="font-size: 11px; color: var(--text-muted); margin: 2px 0 0 0;">Nhập nhanh từ Google Sheet khảo sát hoặc điền 34 mục → Tạo System Prompt hoàn chỉnh &amp; nạp thẳng vào File 2</p>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h2 style="font-size: 15.5px; font-weight: 800; margin: 0; letter-spacing: -0.2px;">Retion.AI · Trình Tạo System Prompt Chuẩn 10 Phần</h2>
+              <span id="pb-active-tab-pill" class="mono-badge" style="display: none; background: rgba(15,169,140,0.16); color: #0FA98C; font-size: 10.5px; font-weight: 700;">📑 Tab: ---</span>
+            </div>
+            <p style="font-size: 11.5px; color: var(--text-muted); margin: 2px 0 0 0;">Đọc thẳng Google Sheet nội bộ (không cần Share) → Kiểm tra trực quan từng nhóm → Tạo System Prompt 10 phần &amp; nạp vào File 2</p>
           </div>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div style="min-width: 130px; text-align: right;">
-            <div id="pb-prog-text" style="font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 3px;">Đã điền 0 / 34</div>
-            <div style="height: 5px; background: var(--border-subtle); border-radius: 99px; overflow: hidden;">
-              <div id="pb-prog-fill" style="height: 100%; width: 0%; background: #0FA98C; transition: width 0.25s ease;"></div>
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div style="min-width: 145px; text-align: right;">
+            <div id="pb-prog-text" style="font-size: 11.5px; font-weight: 800; color: var(--text-primary); margin-bottom: 4px;">Đã điền 0 / 34</div>
+            <div style="height: 6px; background: var(--border-subtle); border-radius: 99px; overflow: hidden;">
+              <div id="pb-prog-fill" style="height: 100%; width: 0%; background: linear-gradient(90deg, #0FA98C, #243A73); transition: width 0.25s ease;"></div>
             </div>
           </div>
-          <button class="btn btn-secondary btn-icon btn-sm" id="btn-close-prompt-builder">✕</button>
+          <button class="btn btn-secondary btn-icon btn-sm" id="btn-close-prompt-builder" title="Đóng">✕</button>
         </div>
       </div>
 
-      <div class="modal-body" style="padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
-        <!-- Quick Import from Google Sheet / Private Sheet Bridge / Direct Ctrl+V / Excel CSV -->
-        <div style="background: var(--bg-panel); border: 1.5px solid rgba(15,169,140,0.35); border-radius: 12px; padding: 12px 14px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; flex-wrap: wrap;">
-            <span style="font-size: 11.5px; font-weight: 800; color: #0FA98C; text-transform: uppercase; letter-spacing: 0.4px;">📊 Nhập nhanh từ Google Sheet (Hỗ trợ cả Sheet Riêng Tư không cần Share)</span>
-            <div style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-paste" style="font-size: 10.5px; font-weight: 700; color: #0FA98C; border-color: rgba(15,169,140,0.4);">📋 Dán bảng từ Sheet (Ctrl+V)</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-bridge" style="font-size: 10.5px; font-weight: 700; color: #7C3AED; border-color: rgba(124,58,237,0.4);">🔗 Cầu nối Sheet Riêng Tư</button>
-              <input type="file" id="pb-upload-file" accept=".xlsx,.xls,.csv" style="display: none;">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-upload-file" style="font-size: 10.5px; font-weight: 700;">📁 Excel/CSV</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-clear-form" style="font-size: 10.5px; color: var(--danger);">🗑️ Xóa trắng</button>
-            </div>
+      <!-- Studio 2-Column Body -->
+      <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 235px 1fr; overflow: hidden;">
+        <!-- Left Sidebar: Quick Section Navigation & Filter -->
+        <aside style="border-right: 1px solid var(--border-subtle); background: var(--bg-panel); padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;" id="pb-filter-bar">
+            <button type="button" class="btn btn-secondary btn-xs pb-filter-btn active" data-pb-filter="all" style="font-size: 10px; padding: 4px 2px; justify-content: center; font-weight: 700;">Tất cả</button>
+            <button type="button" class="btn btn-secondary btn-xs pb-filter-btn" data-pb-filter="filled" style="font-size: 10px; padding: 4px 2px; justify-content: center; font-weight: 700; color: #0FA98C;">✓ Đã có</button>
+            <button type="button" class="btn btn-secondary btn-xs pb-filter-btn" data-pb-filter="empty" style="font-size: 10px; padding: 4px 2px; justify-content: center; font-weight: 700;">Trống</button>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input type="url" class="input input-sm" id="pb-sheet-url" placeholder="Dán link Google Sheet bảng khảo sát (https://docs.google.com/spreadsheets/d/.../edit)..." style="flex: 1; min-width: 240px; font-size: 12px;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-pb-load-sheet" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700; white-space: nowrap;">📊 Tải dữ liệu Sheet</button>
+          <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; padding: 0 4px;">Mục lục 34 trường</div>
+          <div id="pb-toc-list" style="display: flex; flex-direction: column; gap: 4px;"></div>
+        </aside>
+
+        <!-- Right Main Area: Clean 1-Column Readable Form & Prompt Output -->
+        <div id="pb-scroll-area" style="padding: 18px 24px 24px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: var(--bg-canvas, var(--bg-surface));">
+          <!-- Clean Google Sheet Import Card -->
+          <div style="background: var(--bg-surface); border: 1.5px solid rgba(15,169,140,0.38); border-radius: 14px; padding: 14px 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; flex-wrap: wrap;">
+              <span style="font-size: 12px; font-weight: 800; color: #0FA98C;">📊 Nhập nhanh từ Google Sheet (Tự chọn đúng Tab Khảo sát)</span>
+              <div style="display: flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+                <select id="pb-tab-select" class="select select-xs" style="display: none; font-size: 11px; font-weight: 700; color: #243A73; border-color: rgba(36,58,115,0.35); max-width: 190px;" title="Chuyển sang Tab khác trong file Sheet"></select>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-paste" style="font-size: 10.5px; font-weight: 700;">📋 Dán Ctrl+V</button>
+                <input type="file" id="pb-upload-file" accept=".xlsx,.xls,.csv" style="display: none;">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-upload-file" style="font-size: 10.5px; font-weight: 700;">📁 Excel/CSV</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-toggle-bridge" style="font-size: 10.5px; color: #7C3AED;">🔗 Cầu nối</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-clear-form" style="font-size: 10.5px; color: var(--danger);">🗑️ Xóa</button>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input type="url" class="input" id="pb-sheet-url" placeholder="Dán link Google Sheet khảo sát của khách hàng vào đây..." style="flex: 1; min-width: 260px; font-size: 12.5px; padding: 9px 12px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-pb-load-sheet" style="background: #0FA98C; border-color: #0FA98C; font-weight: 800; padding: 9px 16px; white-space: nowrap;">📊 Tải dữ liệu Sheet</button>
+            </div>
+
+            <!-- Instant Ctrl+V Paste Box -->
+            <div id="pb-paste-box" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg-panel); border: 1.5px dashed rgba(15,169,140,0.45);">
+              <div style="font-size: 11px; font-weight: 700; color: #0FA98C; margin-bottom: 5px;">📋 Mở Google Sheet → Ctrl+A → Ctrl+C → rồi Ctrl+V vào đây:</div>
+              <textarea id="pb-paste-raw" class="textarea" rows="4" placeholder="Dán (Ctrl+V) nội dung bảng khảo sát..." style="font-size: 11.5px; font-family: var(--font-mono); margin-bottom: 6px;"></textarea>
+              <div style="display: flex; justify-content: flex-end;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-pb-parse-paste" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700;">⚡ Tự điền 34 trường</button>
+              </div>
+            </div>
+
+            <!-- Private Google Sheet Apps Script Bridge Setup -->
+            <div id="pb-bridge-box" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(124,58,237,0.06); border: 1.5px dashed rgba(124,58,237,0.4);">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+                <span style="font-size: 11px; font-weight: 800; color: #7C3AED;">🔗 Cầu nối đọc Sheet Riêng Tư (Đã gắn sẵn mặc định)</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-copy-gas-code" style="font-size: 10px; font-weight: 700; color: #7C3AED;">📋 Copy code Apps Script</button>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <input type="url" class="input input-xs" id="pb-bridge-url" placeholder="https://script.google.com/macros/s/.../exec" style="flex: 1; font-size: 11.5px;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-pb-save-bridge" style="background: #7C3AED; border-color: #7C3AED; font-weight: 700;">💾 Lưu</button>
+              </div>
+            </div>
           </div>
 
-          <!-- Instant Ctrl+V Paste Box (Zero Share Needed!) -->
-          <div id="pb-paste-box" style="display: none; margin-top: 9px; padding: 10px; border-radius: 9px; background: var(--bg-surface); border: 1.5px dashed rgba(15,169,140,0.45);">
-            <div style="font-size: 11px; font-weight: 700; color: #0FA98C; margin-bottom: 5px;">📋 Không cần Share: Mở Google Sheet → bấm Ctrl+A → Ctrl+C → rồi Ctrl+V vào ô dưới đây:</div>
-            <textarea id="pb-paste-raw" class="textarea" rows="4" placeholder="Dán (Ctrl+V) toàn bộ nội dung bảng khảo sát từ Google Sheet vào đây..." style="font-size: 11.5px; font-family: var(--font-mono); margin-bottom: 6px;"></textarea>
-            <div style="display: flex; justify-content: flex-end; gap: 6px;">
-              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-parse-paste" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700;">⚡ Tự điền 34 trường ngay</button>
-            </div>
-          </div>
+          <!-- Clean 1-Column Spacious Form Container -->
+          <div id="pb-form-container" style="display: flex; flex-direction: column; gap: 14px;"></div>
 
-          <!-- Private Google Sheet Apps Script Bridge Setup (1-Time Setup -> Read ALL Private Sheets Forever!) -->
-          <div id="pb-bridge-box" style="display: none; margin-top: 9px; padding: 10px 12px; border-radius: 9px; background: rgba(124,58,237,0.06); border: 1.5px dashed rgba(124,58,237,0.4);">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap;">
-              <span style="font-size: 11px; font-weight: 800; color: #7C3AED;">🔗 Cầu nối đọc mọi Google Sheet Riêng Tư (Cài 1 lần 30 giây → Đọc vĩnh viễn không cần Share!)</span>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-copy-gas-code" style="font-size: 10px; font-weight: 700; color: #7C3AED; border-color: rgba(124,58,237,0.4);">📋 Copy 15 dòng code Apps Script</button>
+          <!-- Generated Prompt Result Box -->
+          <div id="pb-result-box" style="display: none; border: 1.5px solid rgba(36,58,115,0.4); border-radius: 14px; overflow: hidden; background: var(--bg-surface); box-shadow: 0 4px 16px rgba(36,58,115,0.08);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle); background: rgba(36,58,115,0.05); flex-wrap: wrap;">
+              <b style="font-size: 13.5px; color: var(--text-primary);">✅ System Prompt Đã Tạo (Chuẩn 10 Phần)</b>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-xs" id="btn-pb-apply-file2" style="background: #0FA98C; border-color: #0FA98C; font-weight: 800; padding: 5px 12px;">💾 Áp dụng ngay vào File 2</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-copy" style="font-weight: 700;">📋 Sao chép</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-download" style="font-weight: 700;">📥 Tải .txt</button>
+              </div>
             </div>
-            <div style="font-size: 10.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 6px;">
-              1. Mở <a href="https://script.google.com/home/start" target="_blank" style="color:#7C3AED;font-weight:700;">script.google.com</a> (bằng tài khoản Google có quyền xem Sheet) → <b>Dự án mới</b> → dán 15 dòng code.<br>
-              2. Bấm <b>Triển khai (Deploy) → Tùy chọn triển khai mới → Ứng dụng web</b> (Thực thi dưới tên: <b>Tôi</b> • Ai có quyền truy cập: <b>Bất kỳ ai</b>) → Copy link <code>/exec</code> dán vào ô dưới đây:
-            </div>
-            <div style="display: flex; gap: 6px; align-items: center;">
-              <input type="url" class="input input-xs" id="pb-bridge-url" placeholder="Dán link Apps Script của bạn (https://script.google.com/macros/s/.../exec)" style="flex: 1; font-size: 11.5px;">
-              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-save-bridge" style="background: #7C3AED; border-color: #7C3AED; font-weight: 700;">💾 Lưu cầu nối</button>
-            </div>
+            <textarea id="pb-output-text" class="textarea" rows="20" style="width: 100%; border: 0; border-radius: 0; font-family: var(--font-mono); font-size: 12px; line-height: 1.65; padding: 14px 18px; background: var(--bg-surface);"></textarea>
           </div>
         </div>
+      </div>
 
-        <!-- 34-Field Survey Form (Rendered dynamically from METAS + SCHEMA I->VIII) -->
-        <div id="pb-form-container" style="display: flex; flex-direction: column; gap: 12px;"></div>
-
-        <!-- Action Bar -->
-        <div style="position: sticky; bottom: -16px; background: var(--bg-surface); border-top: 1px solid var(--border-subtle); padding: 10px 0 4px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; z-index: 5;">
-          <div id="pb-status-msg" style="font-size: 11.5px; color: var(--text-secondary); flex: 1;">Điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b> rồi bấm Tạo Prompt.</div>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-pb-generate" style="background: #243A73; border-color: #243A73; font-weight: 800; padding: 8px 18px; font-size: 12.5px;">
-            ✨ Tạo System Prompt 10 Phần
-          </button>
-        </div>
-
-        <!-- Generated Prompt Result Box -->
-        <div id="pb-result-box" style="display: none; border: 1.5px solid rgba(36,58,115,0.35); border-radius: 12px; overflow: hidden; background: var(--bg-panel);">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap;">
-            <b style="font-size: 13px; color: var(--text-primary);">✅ System Prompt Đã Tạo (Chuẩn 10 Phần)</b>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-xs" id="btn-pb-apply-file2" style="background: #0FA98C; border-color: #0FA98C; font-weight: 700;">💾 Áp dụng ngay vào File 2 (Prompt)</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-copy" style="font-weight: 700;">📋 Sao chép</button>
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-pb-download" style="font-weight: 700;">📥 Tải .txt</button>
-            </div>
-          </div>
-          <textarea id="pb-output-text" class="textarea" rows="18" style="width: 100%; border: 0; border-radius: 0; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.55; padding: 12px 14px;"></textarea>
-        </div>
+      <!-- Fixed Studio Footer Action Bar -->
+      <div style="flex-shrink: 0; padding: 11px 20px; border-top: 1px solid var(--border-subtle); background: var(--bg-surface); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <div id="pb-status-msg" style="font-size: 12px; color: var(--text-secondary); flex: 1;">Dán link Google Sheet khảo sát rồi bấm <b>Tải dữ liệu Sheet</b>, kiểm tra các mục xanh <b>✓ Đã có</b> rồi bấm Tạo Prompt.</div>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-pb-generate" style="background: #243A73; border-color: #243A73; font-weight: 800; padding: 9px 22px; font-size: 13px; border-radius: 10px;">
+          ✨ Tạo System Prompt 10 Phần
+        </button>
       </div>
     </div>
   </div>
@@ -2138,6 +2154,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=4.9"></script>
+  <script src="/app.js?v=5.0"></script>
 </body>
 </html>
