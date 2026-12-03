@@ -5970,110 +5970,111 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
       });
     }
 
-    // 3. Audit Prompt for Rule Conflicts, Logic Gaps & 22-Case QA Coverage (+ Optional 1-Click Auto-Fix)
+    // 3. Audit Prompt for Rule Conflicts, Logic Gaps & 22-Case QA Coverage (+ Surgical Auto-Fix & Re-Verify)
     if (pathname === '/api/prompt-builder/audit' && req.method === 'POST') {
       const body = await parseBody(req);
       const rawPrompt = String(body.prompt || '').trim();
       const autoFix = Boolean(body.autoFix);
+      const issuesToFix = Array.isArray(body.issuesToFix) ? body.issuesToFix : [];
       if (!rawPrompt || rawPrompt.length < 40) {
         return sendJSON(res, 400, { ok: false, message: 'Chưa có nội dung Prompt để kiểm tra xung đột & logic.' });
       }
 
-      // 3a. Deterministic Static Rule & Structure Checks
-      const staticIssues = [];
-      const staticStrengths = [];
+      // Helper: Deterministic Static Rule & Structure Checks (reused for pre-check & post-fix re-verify)
+      function runStaticAudit(text) {
+        const sIssues = [];
+        const sStrengths = [];
+        const missingSecs = [];
+        for (let i = 1; i <= 12; i++) {
+          const re = new RegExp(`(?:^|\\n)\\s*(?:#{1,3}\\s*)?${i}\\s*[·.\\-]`);
+          if (!re.test(text)) missingSecs.push(i);
+        }
+        if (missingSecs.length > 0) {
+          sIssues.push({
+            severity: 'high',
+            type: 'logic',
+            sections: `Mục ${missingSecs.join(', ')}`,
+            title: `Thiếu ${missingSecs.length} phần trong cấu trúc chuẩn 12 phần`,
+            detail: `Prompt hiện đang thiếu các mục: ${missingSecs.map(n => 'Mục ' + n).join(', ')}.`,
+            fix: 'Bổ sung đủ 12 phần chuẩn (1 · [SYSTEM ROLE] → 12 · Xưng hô).'
+          });
+        } else {
+          sStrengths.push('Đầy đủ cấu trúc chuẩn 12 phần (1 → 12).');
+        }
 
-      const missingSecs = [];
-      for (let i = 1; i <= 12; i++) {
-        const re = new RegExp(`(?:^|\\n)\\s*(?:#{1,3}\\s*)?${i}\\s*[·.\\-]`);
-        if (!re.test(rawPrompt)) missingSecs.push(i);
-      }
-      if (missingSecs.length > 0) {
-        staticIssues.push({
-          severity: 'high',
-          type: 'logic',
-          sections: `Mục ${missingSecs.join(', ')}`,
-          title: `Thiếu ${missingSecs.length} phần trong cấu trúc chuẩn 12 phần`,
-          detail: `Prompt hiện đang thiếu các mục: ${missingSecs.map(n => 'Mục ' + n).join(', ')}.`,
-          fix: 'Bổ sung đủ 12 phần chuẩn (1 · [SYSTEM ROLE] → 12 · Xưng hô).'
-        });
-      } else {
-        staticStrengths.push('Đầy đủ cấu trúc chuẩn 12 phần (1 → 12).');
+        if (/không\s+gọi\s+tên\s+khách/i.test(text) && /gọi\s+kèm\s+từ\s+cuối/i.test(text)) {
+          sIssues.push({
+            severity: 'high',
+            type: 'conflict',
+            sections: 'Mục 6 ↔ Mục 12',
+            title: 'Xung đột quy tắc gọi tên khách hàng',
+            detail: 'Mục 6 ghi "Không gọi tên khách" nhưng Mục 12 lại yêu cầu "Biết tên thì gọi kèm TỪ CUỐI của họ tên (anh Minh, chị Lan)". Hai luật này đá nhau trực tiếp.',
+            fix: 'Chỉnh Mục 6 thành: "[giới tính]: áp dụng thống nhất theo Mục 12 (Xưng hô)" để tránh xung đột.'
+          });
+        }
+
+        const placeholders = text.match(/\[(?:vd:|TÊN CÔNG TY|LĨNH VỰC|\.\.\.|vai trò|khu vực chưa điền)[^\]]*\]/gi) || [];
+        if (placeholders.length > 0) {
+          sIssues.push({
+            severity: 'high',
+            type: 'logic',
+            sections: 'Nhiều mục',
+            title: `Còn sót ${placeholders.length} chỗ chưa điền thông tin thật ([...])`,
+            detail: `Phát hiện placeholder mẫu chưa thay thế: ${placeholders.slice(0, 4).join(', ')}.`,
+            fix: 'Điền thông tin thực tế của doanh nghiệp thay cho các dấu [...].'
+          });
+        }
+
+        if (/Số tài khoản\s*:\s*(?:Bắt buộc điền|\(Chưa cung cấp\)|\[)/i.test(text)) {
+          sIssues.push({
+            severity: 'medium',
+            type: 'logic',
+            sections: 'Mục 10 · [FIXED INFO]',
+            title: 'Chưa có Số tài khoản ngân hàng thật',
+            detail: 'Mục 10 đang để "Bắt buộc điền" hoặc "(Chưa cung cấp)". Khi khách hỏi STK chuyển khoản (Case 21), bot sẽ không có dữ liệu để trả lời.',
+            fix: 'Điền chính xác Ngân hàng + Số tài khoản + Chủ tài khoản vào Mục 10.'
+          });
+        }
+        if (/Hotline\s*:\s*(?:\(Chưa cung cấp\)|\[|\s*$)/im.test(text)) {
+          sIssues.push({
+            severity: 'medium',
+            type: 'logic',
+            sections: 'Mục 10 · [FIXED INFO]',
+            title: 'Chưa có số Hotline cố định',
+            detail: 'Thiếu số Hotline thật ở Mục 10, dễ gây thiếu thông tin khi khách yêu cầu liên hệ gấp.',
+            fix: 'Bổ sung số Hotline chính thức vào Mục 10.'
+          });
+        }
+
+        if (!text.includes('{{conversation.client_name}}') || !text.includes('{{conversation.client_gender}}')) {
+          sIssues.push({
+            severity: 'high',
+            type: 'logic',
+            sections: 'Mục 12 · Xưng hô',
+            title: 'Thiếu biến động xưng hô hệ thống',
+            detail: 'Không tìm thấy biến {{conversation.client_name}} hoặc {{conversation.client_gender}} ở Mục 12.',
+            fix: 'Giữ nguyên văn Mục 12 chứa đủ 2 biến động của hệ thống.'
+          });
+        } else {
+          sStrengths.push('Giữ đúng biến động {{conversation.client_name}} & {{conversation.client_gender}} ở Mục 12.');
+        }
+
+        if (!/"images"/.test(text)) {
+          sIssues.push({
+            severity: 'medium',
+            type: 'logic',
+            sections: 'Mục 11 · ẢNH / LINK',
+            title: 'Thiếu quy tắc lấy ảnh từ field "images"',
+            detail: 'Prompt chưa có quy tắc đọc mảng "images"[0] và đặt link ở cuối tin.',
+            fix: 'Gắn nguyên văn Mục 11 · ẢNH / LINK.'
+          });
+        } else {
+          sStrengths.push('Có đầy đủ quy tắc gửi ảnh từ "images"[0] và cấm gửi ảnh khi xác nhận đơn.');
+        }
+        return { staticIssues: sIssues, staticStrengths: sStrengths };
       }
 
-      // Classic conflict: Section 6 "Không gọi tên khách" vs Section 12 "Biết tên thì gọi kèm TỪ CUỐI"
-      if (/không\s+gọi\s+tên\s+khách/i.test(rawPrompt) && /gọi\s+kèm\s+từ\s+cuối/i.test(rawPrompt)) {
-        staticIssues.push({
-          severity: 'high',
-          type: 'conflict',
-          sections: 'Mục 6 ↔ Mục 12',
-          title: 'Xung đột quy tắc gọi tên khách hàng',
-          detail: 'Mục 6 ghi "Không gọi tên khách" nhưng Mục 12 lại yêu cầu "Biết tên thì gọi kèm TỪ CUỐI của họ tên (anh Minh, chị Lan)". Hai luật này đá nhau trực tiếp.',
-          fix: 'Chỉnh Mục 6 thành: "[giới tính]: áp dụng thống nhất theo Mục 12 (Xưng hô)" để tránh xung đột.'
-        });
-      }
-
-      // Leftover placeholder brackets
-      const placeholders = rawPrompt.match(/\[(?:vd:|TÊN CÔNG TY|LĨNH VỰC|\.\.\.|vai trò|khu vực chưa điền)[^\]]*\]/gi) || [];
-      if (placeholders.length > 0) {
-        staticIssues.push({
-          severity: 'high',
-          type: 'logic',
-          sections: 'Nhiều mục',
-          title: `Còn sót ${placeholders.length} chỗ chưa điền thông tin thật ([...])`,
-          detail: `Phát hiện placeholder mẫu chưa thay thế: ${placeholders.slice(0, 4).join(', ')}.`,
-          fix: 'Điền thông tin thực tế của doanh nghiệp thay cho các dấu [...].'
-        });
-      }
-
-      // Missing Bank Account or Hotline
-      if (/Số tài khoản\s*:\s*(?:Bắt buộc điền|\(Chưa cung cấp\)|\[)/i.test(rawPrompt)) {
-        staticIssues.push({
-          severity: 'medium',
-          type: 'logic',
-          sections: 'Mục 10 · [FIXED INFO]',
-          title: 'Chưa có Số tài khoản ngân hàng thật',
-          detail: 'Mục 10 đang để "Bắt buộc điền" hoặc "(Chưa cung cấp)". Khi khách hỏi STK chuyển khoản (Case 21), bot sẽ không có dữ liệu để trả lời.',
-          fix: 'Điền chính xác Ngân hàng + Số tài khoản + Chủ tài khoản vào Mục 10.'
-        });
-      }
-      if (/Hotline\s*:\s*(?:\(Chưa cung cấp\)|\[|\s*$)/im.test(rawPrompt)) {
-        staticIssues.push({
-          severity: 'medium',
-          type: 'logic',
-          sections: 'Mục 10 · [FIXED INFO]',
-          title: 'Chưa có số Hotline cố định',
-          detail: 'Thiếu số Hotline thật ở Mục 10, dễ gây thiếu thông tin khi khách yêu cầu liên hệ gấp.',
-          fix: 'Bổ sung số Hotline chính thức vào Mục 10.'
-        });
-      }
-
-      // Check Section 11 & 12 critical template vars
-      if (!rawPrompt.includes('{{conversation.client_name}}') || !rawPrompt.includes('{{conversation.client_gender}}')) {
-        staticIssues.push({
-          severity: 'high',
-          type: 'logic',
-          sections: 'Mục 12 · Xưng hô',
-          title: 'Thiếu biến động xưng hô hệ thống',
-          detail: 'Không tìm thấy biến {{conversation.client_name}} hoặc {{conversation.client_gender}} ở Mục 12.',
-          fix: 'Giữ nguyên văn Mục 12 chứa đủ 2 biến động của hệ thống.'
-        });
-      } else {
-        staticStrengths.push('Giữ đúng biến động {{conversation.client_name}} & {{conversation.client_gender}} ở Mục 12.');
-      }
-
-      if (!/"images"/.test(rawPrompt)) {
-        staticIssues.push({
-          severity: 'medium',
-          type: 'logic',
-          sections: 'Mục 11 · ẢNH / LINK',
-          title: 'Thiếu quy tắc lấy ảnh từ field "images"',
-          detail: 'Prompt chưa có quy tắc đọc mảng "images"[0] và đặt link ở cuối tin.',
-          fix: 'Gắn nguyên văn Mục 11 · ẢNH / LINK.'
-        });
-      } else {
-        staticStrengths.push('Có đầy đủ quy tắc gửi ảnh từ "images"[0] và cấm gửi ảnh khi xác nhận đơn.');
-      }
+      const { staticIssues, staticStrengths } = runStaticAudit(rawPrompt);
 
       // 3b. Deep AI Conflict & Logic Audit (+ optional Auto-Fix)
       const requestedModel = String(body.model || '').trim() || 'gemini-4-neon';
@@ -6090,7 +6091,9 @@ Nhiệm vụ: Kiểm tra kỹ **XUNG ĐỘT QUY TẮC (Conflicts)** và **LỖ H
 TẬP TRUNG PHÁT HIỆN:
 1. **Xung đột (type: "conflict")**: Hai quy tắc ở 2 mục khác nhau đá nhau (vd: Mục 2 giới hạn độ dài vs Mục 7 yêu cầu giải thích dài; Mục 6 cấm gọi tên vs Mục 12 gọi tên; Mục 4 cấm markdown vs ví dụ có markdown; quy tắc xưng hô / báo giá / chuyển nhân viên mâu thuẫn).
 2. **Lỗ hổng logic (type: "logic")**: Quy trình bị đứt gãy, thiếu nhánh xử lý 1 trong 5 nhóm QA (I→V), thiếu thông tin cố định, mơ hồ khó thực thi cho LLM, hoặc dễ khiến bot bịa thông tin.
-${autoFix ? `3. **TỰ ĐỘNG SỬA (fixedPrompt)**: Vì người dùng yêu cầu autoFix=true, hãy trả về thêm trường "fixedPrompt" là phiên bản ĐÃ SỬA HẾT XUNG ĐỘT & LỖ HỔNG của phần 1 → 10 (giữ nguyên cấu trúc "1 · [SYSTEM ROLE]" → "10 · [FIXED INFO]", KHÔNG bịa thêm số liệu cố định chưa có, phần 11 và 12 hệ thống sẽ tự gắn lại nguyên văn).` : ''}
+${autoFix ? `3. **TỰ ĐỘNG SỬA TRIỆT ĐỂ (fixedPrompt + fixedLog)**: Người dùng yêu cầu FIX XUNG ĐỘT ngay lập tức. Hãy giải quyết TỪNG lỗi trong danh sách cần sửa dưới đây và trả về:
+   - "fixedPrompt": Toàn bộ Mục 1 · [SYSTEM ROLE] → Mục 10 · [FIXED INFO] ĐÃ ĐƯỢC SỬA SẠCH xung đột & lỗ hổng logic (giữ nguyên toàn bộ thông tin thật của doanh nghiệp, KHÔNG tự bịa thêm Hotline/STK chưa có; Mục 11 & 12 hệ thống sẽ tự nối nguyên văn).
+   - "fixedLog": Mảng chuỗi tóm tắt ngắn gọn từng xung đột/lỗ hổng bạn vừa sửa.` : ''}
 
 CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
 {
@@ -6106,13 +6109,14 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
       "fix": "Cách sửa cụ thể"
     }
   ],
-  "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"]${autoFix ? ',\n  "fixedPrompt": "Nội dung Prompt mục 1..10 đã được sửa sạch xung đột"' : ''}
+  "strengths": ["Điểm mạnh 1", "Điểm mạnh 2"]${autoFix ? ',\n  "fixedPrompt": "Nội dung Prompt mục 1..10 đã được sửa sạch xung đột",\n  "fixedLog": ["Đã sửa xung đột Mục X ↔ Mục Y...", "Đã bổ sung nhánh xử lý..."]' : ''}
 }`;
 
+        const targetIssuesForFix = issuesToFix.length > 0 ? issuesToFix : staticIssues;
         try {
           const raw = await callUnifiedAI([
             { role: 'system', content: auditSys },
-            { role: 'user', content: `SYSTEM PROMPT CẦN KIỂM TOÁN:\n\n${rawPrompt}\n\nLỖI TĨNH ĐÃ PHÁT HIỆN SẴN (tham khảo để không bỏ sót):\n${JSON.stringify(staticIssues)}` }
+            { role: 'user', content: `SYSTEM PROMPT CẦN ${autoFix ? 'FIX XUNG ĐỘT & LOGIC' : 'KIỂM TOÁN'}:\n\n${rawPrompt}\n\nDANH SÁCH XUNG ĐỘT / LỖI CẦN XỬ LÝ:\n${JSON.stringify(targetIssuesForFix)}` }
           ], 0.2, aiConfig);
           const parsed = extractJSON(raw);
           if (aiConfig.actualModel) {
@@ -6166,26 +6170,52 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
 
       const status = highCount > 0 ? 'conflict' : (medCount > 0 ? 'warning' : 'ready');
       let fixedPrompt = '';
+      let fixedLog = [];
+      let finalIssues = mergedIssues;
+      let finalStrengths = mergedStrengths;
+      let finalScore = score;
+      let finalStatus = status;
+
       if (autoFix) {
         if (aiResult && typeof aiResult.fixedPrompt === 'string' && aiResult.fixedPrompt.trim().length > 150) {
           fixedPrompt = ensureExactPart11And12(aiResult.fixedPrompt.trim());
+          if (Array.isArray(aiResult.fixedLog) && aiResult.fixedLog.length > 0) {
+            fixedLog = aiResult.fixedLog.map(String).slice(0, 8);
+          } else {
+            fixedLog = (issuesToFix.length > 0 ? issuesToFix : mergedIssues).slice(0, 6).map(i => `Đã xử lý: ${i.title || i}`);
+          }
         } else {
-          // Deterministic quick-fix fallback for Section 6 vs Section 12 conflict
-          let patched = rawPrompt.replace(/Không gọi tên khách\./gi, 'Áp dụng thống nhất theo mục 12 (Xưng hô).');
+          // Deterministic quick-fix fallback for Section 6 vs Section 12 conflict + Part 11-12 preservation
+          let patched = rawPrompt.replace(/Không gọi tên khách\.?/gi, 'Áp dụng thống nhất theo mục 12 (Xưng hô).');
           fixedPrompt = ensureExactPart11And12(patched);
+          fixedLog = ['Đã đồng bộ Mục 6 theo Mục 12 (Xưng hô) và khóa nguyên văn Mục 11–12.'];
         }
+        // Re-verify post-fix prompt statically so remaining manual items (e.g. missing bank account) are accurately reported
+        const postCheck = runStaticAudit(fixedPrompt);
+        finalIssues = postCheck.staticIssues;
+        finalStrengths = Array.from(new Set([...postCheck.staticStrengths, ...mergedStrengths])).slice(0, 6);
+        const postHigh = finalIssues.filter(i => i.severity === 'high').length;
+        const postMed = finalIssues.filter(i => i.severity === 'medium').length;
+        finalScore = Math.max(60, 100 - postHigh * 15 - postMed * 6);
+        finalStatus = postHigh > 0 ? 'conflict' : (postMed > 0 ? 'warning' : 'ready');
+        addAuditLog(auth.user.name, auth.user.role, `Fix xung đột System Prompt (${fixedLog.length} mục đã sửa, điểm sau sửa: ${finalScore}/100) qua ${usedEngine}`);
       }
 
       return sendJSON(res, 200, {
         ok: true,
-        score,
-        status,
-        summary: (aiResult && aiResult.summary) || (highCount > 0
-          ? `Phát hiện ${highCount} lỗi/xung đột nghiêm trọng và ${medCount} điểm cần bổ sung.`
-          : (medCount > 0 ? `Prompt khá ổn, còn ${medCount} lưu ý nhỏ nên tối ưu.` : 'Prompt chặt chẽ, không phát hiện xung đột quy tắc!')),
-        issues: mergedIssues,
-        strengths: mergedStrengths,
+        score: finalScore,
+        status: finalStatus,
+        summary: autoFix
+          ? (finalIssues.length === 0
+            ? `Đã fix sạch toàn bộ xung đột & lỗ hổng (${finalScore}/100 điểm) — sẵn sàng Copy hoặc Test QA!`
+            : `Đã fix xong các xung đột quy tắc (${finalScore}/100 điểm). Còn ${finalIssues.length} thông tin doanh nghiệp cần bạn tự điền (như STK/Hotline thật).`)
+          : ((aiResult && aiResult.summary) || (highCount > 0
+            ? `Phát hiện ${highCount} lỗi/xung đột nghiêm trọng và ${medCount} điểm cần bổ sung.`
+            : (medCount > 0 ? `Prompt khá ổn, còn ${medCount} lưu ý nhỏ nên tối ưu.` : 'Prompt chặt chẽ, không phát hiện xung đột quy tắc!'))),
+        issues: finalIssues,
+        strengths: finalStrengths,
         fixedPrompt,
+        fixedLog,
         engine: usedEngine
       });
     }

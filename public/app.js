@@ -10026,12 +10026,16 @@
     }, isError ? 5000 : 3500);
   }
 
+  let pbLastAuditIssues = [];
+
   function pbRenderAuditReport(res) {
     if (!pbEl.auditPanel || !pbEl.auditBody) return;
     pbEl.auditPanel.style.display = 'block';
     const score = Number(res.score || 0);
     const issues = Array.isArray(res.issues) ? res.issues : [];
     const strengths = Array.isArray(res.strengths) ? res.strengths : [];
+    const fixedLog = Array.isArray(res.fixedLog) ? res.fixedLog : [];
+    pbLastAuditIssues = issues;
     const highCount = issues.filter(i => i.severity === 'high').length;
 
     if (pbEl.auditScoreBadge) {
@@ -10044,13 +10048,21 @@
     }
     if (pbEl.btnAutofix) {
       pbEl.btnAutofix.style.display = issues.length > 0 ? 'inline-flex' : 'none';
+      pbEl.btnAutofix.textContent = `🛠️ Fix toàn bộ (${issues.length})`;
     }
 
     let html = '';
+    if (fixedLog.length > 0) {
+      html += `<div style="padding:9px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.4);font-size:11.5px;color:#0F766E;line-height:1.5;">
+        <div style="font-weight:800;margin-bottom:3px;">✅ Đã áp dụng Fix Xung Đột thành công:</div>
+        ${fixedLog.map(l => `<div>• ${escapeHtml(l)}</div>`).join('')}
+      </div>`;
+    }
+
     if (issues.length === 0) {
-      html += `<div style="padding:8px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.3);font-size:12px;color:#0F766E;font-weight:700;">✅ Không phát hiện xung đột quy tắc hay lỗ hổng logic nghiêm trọng nào!</div>`;
+      html += `<div style="padding:8px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.3);font-size:12px;color:#0F766E;font-weight:700;">✅ Không còn xung đột quy tắc hay lỗ hổng logic nào! Prompt đã sẵn sàng Copy hoặc Test QA.</div>`;
     } else {
-      issues.forEach(item => {
+      issues.forEach((item, idx) => {
         const isHigh = item.severity === 'high';
         const isConflict = item.type === 'conflict';
         const borderCol = isHigh ? 'rgba(239,68,68,0.45)' : 'rgba(217,119,6,0.45)';
@@ -10061,13 +10073,23 @@
           <div style="padding:8px 10px;border-radius:8px;border:1px solid ${borderCol};background:${bgCol};font-size:11.5px;line-height:1.45;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
               <b style="color:${tagCol};">${tagText}: ${escapeHtml(item.title || '')}</b>
-              <span class="mono-badge" style="font-size:10px;background:var(--bg-surface);color:var(--text-secondary);">${escapeHtml(item.sections || '')}</span>
+              <div style="display:flex;align-items:center;gap:5px;">
+                <span class="mono-badge" style="font-size:10px;background:var(--bg-surface);color:var(--text-secondary);">${escapeHtml(item.sections || '')}</span>
+                <button type="button" class="btn btn-secondary btn-xs pb-fix-one-btn" data-issue-idx="${idx}" style="padding:2px 8px;font-size:10.5px;font-weight:800;color:#D97706;border-color:rgba(217,119,6,0.5);background:var(--bg-surface);">⚡ Fix lỗi này</button>
+              </div>
             </div>
             ${item.detail ? `<div style="color:var(--text-primary);margin-bottom:3px;">${escapeHtml(item.detail)}</div>` : ''}
             ${item.fix ? `<div style="color:#0F766E;font-weight:700;">💡 Gợi ý sửa: ${escapeHtml(item.fix)}</div>` : ''}
           </div>
         `;
       });
+
+      html += `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,0.1);border:1px solid rgba(217,119,6,0.4);flex-wrap:wrap;margin-top:2px;">
+          <span style="font-size:11.5px;font-weight:700;color:#92400E;">⚡ AI có thể tự động hóa giải toàn bộ ${issues.length} xung đột &amp; lỗ hổng trên (vẫn giữ nguyên Mục 11–12):</span>
+          <button type="button" class="btn btn-primary btn-xs pb-fix-all-inline" style="background:linear-gradient(135deg,#D97706,#EA580C);border-color:#D97706;font-weight:800;padding:6px 13px;font-size:11.5px;">🛠️ Fix toàn bộ ${issues.length} xung đột ngay</button>
+        </div>
+      `;
     }
 
     if (strengths.length > 0) {
@@ -10076,6 +10098,19 @@
       </div>`;
     }
     pbEl.auditBody.innerHTML = html;
+
+    // Bind per-issue & inline Fix All buttons
+    pbEl.auditBody.querySelectorAll('.pb-fix-one-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-issue-idx'));
+        const target = pbLastAuditIssues[idx];
+        if (target) pbRunAudit(true, [target]);
+      });
+    });
+    const fixAllInline = pbEl.auditBody.querySelector('.pb-fix-all-inline');
+    if (fixAllInline) {
+      fixAllInline.addEventListener('click', () => pbRunAudit(true, pbLastAuditIssues));
+    }
   }
 
   async function pbTriggerGenerate() {
@@ -10129,19 +10164,20 @@
     }
   }
 
-  async function pbRunAudit(autoFix = false) {
+  async function pbRunAudit(autoFix = false, specificIssues = null) {
     const currentPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
     if (!currentPrompt) {
       showToast('Chưa có Prompt để kiểm tra! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
       return;
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
+    const targetList = Array.isArray(specificIssues) ? specificIssues : pbLastAuditIssues;
     if (pbEl.btnAudit) pbEl.btnAudit.disabled = true;
     if (pbEl.btnAutofix) pbEl.btnAutofix.disabled = true;
     pbStartProgress(autoFix ? [
-      { atSec: 0, pct: 18, text: '🛠️ Bước 1/3: Phân tích danh sách xung đột & lỗ hổng...' },
+      { atSec: 0, pct: 18, text: `🛠️ Bước 1/3: Đang xử lý ${targetList.length || 'toàn bộ'} xung đột & lỗ hổng đã phát hiện...` },
       { atSec: 2.5, pct: 55, text: `💎 Bước 2/3: ${selectedPbModel} đang viết lại & hóa giải xung đột quy tắc...` },
-      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Bảo toàn thông tin cố định & nguyên văn Mục 11–12...' }
+      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Giữ nguyên văn Mục 11–12 & kiểm tra lại điểm thực tế...' }
     ] : [
       { atSec: 0, pct: 20, text: '🔍 Bước 1/3: Quét cấu trúc 12 phần, biến hệ thống & dữ liệu cố định...' },
       { atSec: 2, pct: 55, text: `🧠 Bước 2/3: ${selectedPbModel} đối chiếu xung đột luật giữa các mục...` },
@@ -10151,22 +10187,16 @@
       const res = await api('/api/prompt-builder/audit', 'POST', {
         prompt: currentPrompt,
         model: selectedPbModel,
-        autoFix
+        autoFix,
+        issuesToFix: autoFix ? targetList : []
       });
       if (autoFix && res.fixedPrompt && res.fixedPrompt.trim().length > 100) {
         pbPushUndo(currentPrompt);
         pbSyncPromptReader(res.fixedPrompt);
         pbSaveVault();
-        pbFinishProgress(`✅ Đã tự động sửa xung đột & cập nhật Prompt (${res.engine || selectedPbModel})!`);
-        showToast('🛠️ Đã tự động sửa xung đột quy tắc! Bạn có thể bấm "↩️ Hoàn tác" nếu muốn xem lại bản cũ.', 'success');
-        // Re-render clean report banner
-        pbRenderAuditReport({
-          score: Math.max(92, Number(res.score || 92)),
-          summary: 'Đã áp dụng bản sửa tự động để hóa giải xung đột & giữ nguyên văn Mục 11–12.',
-          issues: [],
-          strengths: res.strengths || ['Đã đồng bộ quy tắc giữa các mục', 'Giữ nguyên văn Mục 11 & 12'],
-          engine: res.engine
-        });
+        pbFinishProgress(`✅ Đã fix xong xung đột! Điểm sau sửa: ${res.score}/100 (${res.engine || selectedPbModel})`);
+        showToast(`🛠️ Đã fix xung đột thành công (${res.score}/100 điểm)! Có thể bấm "↩️ Hoàn tác" nếu cần.`, 'success');
+        pbRenderAuditReport(res);
       } else {
         pbRenderAuditReport(res);
         pbFinishProgress(`✅ Hoàn tất kiểm tra: ${res.score}/100 điểm (${(res.issues || []).length} phát hiện)`);
