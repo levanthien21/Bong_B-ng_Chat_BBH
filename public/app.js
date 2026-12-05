@@ -8739,59 +8739,83 @@
     const th = r.thresholds || {};
     const sev = m.severity_counts || {};
     const groups = m.group_stats || {};
-    const conclusionColor = r.conclusion === 'pass' ? '#059669' : (r.conclusion === 'fail' ? '#e11d48' : '#d97706');
+    const conclusionColor = r.conclusion === 'pass' ? '#0D9488' : (r.conclusion === 'fail' ? '#DC2626' : '#D97706');
+    const conclusionDot = r.conclusion === 'pass' ? 'pass' : (r.conclusion === 'fail' ? 'fail' : 'warn');
+    const dotFor = (st) => st === 'fail' ? 'fail' : (st === 'warn' ? 'warn' : 'pass');
 
     qaEl.sidebarSummary.innerHTML = `
-      <div class="qa-conclusion-banner verdict-${r.conclusion}" style="padding:10px 12px;margin-bottom:10px;">
-        <div>
-          <div style="font-size:10px;font-weight:700;color:var(--text-secondary);">KẾT LUẬN NGHIỆM THU</div>
-          <div style="font-size:16px;font-weight:900;color:${conclusionColor};">${r.conclusion === 'pass' ? '✅' : (r.conclusion === 'fail' ? '❌' : '⚠️')} ${escapeHtml(r.conclusion_label)}</div>
+      <div class="emil-verdict-card verdict-${r.conclusion}">
+        <div style="min-width: 0;">
+          <div style="font-size: 10px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase;">Kết luận nghiệm thu</div>
+          <div style="display: flex; align-items: center; gap: 7px; margin-top: 2px;">
+            <span class="emil-status-dot ${conclusionDot}"></span>
+            <span style="font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: ${conclusionColor};">${escapeHtml(r.conclusion_label)}</span>
+          </div>
         </div>
-        <button type="button" class="btn btn-primary btn-xs" id="btn-sidebar-open-modal" style="font-weight:700;">Mở Chi Tiết ➔</button>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-sidebar-open-modal" style="font-weight: 600; padding: 5px 10px;">Chi tiết →</button>
       </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
-        <div class="qa-kpi-card status-${th.hallucination_status || 'pass'}" style="padding:8px;">
-          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">ẢO GIÁC (≤2% ĐẠT)</span>
-          <span style="font-size:15px;font-weight:800;">${m.hallucination_rate ?? 0}%</span>
-          <span style="font-size:9.5px;color:var(--text-secondary);">${m.hallucination_replies || 0}/${m.total_bot_replies || 0} câu bot</span>
+      <div class="emil-kpi-grid">
+        <div class="emil-kpi-card">
+          <div class="emil-kpi-head">
+            <span>ẢO GIÁC (≤2%)</span>
+            <span class="emil-status-dot ${dotFor(th.hallucination_status)}"></span>
+          </div>
+          <div class="emil-kpi-val">${m.hallucination_rate ?? 0}%</div>
+          <div class="emil-kpi-sub">${m.hallucination_replies || 0}/${m.total_bot_replies || 0} câu bot</div>
         </div>
-        <div class="qa-kpi-card status-${th.total_error_status || 'pass'}" style="padding:8px;">
-          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">TỔNG LỖI (≤5% ĐẠT)</span>
-          <span style="font-size:15px;font-weight:800;">${m.total_error_rate ?? 0}%</span>
-          <span style="font-size:9.5px;color:var(--text-secondary);">${m.reviewed_conversations || 0}/${m.total_conversations || 0} hội thoại</span>
+        <div class="emil-kpi-card">
+          <div class="emil-kpi-head">
+            <span>TỔNG LỖI (≤5%)</span>
+            <span class="emil-status-dot ${dotFor(th.total_error_status)}"></span>
+          </div>
+          <div class="emil-kpi-val">${m.total_error_rate ?? 0}%</div>
+          <div class="emil-kpi-sub">${m.reviewed_conversations || 0}/${m.total_conversations || 0} hội thoại</div>
         </div>
-        <div class="qa-kpi-card status-${th.critical_status || 'pass'}" style="padding:8px;">
-          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">NGHIÊM TRỌNG (=0)</span>
-          <span style="font-size:15px;font-weight:800;color:${sev.critical > 0 ? '#e11d48' : '#059669'};">${sev.critical || 0}</span>
-          <span style="font-size:9.5px;color:var(--text-secondary);">Lớn:${sev.major || 0} • TB:${sev.medium || 0} • Nhỏ:${sev.minor || 0}</span>
+        <div class="emil-kpi-card">
+          <div class="emil-kpi-head">
+            <span>NGHIÊM TRỌNG (=0)</span>
+            <span class="emil-status-dot ${sev.critical > 0 ? 'fail' : 'pass'}"></span>
+          </div>
+          <div class="emil-kpi-val" style="color:${sev.critical > 0 ? 'var(--danger)' : 'var(--text-primary)'};">${sev.critical || 0}</div>
+          <div class="emil-kpi-sub">Lớn ${sev.major || 0} · TB ${sev.medium || 0} · Nhỏ ${sev.minor || 0}</div>
         </div>
-        <div class="qa-kpi-card" style="padding:8px;">
-          <span style="font-size:9.5px;color:var(--text-muted);font-weight:700;">XỬ LÝ LỖI</span>
-          <span style="font-size:13px;font-weight:800;">🟢 ${m.issue_summary?.resolved || 0} / 🟡 ${m.issue_summary?.in_progress || 0}</span>
-          <span style="font-size:9.5px;color:var(--text-secondary);">Chưa xử lý: ${m.issue_summary?.open || 0}</span>
+        <div class="emil-kpi-card">
+          <div class="emil-kpi-head">
+            <span>XỬ LÝ LỖI</span>
+            <span class="emil-status-dot ${(m.issue_summary?.open || 0) > 0 ? 'warn' : 'pass'}"></span>
+          </div>
+          <div class="emil-kpi-val">${m.issue_summary?.resolved || 0}<span style="font-size:12px;font-weight:500;color:var(--text-muted);"> / ${(m.issue_summary?.resolved || 0) + (m.issue_summary?.in_progress || 0) + (m.issue_summary?.open || 0)}</span></div>
+          <div class="emil-kpi-sub">Chưa xử lý: ${m.issue_summary?.open || 0}</div>
         </div>
       </div>
 
-      <div class="clean-card" style="padding:8px 10px;margin-bottom:8px;">
-        <div style="font-size:11px;font-weight:700;margin-bottom:6px;">Tỉ lệ lỗi 7 nhóm (A → G)</div>
-        ${Object.keys(QA_GROUPS_LABELS).map(code => {
-          const gs = groups[code] || { count: 0, rate: 0 };
-          return `
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;padding:2px 0;">
-              <span><b>${escapeHtml(QA_GROUPS_LABELS[code])}</b></span>
-              <span style="font-family:var(--font-mono);font-weight:700;color:${gs.count > 0 ? '#e11d48' : 'var(--text-muted)'};">${gs.count} (${gs.rate}%)</span>
-            </div>`;
-        }).join('')}
+      <div class="clean-card" style="padding: 11px 13px !important;">
+        <div style="font-size: 11.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); margin-bottom: 6px;">Phân bổ lỗi theo 7 nhóm (A → G)</div>
+        <div class="emil-group-list">
+          ${Object.keys(QA_GROUPS_LABELS).map(code => {
+            const gs = groups[code] || { count: 0, rate: 0 };
+            const hasErr = gs.count > 0;
+            const barW = Math.min(100, Math.max(hasErr ? 12 : 0, Number(gs.rate || 0)));
+            return `
+              <div class="emil-group-row ${hasErr ? 'has-error' : ''}">
+                <span class="emil-group-name">${escapeHtml(QA_GROUPS_LABELS[code])}</span>
+                <div class="emil-group-right">
+                  ${hasErr ? `<div class="emil-group-bar"><div class="emil-group-bar-fill" style="width:${barW}%;"></div></div>` : ''}
+                  <span class="emil-group-val">${gs.count} (${gs.rate}%)</span>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
       </div>
 
       ${(r.repeated_recommendations || []).length > 0 ? `
-        <div style="font-size:10.5px;padding:7px 9px;background:rgba(225,29,72,0.06);border:1px solid rgba(225,29,72,0.28);border-radius:8px;margin-bottom:6px;">
-          <b style="color:#e11d48;">🔁 ${r.repeated_recommendations.length} lỗi lặp ≥ 2 lần</b> đã có Nguyên nhân gốc, Hành động, Người phụ trách &amp; Thời hạn.
+        <div style="font-size:11px;padding:8px 11px;background:rgba(220,38,38,0.04);border:1px solid rgba(220,38,38,0.2);border-radius:9px;margin-top:8px;color:var(--text-primary);">
+          <span class="emil-status-dot fail" style="margin-right:5px;"></span><b>${r.repeated_recommendations.length} lỗi lặp ≥ 2 lần</b> cần xử lý tận gốc.
         </div>` : ''}
       ${(r.client_actions || []).length > 0 ? `
-        <div style="font-size:10.5px;padding:7px 9px;background:rgba(79,70,229,0.06);border:1px solid rgba(79,70,229,0.28);border-radius:8px;">
-          <b style="color:#4f46e5;">🤝 ${r.client_actions.length} việc cần khách hàng phối hợp</b>
+        <div style="font-size:11px;padding:8px 11px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;margin-top:6px;color:var(--text-secondary);">
+          <b style="color:var(--text-primary);">${r.client_actions.length} mục</b> cần khách hàng phối hợp.
         </div>` : ''}
     `;
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=4.0">
+  <link rel="stylesheet" href="/styles.css?v=5.0">
   <!-- SheetJS: Instant client-side Excel (.xlsx, .xls) and CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -317,55 +317,48 @@
 
           <!-- CÁCH 1: TỰ SOẠN CÂU HỎI THỦ CÔNG (CÓ TÍNH NĂNG BẬT/TẮT TEST ĐA LUỒNG & CHECKLIST HẬU KIỂM) -->
           <div id="view-manual-qa" class="qa-view-pane active">
-            <!-- QUICK TEST USER MANAGER CARD (TẠO MỚI USER / KHÁCH HÀNG TEST ĐA LUỒNG) -->
-            <div class="clean-card" id="test-user-manager-card" style="padding: 9px 12px; margin-bottom: 6px; background: linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(13,148,136,0.04) 100%); border: 1.5px solid rgba(79,70,229,0.28); border-radius: 9px;">
-              <!-- Header Bar: Title, Count Badge, Quick Utility Buttons -->
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+            <!-- QUICK TEST USER MANAGER CARD (EMIL CRAFT: CALM HIERARCHY & PROGRESSIVE DISCLOSURE) -->
+            <div class="clean-card" id="test-user-manager-card">
+              <!-- Row 1: Calm Title + Count + Primary 2 Actions -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px;">
                 <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
-                  <span style="font-size: 15px;">👤</span>
-                  <div style="min-width: 0;">
-                    <div style="font-size: 12px; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; gap: 5px;">
-                      <span>Khách Hàng / User Test</span>
-                      <span class="count-pill" id="test-user-count-badge" style="background: rgba(79,70,229,0.15); color: #4F46E5; font-size: 9.5px; font-weight: 700;">0 khách</span>
-                    </div>
-                  </div>
+                  <span style="font-size: 12.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--text-primary);">Khách hàng test</span>
+                  <span class="count-pill" id="test-user-count-badge" style="font-size: 10px; font-weight: 600;">0 khách</span>
                 </div>
-                <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-tu-toggle-form" style="font-size: 10px; padding: 2px 7px; color: #4F46E5; border-color: rgba(79,70,229,0.35); font-weight: 700;">
-                    ➕ Thêm User
+                <div style="display: flex; gap: 3px; align-items: center;">
+                  <button type="button" class="emil-ghost-btn accent" id="btn-tu-toggle-form" title="Thêm hồ sơ khách test mới">
+                    + Thêm
                   </button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-tu-quick-random" title="Tự động tạo nhanh 1 User test với tên Việt &amp; SĐT ngẫu nhiên" style="font-size: 10px; padding: 2px 7px;">
-                    🎲 Sinh nhanh
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-tu-reset-chat" title="Xóa cache phiên chatbox để bắt đầu như khách hàng mới 100%" style="font-size: 10px; padding: 2px 7px; color: var(--teal); border-color: rgba(13,148,136,0.35); font-weight: 700;">
-                    🔄 Khách mới (Reset Bot)
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-open-test-users" title="Quản lý chi tiết danh sách tài khoản test" style="font-size: 10px; padding: 2px 6px;">
-                    👥 Danh sách
+                  <button type="button" class="emil-ghost-btn" id="btn-tu-reset-chat" title="Xóa cache phiên chatbox để bắt đầu như khách hàng mới 100%">
+                    Khách mới
                   </button>
                 </div>
               </div>
 
-              <!-- Active Customer Bar: Hiện thông tin User đang chọn để test -->
-              <div id="tu-active-box" style="display: none; background: var(--bg-surface); border: 1px solid rgba(79,70,229,0.25); border-radius: 7px; padding: 7px 10px; margin-bottom: 6px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
-                  <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
-                    <span class="badge-pill-xs" style="background: rgba(5,150,105,0.15); color: var(--success); font-weight: 700;">🟢 Đang test</span>
-                    <span id="tu-active-name" style="font-size: 11.5px; font-weight: 800; color: var(--text-primary);">---</span>
-                    <span id="tu-active-phone" style="font-size: 11px; font-weight: 700; color: #4F46E5; font-family: var(--font-mono);">---</span>
+              <!-- Active Customer Card: Clean Hairline Surface -->
+              <div id="tu-active-box" style="display: none;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                  <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+                    <span class="emil-status-dot pass" title="Đang test"></span>
+                    <div style="min-width: 0;">
+                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                        <span id="tu-active-name" style="font-size: 12px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.01em;">---</span>
+                        <span id="tu-active-phone" style="font-size: 11px; font-weight: 500; color: var(--text-secondary); font-family: var(--font-mono); font-variant-numeric: tabular-nums;">---</span>
+                      </div>
+                      <div id="tu-active-flow" style="font-size: 10.5px; color: var(--text-muted); max-width: 185px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Luồng tự do</div>
+                    </div>
                   </div>
-                  <span id="tu-active-flow" class="mono-badge" style="font-size: 9.5px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Luồng tự do</span>
-                </div>
-                <!-- 1-Click Copy & Quick Actions for the Chatbox Form -->
-                <div style="display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 10px;">
-                  <span style="color: var(--text-muted); font-size: 9.5px;">📋 Copy điền form:</span>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-tu-name" style="font-size: 9.5px; padding: 1px 6px;" title="Copy Họ Tên">Tên</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-tu-phone" style="font-size: 9.5px; padding: 1px 6px;" title="Copy Số Điện Thoại">SĐT</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-tu-email" style="font-size: 9.5px; padding: 1px 6px;" title="Copy Email">Email</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-copy-tu-all" style="font-size: 9.5px; padding: 1px 6px; color: #4F46E5; font-weight: 700;" title="Copy tất cả thông tin">Copy All</button>
-                  <button type="button" class="btn btn-primary btn-xs" id="btn-tu-send-intro" style="font-size: 9.5px; padding: 1px 7px; background: #4F46E5; border-color: #4F46E5; margin-left: auto;" title="Gửi câu giới thiệu khách hàng vào khung chat">
-                    ⚡ Gửi Lời Chào
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-tu-send-intro" style="font-size: 10.5px; padding: 4px 10px; font-weight: 600; flex-shrink: 0;" title="Gửi câu giới thiệu khách hàng vào khung chat">
+                    Gửi chào
                   </button>
+                </div>
+                <!-- Quiet Copy Bar -->
+                <div style="display: flex; gap: 2px; align-items: center; padding-top: 6px; border-top: 1px solid var(--border-subtle);">
+                  <span style="color: var(--text-muted); font-size: 10px; margin-right: 4px;">Copy:</span>
+                  <button type="button" class="emil-ghost-btn" id="btn-copy-tu-name" style="font-size: 10px; padding: 2px 6px;" title="Copy Họ Tên">Tên</button>
+                  <button type="button" class="emil-ghost-btn" id="btn-copy-tu-phone" style="font-size: 10px; padding: 2px 6px;" title="Copy Số Điện Thoại">SĐT</button>
+                  <button type="button" class="emil-ghost-btn" id="btn-copy-tu-email" style="font-size: 10px; padding: 2px 6px;" title="Copy Email">Email</button>
+                  <button type="button" class="emil-ghost-btn" id="btn-copy-tu-all" style="font-size: 10px; padding: 2px 6px; color: var(--text-primary);" title="Copy tất cả thông tin">Tất cả</button>
                 </div>
               </div>
 
@@ -403,25 +396,30 @@
                 </div>
               </div>
 
-              <!-- Danh sách Test Users dạng Chips nhanh để chuyển đổi tức thì -->
+              <!-- Danh sách Test Users dạng Chips nhanh + Tiện ích phụ gọn gàng -->
               <div id="tu-chips-container" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin;">
                 <!-- Populated dynamically: user chips -->
+              </div>
+              <div class="emil-disclosure-row">
+                <button type="button" class="emil-ghost-btn" id="btn-tu-quick-random" title="Tự động tạo nhanh 1 User test với tên Việt &amp; SĐT ngẫu nhiên" style="font-size: 10.5px;">
+                  Sinh nhanh 1 khách
+                </button>
+                <button type="button" class="emil-ghost-btn" id="btn-open-test-users" title="Quản lý chi tiết danh sách tài khoản test" style="font-size: 10.5px;">
+                  Quản lý danh sách →
+                </button>
               </div>
             </div>
 
             <!-- BẬT / TẮT CHẾ ĐỘ TEST ĐA LUỒNG & CHECKLIST HẬU KIỂM -->
             <div class="clean-card multiflow-toggle-card" id="multiflow-toggle-card">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
-                  <span style="font-size: 16px;">🗂️</span>
-                  <div style="min-width: 0;">
-                    <div style="font-size: 12px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                      <span>Test Đa Luồng & Checklist</span>
-                      <span id="mf-mode-status-badge" class="badge-pill-xs off">Đang tắt</span>
-                    </div>
-                    <div style="font-size: 10.5px; color: var(--text-secondary); line-height: 1.35; margin-top: 2px;">
-                      Test từng trường hợp ➔ <code>/reset</code> ➔ Đánh giá & Ghi chú hậu kiểm ➔ Test tiếp
-                    </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div style="min-width: 0;">
+                  <div style="font-size: 12.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
+                    <span>Test đa luồng &amp; Checklist</span>
+                    <span id="mf-mode-status-badge" class="badge-pill-xs off">Đang tắt</span>
+                  </div>
+                  <div style="font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-top: 2px;">
+                    Tự động /reset và ghi chú hậu kiểm sau từng trường hợp
                   </div>
                 </div>
                 <label class="switch-toggle" title="Bật / Tắt chế độ Test Đa Luồng theo Checklist có /reset và ghi chú hậu kiểm">
@@ -433,26 +431,26 @@
 
             <!-- CHẾ ĐỘ 1A (KHI TẮT ĐA LUỒNG): SOẠN DANH SÁCH CÂU HỎI ĐƠN LUỒNG MẶC ĐỊNH -->
             <div class="clean-card" id="singleflow-editor-card">
-              <!-- Row 1: Card Header Title + Count & Quick Utilities -->
-              <div class="clean-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px;">
+              <!-- Row 1: Calm Header + Quiet Utilities -->
+              <div class="clean-card-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                 <div class="clean-card-title" style="white-space: nowrap; display: flex; align-items: center; gap: 6px;">
-                  <span style="font-weight: 700; font-size: 13px;">Soạn câu hỏi</span>
+                  <span style="font-weight: 700; font-size: 12.5px; letter-spacing: -0.015em;">Soạn câu hỏi</span>
                   <span class="count-pill" id="manual-q-count">8 câu</span>
                 </div>
-                <div style="display: flex; gap: 4px; align-items: center;">
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-convert-to-checklist" title="Chuyển danh sách câu hỏi này sang Checklist Đa Luồng (có /reset & ghi chú)" style="padding: 2px 6px; font-size: 10.5px; color: var(--teal);">🗂️ Sang Checklist</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-clean-qa-text" title="Tự động lọc bỏ đáp án và số thứ tự nếu lỡ dán kèm đáp án" style="padding: 2px 7px; font-size: 11px;">🧹 Lọc</button>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-clear-manual-text" title="Xóa trắng danh sách câu hỏi" style="padding: 2px 7px; font-size: 11px; color: var(--danger);">🗑️ Xóa</button>
+                <div style="display: flex; gap: 2px; align-items: center;">
+                  <button type="button" class="emil-ghost-btn" id="btn-convert-to-checklist" title="Chuyển danh sách câu hỏi này sang Checklist Đa Luồng" style="font-size: 10.5px;">Checklist</button>
+                  <button type="button" class="emil-ghost-btn" id="btn-clean-qa-text" title="Tự động lọc bỏ đáp án và số thứ tự nếu lỡ dán kèm đáp án" style="font-size: 10.5px;">Lọc</button>
+                  <button type="button" class="emil-ghost-btn danger" id="btn-clear-manual-text" title="Xóa trắng danh sách câu hỏi" style="font-size: 10.5px;">Xóa</button>
                 </div>
               </div>
 
-              <!-- Row 2: Smart Action Bar (AI Generator + Sample Pack) -->
+              <!-- Row 2: Smart Action Bar (Quiet Neutral) -->
               <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-generate-qa-from-files" style="flex: 1.25; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217, 119, 87, 0.4); background: rgba(217, 119, 87, 0.05); padding: 5px 8px; font-size: 11px;" title="Phân tích File 1 & 2 để tự động dựng các câu hỏi Q&A tự nhiên đúng ngành nghề">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-generate-qa-from-files" style="flex: 1.3; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Phân tích File 1 & 2 để tự động dựng các câu hỏi Q&A tự nhiên đúng ngành nghề">
                   <span>✨ Dựng từ 2 File (AI)</span>
                 </button>
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-load-sample-questions" style="flex: 0.75; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Nạp danh sách 8 câu hỏi tình huống mẫu">
-                  <span>➕ Nạp mẫu</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-load-sample-questions" style="flex: 0.7; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Nạp danh sách 8 câu hỏi tình huống mẫu">
+                  <span>Nạp mẫu</span>
                 </button>
               </div>
 
@@ -856,12 +854,12 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
           </div>
         </div>
 
-        <!-- Right Panel View Tabs -->
+        <!-- Right Panel View Tabs (Single-line crisp underline bar) -->
         <div class="right-tabs-nav">
-          <button type="button" class="tab-pill active" id="rtab-eval" data-tab="eval">🎯 Đánh Giá</button>
-          <button type="button" class="tab-pill" id="rtab-qareport" data-tab="qareport">📊 Báo Cáo QA</button>
-          <button type="button" class="tab-pill" id="rtab-transcript" data-tab="transcript">💬 Luồng</button>
-          <button type="button" class="tab-pill" id="rtab-history" data-tab="history">📋 Lịch Sử</button>
+          <button type="button" class="tab-pill active" id="rtab-eval" data-tab="eval">Đánh giá</button>
+          <button type="button" class="tab-pill" id="rtab-qareport" data-tab="qareport">Báo cáo QA</button>
+          <button type="button" class="tab-pill" id="rtab-transcript" data-tab="transcript">Luồng</button>
+          <button type="button" class="tab-pill" id="rtab-history" data-tab="history">Lịch sử</button>
         </div>
 
         <div class="panel-body">
@@ -901,15 +899,15 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
 
           <!-- TAB 1B: BÁO CÁO NGHIỆM THU QA (CHỈ SỐ, ẢO GIÁC, 7 NHÓM LỖI, NGƯỠNG, KHUYẾN NGHỊ) -->
           <div id="pane-qareport" class="right-pane-content" style="display: none;">
-            <div style="display: flex; gap: 5px; align-items: center; margin-bottom: 8px;">
-              <select id="qa-report-history-select" class="select select-xs" style="flex: 1; font-size: 11px; font-weight: 600;">
+            <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 6px;">
+              <select id="qa-report-history-select" class="select select-xs" style="flex: 1; font-size: 11.5px; font-weight: 600;">
                 <option value="">-- Chưa có báo cáo QA --</option>
               </select>
-              <button type="button" class="btn btn-primary btn-xs" id="btn-open-full-qa-report" title="Mở Báo cáo Nghiệm thu QA đầy đủ toàn màn hình" style="white-space: nowrap; font-weight: 700;">📊 Xem Đầy Đủ</button>
+              <button type="button" class="btn btn-primary btn-xs" id="btn-open-full-qa-report" title="Mở Báo cáo Nghiệm thu QA đầy đủ toàn màn hình" style="white-space: nowrap; font-weight: 600; padding: 5px 10px;">Xem đầy đủ</button>
             </div>
-            <div style="display: flex; gap: 5px; margin-bottom: 8px;">
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-compile-from-evals" style="flex: 1; justify-content: center; font-weight: 700; color: var(--teal); border-color: rgba(13,148,136,0.35);">
-                ⚡ Tổng hợp Báo cáo từ Lịch sử Đánh giá
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+              <button type="button" class="emil-ghost-btn" id="btn-compile-from-evals" style="font-size: 11px; color: var(--text-secondary);">
+                ↻ Tổng hợp báo cáo từ lịch sử đánh giá
               </button>
             </div>
             <div id="qa-report-sidebar-summary">
@@ -2226,6 +2224,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=5.5"></script>
+  <script src="/app.js?v=5.6"></script>
 </body>
 </html>

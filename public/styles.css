@@ -2311,3 +2311,441 @@ body.mode-zen .side-panel {
   #modal-qa-report .modal-card { max-width: 100% !important; max-height: none !important; box-shadow: none !important; border: none !important; }
   #modal-qa-report .modal-header button, #modal-qa-report .modal-header select { display: none !important; }
 }
+
+/* ==========================================================================
+   EMIL KOWALSKI DESIGN ENGINEERING LAYER (emil-design-eng + ui-cheatsheet)
+   Calm neutral surfaces, crisp 1px hairlines, tabular-nums, tactile press
+   feedback (scale 0.97), custom ease-out under 200ms, uncluttered 2 sidebars.
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --left-sidebar-width: 356px;
+  --right-sidebar-width: 376px;
+}
+
+/* Tactile Press & Purposeful Micro-Transitions (never transition: all) */
+.btn,
+.tab-pill,
+.seg-btn,
+.qa-ctx-pill,
+.history-subtab-btn {
+  transition: transform 140ms var(--ease-out),
+              background-color 150ms ease,
+              border-color 150ms ease,
+              color 150ms ease,
+              box-shadow 150ms ease !important;
+}
+
+.btn:active:not(:disabled),
+.tab-pill:active,
+.seg-btn:active,
+.qa-ctx-pill:active,
+.history-subtab-btn:active {
+  transform: scale(0.97);
+}
+
+/* Tabular Numbers Everywhere Data Changes */
+.metric-num,
+.count-pill,
+.mono-badge,
+.emil-kpi-val,
+.emil-group-val,
+.qa-delta-pill {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Calm Sidebar Shell & Breathing Room */
+.side-panel {
+  background: var(--bg-canvas) !important;
+}
+
+.side-panel .panel-header {
+  padding: 12px 14px !important;
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.side-panel .panel-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+.side-panel .panel-body {
+  padding: 12px 14px 20px 14px !important;
+  gap: 12px !important;
+}
+
+/* Unified Calm Card Surface inside Sidebars (removes visual noise & rainbow borders) */
+.side-panel .clean-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 12px 13px !important;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.03) !important;
+  margin-bottom: 0 !important;
+}
+
+/* Left Sidebar Mode Switcher: Crisp Linear-style Segmented Control */
+.left-panel .qa-mode-tabs,
+.left-panel .panel-tabs {
+  background: var(--bg-panel) !important;
+  padding: 3px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border-subtle) !important;
+  gap: 2px !important;
+}
+
+.left-panel .qa-mode-tabs .tab-pill,
+.left-panel .panel-tabs .tab-pill,
+.left-panel .qa-mode-tab {
+  border-radius: 7px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  padding: 6px 8px !important;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.left-panel .qa-mode-tabs .tab-pill.active,
+.left-panel .panel-tabs .tab-pill.active,
+.left-panel .qa-mode-tab.active {
+  background: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08), 0 0 0 1px rgba(20, 20, 19, 0.04) !important;
+}
+
+/* Quiet Ghost Utility Button (low visual weight until hover) */
+.emil-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 140ms var(--ease-out), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.emil-ghost-btn:hover {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+.emil-ghost-btn:active {
+  transform: scale(0.97);
+}
+
+.emil-ghost-btn.danger:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: rgba(220, 38, 38, 0.2);
+}
+
+.emil-ghost-btn.accent {
+  color: var(--text-primary);
+  background: var(--bg-panel);
+  border-color: var(--border-subtle);
+}
+
+.emil-ghost-btn.accent:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+/* Left Panel: Test User Card (Calm, Uncluttered, Single Visual Hierarchy) */
+#test-user-manager-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 12px !important;
+  padding: 12px 13px !important;
+}
+
+#tu-active-box {
+  background: var(--bg-canvas) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 9px !important;
+  padding: 9px 10px !important;
+  margin-bottom: 8px !important;
+}
+
+.emil-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.emil-status-dot.pass { background: #0D9488; }
+.emil-status-dot.fail { background: #DC2626; }
+.emil-status-dot.warn { background: #D97706; }
+.emil-status-dot.muted { background: var(--text-muted); }
+
+/* Left Panel: Multi-flow Toggle Row (Calm Neutral — no screaming yellow background) */
+.multiflow-toggle-card {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  padding: 11px 13px !important;
+}
+
+.multiflow-toggle-card.is-active,
+.multiflow-toggle-card.active {
+  border-color: rgba(13, 148, 136, 0.45) !important;
+  background: rgba(13, 148, 136, 0.04) !important;
+}
+
+/* Left Panel: Clean Question Editor */
+#singleflow-editor-card textarea#manual-questions-input {
+  border-radius: 9px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-canvas) !important;
+  padding: 10px 11px !important;
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  transition: border-color 150ms ease, background-color 150ms ease !important;
+}
+
+#singleflow-editor-card textarea#manual-questions-input:focus {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-strong) !important;
+}
+
+/* Right Panel: Crisp Metric Strip (Calm, Aligned, Tabular) */
+.metric-strip-bar {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding: 10px 8px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 0 !important;
+}
+
+.metric-strip-bar .metric-item {
+  position: relative;
+  padding: 2px 6px !important;
+  gap: 2px !important;
+}
+
+.metric-strip-bar .metric-item:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 18%;
+  height: 64%;
+  width: 1px;
+  background: var(--border-subtle);
+}
+
+.metric-strip-bar .metric-num {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+}
+
+.metric-strip-bar .metric-lbl {
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em !important;
+  color: var(--text-muted) !important;
+}
+
+/* Right Panel: Crisp Single-Line Underline Tabs (Fixes 2-Line Wrapping!) */
+.right-tabs-nav {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  padding: 0 10px !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+}
+
+.right-tabs-nav .tab-pill {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  padding: 9px 4px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  justify-content: center !important;
+  box-shadow: none !important;
+}
+
+.right-tabs-nav .tab-pill:hover {
+  color: var(--text-primary) !important;
+  background: transparent !important;
+}
+
+.right-tabs-nav .tab-pill.active {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+  border-bottom-color: var(--text-primary) !important;
+  background: transparent !important;
+}
+
+/* Right Panel: Calm Verdict Banner & 2x2 KPI Cards (No Rainbow Borders) */
+.emil-verdict-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  margin-bottom: 10px;
+}
+
+.emil-verdict-card.verdict-fail {
+  background: rgba(220, 38, 38, 0.045);
+  border-color: rgba(220, 38, 38, 0.22);
+}
+
+.emil-verdict-card.verdict-pass {
+  background: rgba(13, 148, 136, 0.05);
+  border-color: rgba(13, 148, 136, 0.24);
+}
+
+.emil-verdict-card.verdict-warn {
+  background: rgba(217, 119, 6, 0.05);
+  border-color: rgba(217, 119, 6, 0.24);
+}
+
+.emil-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.emil-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.emil-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.emil-kpi-val {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.emil-kpi-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+/* Right Panel: 7-Group Error Breakdown Rows */
+.emil-group-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.emil-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+}
+
+.emil-group-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.emil-group-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emil-group-row.has-error .emil-group-name {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.emil-group-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.emil-group-bar {
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.emil-group-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--danger);
+}
+
+.emil-group-val {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 56px;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.emil-group-row.has-error .emil-group-val {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Smooth Collapsible Disclosure Row */
+.emil-disclosure-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 7px;
+  margin-top: 7px;
+  border-top: 1px solid var(--border-subtle);
+}
