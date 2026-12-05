@@ -3003,3 +3003,128 @@ body.mode-zen .side-panel {
   font-weight: 700 !important;
   box-shadow: 0 1px 3px rgba(20, 20, 19, 0.08), 0 0 0 1px rgba(20, 20, 19, 0.04) !important;
 }
+
+/* ==========================================================================
+   CHECKLIST 22 TAB (5 GROUPS I -> V, EMIL KOWALSKI CALM CARDS)
+   ========================================================================== */
+
+.cl22-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.cl22-filter-bar .emil-ghost-btn {
+  font-size: 10.5px;
+  padding: 2px 7px;
+}
+
+.cl22-filter-bar .emil-ghost-btn.active {
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  border-color: var(--text-primary);
+}
+
+.cl22-group-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cl22-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cl22-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cl22-card.is-running {
+  border-color: var(--text-primary);
+  background: var(--bg-canvas);
+}
+
+.cl22-card.is-pass {
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+.cl22-card.is-fail {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.025);
+}
+
+.cl22-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cl22-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.cl22-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.cl22-q-input {
+  width: 100%;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 5px 8px;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cl22-q-input:focus {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+}
+
+.cl22-goal {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.cl22-result-box {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

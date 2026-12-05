@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=5.1">
+  <link rel="stylesheet" href="/styles.css?v=5.2">
   <!-- SheetJS: Instant client-side Excel (.xlsx, .xls) and CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -117,8 +117,8 @@
             <button type="button" class="qa-nav-btn active" id="tab-btn-manual" data-view="manual">
               <span>✍️ Tự Soạn</span>
             </button>
-            <button type="button" class="qa-nav-btn" id="tab-btn-agent" data-view="agent">
-              <span>🤖 Agent</span>
+            <button type="button" class="qa-nav-btn" id="tab-btn-agent" data-view="agent" title="Test chuẩn theo Checklist 22 tình huống (Nhóm I → V)">
+              <span>Checklist 22</span>
             </button>
           </div>
         </div>
@@ -632,137 +632,72 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
             </div>
           </div>
 
-          <!-- CÁCH 2: BỘ NÃO AGENT TỰ ĐỘNG ĐỌC NGỮ CẢNH (MULTI-TURN) -->
+          <!-- TAB 3: CHECKLIST 22 TÌNH HUỐNG (NHÓM I → V — CHUẨN NGHIỆM THU AI) -->
           <div id="view-agent-qa" class="qa-view-pane" style="display: none;">
-            <div class="clean-card">
-              <div class="clean-card-title">
-                <span>Agent Đàm Thoại Đa Lượt</span>
-                <span class="badge-accent" id="agent-active-model-tag">Gemini Free</span>
-              </div>
-              <p style="font-size: 11px; color: var(--text-secondary); margin: 0; line-height: 1.4;">
-                Agent tự đọc phản hồi của AI Sandbox để đặt câu hỏi tiếp theo <b>đúng trọng tâm, liền mạch</b> như khách thật.
-              </p>
-
-              <!-- Quick Model Selector for Agent QA & Judge -->
-              <div style="margin: 6px 0 2px 0; background: var(--bg-panel); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                  <span style="font-size: 10.5px; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 4px;">
-                    <span>🤖 Bộ Não AI (Free / DeepSeek):</span>
-                  </span>
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-agent-open-ds-modal" style="font-size: 10px; padding: 2px 7px;">⚙️ Cấu hình</button>
+            <!-- Header & Controls Card -->
+            <div class="clean-card" style="display: flex; flex-direction: column; gap: 9px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <div>
+                  <div style="font-size: 12.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--text-primary);">Checklist 22 tình huống</div>
+                  <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 1px;">5 nhóm chuẩn (I → V) giống bộ kiểm toán Prompt</div>
                 </div>
-                <select class="select select-xs" id="agent-quick-model-select" style="font-weight: 600; width: 100%;">
-                  <optgroup label="🌟 Miễn Phí (Tiết kiệm 100% chi phí)">
-                    <option value="gemini-4-neon">💎 Google Gemini 4 Neon (Cao cấp - Tạo Prompt/Phân tích sâu)</option>
-                    <option value="gemini-4-argon">⚡ Google Gemini 4 Argon (Frontier Reasoning)</option>
-                    <option value="gemini-4-carbon">👑 Google Gemini 4 Carbon (Tối đa)</option>
-                    <option value="gemini-2.5-pro">🧠 Google Gemini 2.5 Pro (Chuyên sâu)</option>
-                    <option value="gemini-2.5-flash" selected>🌟 Google Gemini 2.5 Flash (Khuyên dùng - Chuẩn nhất)</option>
-                    <option value="gemini-2.0-flash">⚡ Google Gemini 2.0 Flash (Free Siêu Tốc)</option>
-                    <option value="gemini-1.5-flash">🌟 Google Gemini Flash (Tự động chọn bản mới)</option>
-                    <option value="local-free">🛡️ Smart Local AI (0đ - Không cần Key)</option>
-                    <option value="ollama">🦙 Ollama Local LLM (0đ - Qwen / Llama / DeepSeek)</option>
-                    <option value="llama-3.3-70b-versatile">🚀 Groq Llama 3.3 70B (Free)</option>
-                  </optgroup>
-                  <optgroup label="🧠 DeepSeek (Trả phí)">
-                    <option value="deepseek-chat">🧠 DeepSeek-V3 (deepseek-chat)</option>
-                    <option value="deepseek-reasoner">🧩 DeepSeek-R1 (deepseek-reasoner)</option>
-                  </optgroup>
-                </select>
-                <div id="agent-model-status-hint" style="font-size: 10px; color: var(--teal); margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
-                  <span id="agent-model-badge">🟢 Gemini 1.5 Flash (Free)</span>
-                  <span id="agent-key-status-indicator" style="color: var(--text-muted); font-size: 9.5px;">Sẵn sàng</span>
-                </div>
+                <span class="mono-badge" id="cl22-stats-pill" style="font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums;">0/22</span>
               </div>
 
-              <!-- Button: Auto-extract Personas from 2 Files -->
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-extract-personas" style="width: 100%; justify-content: center; font-weight: 700; color: var(--accent); border-color: rgba(217, 119, 87, 0.4); background: rgba(217, 119, 87, 0.05); padding: 5px 8px; margin-top: 5px;" title="Tự động đọc File 1 và File 2 để nhận diện lĩnh vực và dựng các Persona thực tế phù hợp">
-                <span>✨ Đọc 2 File Dựng Persona Ngữ Cảnh</span>
+              <!-- Primary 2-Button Action Row -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-cl22-generate-ai" style="justify-content: center; font-weight: 600; padding: 6px 8px; font-size: 11px;" title="Dùng AI đọc 3 File (SP, Prompt, Q&A) để sinh 22 câu hỏi sát ngành thực tế">
+                  <span>✨ Sinh 22 câu (AI)</span>
+                </button>
+                <button type="button" class="btn btn-primary btn-xs" id="btn-cl22-run-all" style="justify-content: center; font-weight: 700; padding: 6px 8px; font-size: 11px; background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-surface);" title="Chạy tự động tuần tự 22 tình huống vào bong bóng chat & chấm điểm">
+                  <span>▶ Chạy 22 ca</span>
+                </button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-cl22-stop" style="display: none; width: 100%; justify-content: center; color: var(--danger); border-color: rgba(220,38,38,0.35); font-weight: 700; padding: 5px;">
+                ⏹ Dừng chạy Checklist
               </button>
 
-              <!-- Button: Open Focus & Context Trainer Studio -->
-              <button type="button" class="btn btn-secondary btn-xs" id="btn-open-focus-trainer" style="width: 100%; justify-content: center; font-weight: 700; color: #10b981; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.06); padding: 5px 8px; margin-top: 4px;" title="Mở Studio Huấn Luyện AI Trả Lời Đúng Trọng Tâm & Chuẩn Ngữ Cảnh">
-                <span>🎯 Huấn Luyện Đúng Trọng Tâm</span>
-              </button>
-
-              <!-- Recognized Domain Badge (Dynamic) -->
-              <div id="agent-domain-container" style="display: none; font-size: 10.5px; padding: 4px 8px; background: var(--bg-panel); border-radius: 6px; border: 1px dashed var(--border-subtle); color: var(--text-secondary); margin-top: 5px; line-height: 1.4;">
-                <span id="agent-domain-text"></span>
-              </div>
-
-              <div class="form-group" style="margin-top: 5px;">
-                <label class="form-label" style="display: flex; justify-content: space-between;">
-                  <span>Tình huống khách hàng (Persona):</span>
-                  <span id="persona-count-badge" style="font-size: 10px; color: var(--accent); font-weight: 600;"></span>
+              <!-- Compact Settings Row -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-secondary);">
+                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                  <input type="checkbox" id="cl22-auto-reset" checked style="accent-color: var(--text-primary);">
+                  <span>Tự <code>/reset</code> mỗi ca</span>
                 </label>
-                <select class="select select-xs" id="agent-persona-select">
-                  <option value="custom" selected>✍️ Nhập hoặc chọn Persona từ File bên dưới...</option>
-                </select>
-              </div>
-
-              <!-- Custom Persona input -->
-              <div class="form-group" id="custom-persona-group" style="display: block;">
-                <input type="text" class="input input-xs" id="agent-custom-persona-input" placeholder="Mô tả Persona (Ví dụ: Khách hỏi giá chi tiết & ưu đãi hiện hành...)">
-              </div>
-
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px;">
-                <div class="form-group">
-                  <label class="form-label">Số lượt đàm thoại:</label>
-                  <div style="display: flex; align-items: center; gap: 4px;">
-                    <input type="number" id="agent-max-turns" class="input input-xs" value="10" min="1" max="100" style="text-align: center; font-weight: 700;">
-                    <span style="font-size: 11px; color: var(--text-muted);">lượt</span>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Chờ bot trả lời:</label>
-                  <div style="display: flex; align-items: center; gap: 4px;">
-                    <input type="number" id="agent-turn-wait" class="input input-xs" value="30" min="5" max="300" style="text-align: center;">
-                    <span style="font-size: 11px; color: var(--text-muted);">giây</span>
-                  </div>
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <span style="color: var(--text-muted); font-size: 10.5px;">Chờ:</span>
+                  <input type="number" class="input input-xs" id="cl22-max-wait" value="28" min="10" max="90" style="width: 46px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600;">
+                  <span style="color: var(--text-muted); font-size: 10.5px;">s</span>
                 </div>
               </div>
 
-              <!-- Auto /reset toggle -->
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; margin-top: 4px; padding: 2px 0;">
-                <input type="checkbox" id="agent-auto-reset-checkbox" checked style="accent-color: var(--accent);">
-                <span><b>Tự động gửi /reset</b> khi kết thúc cuộc trò chuyện</span>
-              </label>
-
-              <!-- Interactive Step Mode toggle (Wait for bot reply) -->
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; margin-top: 2px; padding: 2px 0;" title="Khi bật, hệ thống sẽ tạm dừng sau mỗi lượt hỏi để bạn dán câu trả lời thực tế của Bot trong bong bóng chat, giúp Ollama đọc hiểu 100% ngữ cảnh">
-                <input type="checkbox" id="agent-interactive-mode-checkbox" checked style="accent-color: #10b981;">
-                <span><b>🧠 Chế độ Đọc Hiểu Bot</b> (Chờ dán câu trả lời)</span>
-              </label>
-
-              <!-- Start Button -->
-              <button class="btn btn-primary btn-sm" id="btn-start-agent-run" style="width: 100%; margin-top: 4px;">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                <span>🚀 Khởi Chạy Agent Hội Thoại</span>
-              </button>
-
-              <!-- Live Agent Running Status -->
-              <div id="agent-running-box" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding: 9px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent);">
-                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--accent);">
-                  <span id="agent-running-turn-title">Lượt 1/10: Đang gửi câu mở đầu...</span>
-                  <span id="agent-running-badge" class="mono-badge">Turn 1</span>
+              <!-- Live Progress Bar -->
+              <div id="cl22-progress-wrap" style="display: none; padding: 8px 10px; border-radius: 8px; background: var(--bg-canvas); border: 1px solid var(--border-subtle);">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; margin-bottom: 5px;">
+                  <span id="cl22-progress-text" style="font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Đang khởi chạy...</span>
+                  <span id="cl22-progress-pct" class="mono-badge" style="font-size: 10px; font-weight: 700;">0%</span>
                 </div>
-                <div id="agent-thought-process" style="font-size: 10.5px; color: var(--text-secondary); font-style: italic;">Agent đang đọc ngữ cảnh và chuẩn bị gửi câu hỏi...</div>
-                
-                <!-- Quick Bot Reply input right in the running box -->
-                <div style="display: flex; gap: 4px; margin-top: 2px;">
-                  <input type="text" class="input input-xs" id="agent-inline-bot-reply" placeholder="💬 Dán phản hồi của Bot tại đây..." style="flex: 1; font-size: 11px;">
-                  <button type="button" class="btn btn-secondary btn-xs" id="btn-agent-paste-reply" title="Dán từ Clipboard" style="padding: 2px 7px;">📋 Dán</button>
-                  <button type="button" class="btn btn-primary btn-xs" id="btn-agent-paste-and-send" title="Dán và cho Ollama đọc hiểu để hỏi tiếp ngay" style="background: #10b981; border-color: #10b981; font-weight: 700; padding: 2px 7px; white-space: nowrap;">⚡ Dán & Tiếp</button>
+                <div style="height: 5px; border-radius: 99px; background: var(--border-subtle); overflow: hidden;">
+                  <div id="cl22-progress-fill" style="height: 100%; width: 0%; background: var(--teal); transition: width 220ms var(--ease-out);"></div>
                 </div>
+              </div>
 
-                <div style="display: flex; gap: 4px; margin-top: 2px;">
-                  <button class="btn btn-primary btn-xs" id="btn-agent-force-next" style="flex: 1; font-weight: 700;">✅ Tiếp tục lượt sau</button>
-                  <button class="btn btn-secondary btn-xs" id="btn-agent-copy-log-mini" title="Copy nhanh log hội thoại">📋 Copy Log</button>
-                  <button class="btn btn-secondary btn-xs" id="btn-agent-restart" title="Làm mới và chạy lại từ đầu">🔄</button>
-                  <button class="btn btn-secondary btn-xs" id="btn-agent-stop-reset" style="color: var(--danger);" title="Dừng & gửi /reset">⏹</button>
+              <!-- Filter & Utility Strip -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-top: 7px; border-top: 1px solid var(--border-subtle); flex-wrap: wrap;">
+                <div class="cl22-filter-bar" id="cl22-filter-bar">
+                  <button type="button" class="emil-ghost-btn active" data-cl22-filter="all">Tất cả</button>
+                  <button type="button" class="emil-ghost-btn" data-cl22-filter="pending">Chờ</button>
+                  <button type="button" class="emil-ghost-btn" data-cl22-filter="pass">Đạt</button>
+                  <button type="button" class="emil-ghost-btn" data-cl22-filter="fail">Lỗi</button>
+                </div>
+                <div style="display: flex; gap: 2px;">
+                  <button type="button" class="emil-ghost-btn" id="btn-cl22-export-csv" title="Xuất bảng 22 tình huống & kết quả ra file CSV">CSV</button>
+                  <button type="button" class="emil-ghost-btn danger" id="btn-cl22-reset-status" title="Đặt lại trạng thái 22 ca về Chờ test">Đặt lại</button>
                 </div>
               </div>
             </div>
+
+            <!-- 5-Group 22-Scenario Checklist List -->
+            <div id="cl22-list-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
           </div>
         </div>
       </aside>
@@ -2227,6 +2162,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=5.6"></script>
+  <script src="/app.js?v=5.7"></script>
 </body>
 </html>
