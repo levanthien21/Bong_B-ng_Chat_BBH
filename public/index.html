@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=5.0">
+  <link rel="stylesheet" href="/styles.css?v=5.1">
   <!-- SheetJS: Instant client-side Excel (.xlsx, .xls) and CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -57,44 +57,47 @@
         </div>
       </div>
 
-      <!-- Right Header Actions -->
-      <div class="header-right" style="display: flex; align-items: center; gap: 8px;">
+      <!-- Right Header Actions (Emil Craft: Calm Monochrome Hierarchy + Single Primary CTA) -->
+      <div class="header-right emil-header-right">
         <!-- Reset Chat Session Button -->
-        <button class="btn btn-secondary btn-sm" id="btn-header-reset-session" title="Gửi lệnh /reset vào bong bóng chat để làm mới cuộc trò chuyện" style="font-weight: 600; padding: 4px 10px;">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-          <span>Làm mới /reset</span>
+        <button class="emil-header-btn" id="btn-header-reset-session" title="Gửi lệnh /reset vào bong bóng chat để làm mới cuộc trò chuyện">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>/reset</span>
         </button>
 
-        <!-- Retion.AI 10-Part System Prompt Builder (from Google Sheet / 34-Field Survey) -->
-        <button class="btn btn-secondary btn-sm" id="btn-open-prompt-builder" title="Tạo System Prompt hoàn chỉnh chuẩn 10 phần từ bảng khảo sát Google Sheet" style="font-weight: 700; padding: 4px 10px; color: #7C3AED; border-color: rgba(124, 58, 237, 0.42); background: rgba(124, 58, 237, 0.08);">
-          <span>✨ Tạo Prompt (Sheet)</span>
+        <!-- Prompt Studio (Single intentional dark primary pill) -->
+        <button class="emil-header-btn emil-header-cta" id="btn-open-prompt-builder" title="Mở Prompt Studio toàn màn hình — Tạo, Check xung đột & Rút gọn Prompt 12 phần từ Google Sheet">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+          <span>Prompt Studio</span>
         </button>
 
-        <!-- 2 Training Files & AI Model Hub Button -->
-        <button class="btn btn-secondary btn-sm" id="btn-open-training-hub" title="Quản lý File Kiến thức, File Prompt & Cấu hình Model AI" style="font-weight: 600; padding: 4px 10px;">
-          <span>🧠 Huấn luyện & Model AI</span>
-          <span class="mono-badge" id="deepseek-badge-status" style="font-size: 9.5px; background: rgba(13, 148, 136, 0.2); color: var(--teal); border: none; margin-left: 2px;">🟢 Gemini Free</span>
+        <!-- Training Files & AI Model Hub Button -->
+        <button class="emil-header-btn" id="btn-open-training-hub" title="Quản lý File Kiến thức, File Prompt & Cấu hình Model AI">
+          <span>Model &amp; File</span>
+          <span class="emil-model-chip" id="deepseek-badge-status">Gemini</span>
         </button>
 
         <!-- Admin Management Button (Exclusively for Super Admin thienlv.bbh@gmail.com) -->
-        <button class="btn btn-secondary btn-sm" id="btn-admin-manage" style="display: none; align-items: center; gap: 6px; color: var(--accent); border-color: rgba(217, 119, 87, 0.4); background: rgba(217, 119, 87, 0.08); font-weight: 600;" title="Bảng quản trị Super Admin (thienlv.bbh@gmail.com)">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Quản trị tài khoản</span>
+        <button class="emil-header-btn" id="btn-admin-manage" style="display: none;" title="Bảng quản trị Super Admin (thienlv.bbh@gmail.com)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Quản trị</span>
         </button>
 
+        <span class="emil-header-divider" aria-hidden="true"></span>
+
         <!-- Theme Toggle -->
-        <button class="btn btn-secondary btn-icon btn-sm" id="btn-theme-toggle" title="Đổi giao diện Sáng / Tối">
+        <button class="emil-header-icon-btn" id="btn-theme-toggle" title="Đổi giao diện Sáng / Tối">
           <svg id="theme-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
         </button>
 
         <!-- User Profile Pill -->
-        <div class="user-pill" id="user-profile-pill">
+        <div class="user-pill emil-user-pill" id="user-profile-pill">
           <div class="user-avatar" id="header-user-avatar">U</div>
           <div class="user-meta">
             <span class="user-name" id="header-user-name">Người dùng</span>
             <span class="role-tag" id="header-user-role" style="display: none;">Thành viên</span>
           </div>
-          <button class="btn btn-icon btn-sm" id="btn-logout" title="Đăng xuất" style="width:20px;height:20px;margin-left:2px;border:none;background:transparent;">
+          <button class="emil-header-icon-btn" id="btn-logout" title="Đăng xuất" style="width:22px;height:22px;border:none;background:transparent;">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           </button>
         </div>
@@ -781,15 +784,15 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <button type="button" class="btn-copy-id" id="btn-copy-active-page-id" title="Sao chép Page ID">📋</button>
             </div>
           </div>
-          <div class="embed-bar-right">
-            <button type="button" class="btn btn-primary btn-xs" id="btn-quick-add-embed" title="Thêm chatbot mới với mã nhúng khác">
-              <span>➕ Thêm Chatbot</span>
+          <div class="embed-bar-right" style="gap: 4px;">
+            <button type="button" class="emil-header-btn" id="btn-quick-add-embed" title="Thêm chatbot mới với mã nhúng khác" style="height: 27px; padding: 0 9px; font-size: 11px;">
+              <span>+ Thêm</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-xs" id="btn-quick-edit-embed" title="Chỉnh sửa mã nhúng hoặc tên chatbot hiện tại">
-              <span>✏️ Sửa / Đổi mã</span>
+            <button type="button" class="emil-ghost-btn" id="btn-quick-edit-embed" title="Chỉnh sửa mã nhúng hoặc tên chatbot hiện tại" style="font-size: 11px;">
+              <span>Sửa mã</span>
             </button>
-            <button type="button" class="btn btn-secondary btn-xs" id="btn-open-manage-embeds" title="Quản lý danh sách toàn bộ chatbot">
-              <span>📋 Quản lý (<span id="embed-count-badge">0</span>)</span>
+            <button type="button" class="emil-ghost-btn" id="btn-open-manage-embeds" title="Quản lý danh sách toàn bộ chatbot" style="font-size: 11px;">
+              <span>Quản lý (<span id="embed-count-badge">0</span>)</span>
             </button>
           </div>
         </div>
