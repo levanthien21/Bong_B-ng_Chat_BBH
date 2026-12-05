@@ -10390,6 +10390,7 @@
   const CL22_STORAGE_KEY = 'bbh_checklist22_v1';
   const cl22El = {
     statsPill: document.getElementById('cl22-stats-pill'),
+    domainBanner: document.getElementById('cl22-domain-banner'),
     btnGenerateAi: document.getElementById('btn-cl22-generate-ai'),
     btnRunAll: document.getElementById('btn-cl22-run-all'),
     btnStop: document.getElementById('btn-cl22-stop'),
@@ -10655,25 +10656,51 @@
   if (cl22El.btnGenerateAi) {
     cl22El.btnGenerateAi.addEventListener('click', async () => {
       if (cl22State.running) return;
+      // Gather all context: File 1 (SP), File 2 (Prompt) + Prompt Studio fallback, File 3 (Q&A)
+      let f1 = (el.file1ContentInput && el.file1ContentInput.value.trim()) || (state.productKnowledge && state.productKnowledge.content) || '';
+      let f2 = (el.file2ContentInput && el.file2ContentInput.value.trim()) || (state.promptRules && state.promptRules.content) || '';
+      const f3 = (el.file3ContentInput && el.file3ContentInput.value.trim()) || (state.qaDataset && state.qaDataset.content) || '';
+
+      // Auto-include Prompt Studio generated prompt & survey context if File 2 is empty or shorter
+      try {
+        const pbPrompt = (pbEl && pbEl.outputText && pbEl.outputText.value.trim()) || '';
+        const pbRawVault = localStorage.getItem('bbh_prompt_builder_vault_v1');
+        const pbVault = pbRawVault ? JSON.parse(pbRawVault) : null;
+        const studioPrompt = pbPrompt || (pbVault && pbVault.output ? String(pbVault.output).trim() : '');
+        if (!f2 && studioPrompt) {
+          f2 = studioPrompt;
+        }
+        // Also supplement File 1 with filled survey business info if File 1 is empty
+        if (!f1 && pbVault && (pbVault.meta || pbVault.answers)) {
+          const surveyLines = [
+            ...Object.entries(pbVault.meta || {}).filter(([, v]) => String(v || '').trim()).map(([k, v]) => `${k}: ${v}`),
+            ...Object.entries(pbVault.answers || {}).filter(([, v]) => String(v || '').trim()).map(([k, v]) => `${k}: ${v}`)
+          ];
+          if (surveyLines.length > 0) f1 = surveyLines.join('\n');
+        }
+      } catch (_) {}
+
+      if (!f1 && !f2 && !f3) {
+        showToast('⚠️ Chưa có dữ liệu ngành hàng! Hãy nạp File 1/2/3 ở "Model & File" hoặc tạo Prompt ở "Prompt Studio" trước khi sinh 22 câu.', 'warning');
+        return;
+      }
+
       cl22El.btnGenerateAi.disabled = true;
       const orig = cl22El.btnGenerateAi.innerHTML;
       cl22El.btnGenerateAi.innerHTML = '<span>⏳ Đang sinh 22 câu...</span>';
       if (cl22El.progressWrap) cl22El.progressWrap.style.display = 'block';
       try {
-        const f1 = (el.file1ContentInput && el.file1ContentInput.value.trim()) || (state.productKnowledge && state.productKnowledge.content) || '';
-        const f2 = (el.file2ContentInput && el.file2ContentInput.value.trim()) || (state.promptRules && state.promptRules.content) || '';
-        const f3 = (el.file3ContentInput && el.file3ContentInput.value.trim()) || (state.qaDataset && state.qaDataset.content) || '';
-
         const allCases = [];
         const batches = [
           { batchIndex: 1, batchStart: 0, batchEnd: 11, count: 11 },
           { batchIndex: 2, batchStart: 11, batchEnd: 22, count: 11 }
         ];
         let lastEngine = 'AI';
+        let detectedDomain = '';
 
         for (const b of batches) {
           const pct = b.batchIndex === 1 ? 25 : 70;
-          if (cl22El.progressText) cl22El.progressText.textContent = `✨ Đang đọc 3 File & sinh lô ${b.batchIndex}/2 (ca #${b.batchStart + 1} → #${b.batchEnd})...`;
+          if (cl22El.progressText) cl22El.progressText.textContent = `✨ Đang đọc Prompt & 3 File — sinh lô ${b.batchIndex}/2 (#${b.batchStart + 1}→#${b.batchEnd})...`;
           if (cl22El.progressPct) cl22El.progressPct.textContent = `${pct}%`;
           if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
 
@@ -10690,6 +10717,7 @@
             existingQuestions: allCases.map(c => c.question).filter(Boolean)
           });
           if (res.engine) lastEngine = res.engine;
+          if (res.domain_summary && !detectedDomain) detectedDomain = String(res.domain_summary).trim();
           const got = Array.isArray(res.cases) ? res.cases : (Array.isArray(res.plan) ? res.plan : []);
           allCases.push(...got);
         }
@@ -10703,12 +10731,16 @@
               updated++;
             }
           });
+          if (detectedDomain && cl22El.domainBanner) {
+            cl22El.domainBanner.textContent = `Ngữ cảnh: ${detectedDomain}`;
+            cl22El.domainBanner.style.color = 'var(--text-primary)';
+          }
           cl22SaveState();
           cl22Render();
-          if (cl22El.progressText) cl22El.progressText.textContent = `✅ Đã sinh xong ${updated}/22 câu sát ngành (${lastEngine})!`;
+          if (cl22El.progressText) cl22El.progressText.textContent = `✅ Đã sinh ${updated}/22 câu sát ngữ cảnh (${lastEngine})!`;
           if (cl22El.progressPct) cl22El.progressPct.textContent = '100%';
           if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
-          showToast(`✨ Đã sinh ${updated}/22 câu hỏi sát ngành từ 3 File qua ${lastEngine}!`, 'success');
+          showToast(`✨ Đã sinh ${updated}/22 câu hỏi sát đúng ngành hàng qua ${lastEngine}!`, 'success');
         } else {
           showToast('Chưa sinh được câu hỏi mới — hãy kiểm tra lại API Key hoặc nội dung 3 File.', 'warning');
         }

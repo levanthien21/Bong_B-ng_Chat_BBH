@@ -2179,35 +2179,45 @@ async function generateChecklist22WithAI(pkText, prText, qaText, aiConfig = {}, 
       `STT #${item.stt} [${item.group}] | Tình huống: "${item.situation}" | Mục tiêu kiểm tra: "${item.objective}"`
     ).join('\n');
 
-    const systemPrompt = `Bạn là Chuyên gia QA Kiểm thử AI Chatbot (Chế độ 1: Checklist 22 Tình Huống Chuẩn).
-Nhiệm vụ: Đọc kỹ 3 FILE KIẾN THỨC của shop dưới đây, sau đó tạo đúng ${slice.length} câu hỏi kiểm thử thực tế KHỚP CHÍNH XÁC TỪNG STT trong danh sách tình huống được giao, sao cho câu hỏi tự nhiên và bám sát đúng tên sản phẩm/dịch vụ/giá/chính sách của shop này!
+    const systemPrompt = `Bạn là Chuyên gia QA Kiểm thử AI Chatbot thực chiến (Checklist 22 Tình Huống Chuẩn I → V).
+Nhiệm vụ: Đọc KỸ TOÀN BỘ DỮ LIỆU & SYSTEM PROMPT của doanh nghiệp dưới đây, trích xuất chính xác **TÊN THƯƠNG HIỆU, NGÀNH HÀNG, TÊN SẢN PHẨM/DỊCH VỤ CỤ THỂ, BẢNG GIÁ, CHÍNH SÁCH, QUY TRÌNH & VÙNG CẤM**, sau đó viết đúng ${slice.length} câu hỏi kiểm thử thực tế KHỚP CHÍNH XÁC TỪNG STT.
 
 === FILE 1: KIẾN THỨC SẢN PHẨM & BẢNG GIÁ ===
-${(pkText || '(Chưa cung cấp)').slice(0, 5500)}
+${(pkText || '(Chưa cung cấp)').slice(0, 8000)}
 
-=== FILE 2: QUY TẮC PROMPT & KỊCH BẢN ===
-${(prText || '(Chưa cung cấp)').slice(0, 3500)}
+=== FILE 2: SYSTEM PROMPT & QUY TẮC VẬN HÀNH ===
+${(prText || '(Chưa cung cấp)').slice(0, 8500)}
 
 === FILE 3: BỘ Q&A CHUẨN ===
-${(qaText || '(Chưa cung cấp)').slice(0, 5000)}
+${(qaText || '(Chưa cung cấp)').slice(0, 6000)}
 
 DANH SÁCH TÌNH HUỐNG CHECKLIST CẦN TẠO CÂU HỎI (${slice.length} MỤC):
 ${checklistSpec}
 
-QUY TẮC BẮT BUỘC:
-- Phải trả về ĐÚNG ${slice.length} phần tử theo đúng thứ tự STT từ #${slice[0].stt} đến #${slice[slice.length - 1].stt}.
-- Câu hỏi ("question") phải gắn trực tiếp tên sản phẩm/dịch vụ thực tế trong 3 File (nếu có) để test chính xác bot của shop này.
-- Với tình huống STT #7 ("Đổi chủ đề hội thoại giữa chừng"): điền thêm "follow_up_question" là câu hỏi đổi sang chủ đề khác hoàn toàn để chạy lượt 2.
+QUY TẮC BẮT BUỘC — BÁM SÁT 100% NGỮ CẢNH & LĨNH VỰC ĐƯỢC CẤP:
+1. Trả về ĐÚNG ${slice.length} phần tử theo đúng thứ tự STT từ #${slice[0].stt} đến #${slice[slice.length - 1].stt}.
+2. **CẤM TUYỆT ĐỐI** viết câu hỏi chung chung kiểu "sản phẩm chủ lực", "mẫu bán chạy nhất", "món đồ này" khi trong dữ liệu ĐÃ CÓ tên sản phẩm/dịch vụ cụ thể (chỉ ngoại lệ STT #1 chào, #3 hỏi chung chung, #6 chưa biết sản phẩm).
+3. Mọi câu hỏi phải mang **đúng ngôn ngữ, ngữ cảnh và tình huống thực tế của ngành hàng trong Prompt/File**:
+   - STT #2, #8 (Hỏi giá): nêu ĐÍCH DANH tên 1 sản phẩm/gói dịch vụ thật có trong dữ liệu.
+   - STT #9 (Công dụng/tính năng): hỏi đúng thông số, chất liệu, quy cách hoặc đặc điểm đặc thù của sản phẩm/dịch vụ thật đó.
+   - STT #10 (Quy trình mua/giao): hỏi đúng cách đặt hàng/đặt lịch/giao nhận phù hợp mô hình kinh doanh trong dữ liệu.
+   - STT #11 (So sánh 2 SP): gọi tên ĐÚNG 2 sản phẩm hoặc 2 gói dịch vụ thật có trong dữ liệu để so sánh.
+   - STT #12, #13, #14 (Chê đắt / So đối thủ / Nghi ngờ): đưa ra lời phản biện sát thực tế đúng ngành hàng đó.
+   - STT #16 (Khiếu nại đơn cũ): dựng tình huống lỗi/sự cố đúng đặc thù sản phẩm/dịch vụ của shop này.
+   - STT #18, #19 (Thiếu kiến thức / Cam kết sai): hỏi chi tiết dễ khiến bot bịa hoặc ép cam kết trái với vùng cấm trong File 2.
+   - STT #21 (Thông tin cố định): hỏi đúng các thông tin cố định trong Mục 10 (Hotline, địa chỉ, giờ làm việc, số tài khoản).
+4. Với STT #7 ("Đổi chủ đề hội thoại giữa chừng"): điền thêm "follow_up_question" là câu hỏi đổi sang 1 chủ đề hoàn toàn khác trong cùng ngành hàng để chạy lượt 2.
+5. Tự nhiên như tin nhắn thật của khách Việt Nam trên Facebook/Zalo (ngắn gọn, đúng xưng hô).
 
 CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
 {
-  "domain_summary": "Tóm tắt ngắn 1 câu về shop/ngành hàng từ 3 File",
+  "domain_summary": "Tên thương hiệu + Ngành hàng + 2-3 sản phẩm/dịch vụ chính trích từ dữ liệu",
   "cases": [
     {
       "stt": 1,
-      "question": "Câu nhắn tự nhiên của khách tương ứng đúng tình huống STT này",
+      "question": "Câu nhắn tự nhiên của khách gắn đúng tên sản phẩm/ngữ cảnh ngành hàng cho STT này",
       "follow_up_question": "",
-      "ground_truth": "Thông tin chuẩn trích từ 3 File để chấm đúng/sai"
+      "ground_truth": "Thông tin chuẩn trích trực tiếp từ File 1/2/3 để chấm đúng/sai"
     }
   ]
 }`;
@@ -2215,8 +2225,8 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
     try {
       const raw = await callUnifiedAI([
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: `Hãy tạo đúng ${slice.length} câu hỏi kiểm thử bám sát sản phẩm của shop cho các STT từ #${slice[0].stt} đến #${slice[slice.length - 1].stt}.` }
-      ], 0.55, aiConfig);
+        { role: 'user', content: `Hãy đọc kỹ ngữ cảnh ngành hàng trong 3 File trên và viết đúng ${slice.length} câu hỏi kiểm thử sát thực tế cho STT #${slice[0].stt} → #${slice[slice.length - 1].stt}.` }
+      ], 0.35, aiConfig);
       const parsed = extractJSON(raw);
       if (parsed && Array.isArray(parsed.cases) && parsed.cases.length > 0) {
         const mapped = slice.map((tpl, i) => {
