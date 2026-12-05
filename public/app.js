@@ -10658,26 +10658,69 @@
       cl22El.btnGenerateAi.disabled = true;
       const orig = cl22El.btnGenerateAi.innerHTML;
       cl22El.btnGenerateAi.innerHTML = '<span>⏳ Đang sinh 22 câu...</span>';
+      if (cl22El.progressWrap) cl22El.progressWrap.style.display = 'block';
       try {
-        const res = await api('/api/qa-tester/generate-plan', 'POST', { mode: 'checklist_22', sampleCount: 22 });
-        const plan = Array.isArray(res.plan) ? res.plan : [];
-        if (plan.length > 0) {
+        const f1 = (el.file1ContentInput && el.file1ContentInput.value.trim()) || (state.productKnowledge && state.productKnowledge.content) || '';
+        const f2 = (el.file2ContentInput && el.file2ContentInput.value.trim()) || (state.promptRules && state.promptRules.content) || '';
+        const f3 = (el.file3ContentInput && el.file3ContentInput.value.trim()) || (state.qaDataset && state.qaDataset.content) || '';
+
+        const allCases = [];
+        const batches = [
+          { batchIndex: 1, batchStart: 0, batchEnd: 11, count: 11 },
+          { batchIndex: 2, batchStart: 11, batchEnd: 22, count: 11 }
+        ];
+        let lastEngine = 'AI';
+
+        for (const b of batches) {
+          const pct = b.batchIndex === 1 ? 25 : 70;
+          if (cl22El.progressText) cl22El.progressText.textContent = `✨ Đang đọc 3 File & sinh lô ${b.batchIndex}/2 (ca #${b.batchStart + 1} → #${b.batchEnd})...`;
+          if (cl22El.progressPct) cl22El.progressPct.textContent = `${pct}%`;
+          if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
+
+          const res = await api('/api/qa-tester/generate-plan', 'POST', {
+            mode: 'checklist_22',
+            count: b.count,
+            batchStart: b.batchStart,
+            batchEnd: b.batchEnd,
+            batchIndex: b.batchIndex,
+            totalBatches: 2,
+            productKnowledge: f1,
+            promptRules: f2,
+            qaDataset: f3,
+            existingQuestions: allCases.map(c => c.question).filter(Boolean)
+          });
+          if (res.engine) lastEngine = res.engine;
+          const got = Array.isArray(res.cases) ? res.cases : (Array.isArray(res.plan) ? res.plan : []);
+          allCases.push(...got);
+        }
+
+        if (allCases.length > 0) {
+          let updated = 0;
           cl22State.items.forEach((item, idx) => {
-            if (plan[idx] && plan[idx].question) {
-              item.question = String(plan[idx].question).trim();
+            const matched = allCases[idx];
+            if (matched && matched.question && String(matched.question).trim()) {
+              item.question = String(matched.question).trim();
+              updated++;
             }
           });
           cl22SaveState();
           cl22Render();
-          showToast(`✨ Đã sinh ${Math.min(22, plan.length)} câu hỏi sát ngành từ 3 File vào Checklist 22!`, 'success');
+          if (cl22El.progressText) cl22El.progressText.textContent = `✅ Đã sinh xong ${updated}/22 câu sát ngành (${lastEngine})!`;
+          if (cl22El.progressPct) cl22El.progressPct.textContent = '100%';
+          if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
+          showToast(`✨ Đã sinh ${updated}/22 câu hỏi sát ngành từ 3 File qua ${lastEngine}!`, 'success');
         } else {
-          showToast('Chưa sinh được câu hỏi mới — giữ nguyên 22 câu mặc định.', 'warning');
+          showToast('Chưa sinh được câu hỏi mới — hãy kiểm tra lại API Key hoặc nội dung 3 File.', 'warning');
         }
       } catch (err) {
+        if (cl22El.progressText) cl22El.progressText.textContent = `❌ Lỗi: ${err.message}`;
         showToast('Lỗi sinh 22 câu hỏi: ' + err.message, 'error');
       } finally {
         cl22El.btnGenerateAi.disabled = false;
         cl22El.btnGenerateAi.innerHTML = orig;
+        setTimeout(() => {
+          if (!cl22State.running && cl22El.progressWrap) cl22El.progressWrap.style.display = 'none';
+        }, 3500);
       }
     });
   }
