@@ -5264,10 +5264,24 @@ async function handleRequest(req, res) {
       const formatMatrixToPlainText = (matrix, sheetTitle) => {
         const nonEmptyRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
         if (nonEmptyRows.length === 0) return { text: '', totalRows: 0 };
-        const hdr = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim());
         const outLines = sheetTitle ? [`BẢNG: ${sheetTitle}`] : [];
+        if (nonEmptyRows.length === 1) {
+          const singleVals = nonEmptyRows[0].map(c => String(c == null ? '' : c).replace(/\r?\n/g, ' ').trim()).filter(Boolean);
+          if (singleVals.length > 0) outLines.push(singleVals.join(' - '));
+          return { text: outLines.join('\n').trim(), totalRows: singleVals.length > 0 ? 1 : 0 };
+        }
+        // Smart header detection: if row 0 is a single-cell banner title and row 1 has >=2 columns, use row 1 as headers
+        let headerIdx = 0;
+        const row0Filled = nonEmptyRows[0].filter(c => String(c == null ? '' : c).trim() !== '').length;
+        const row1Filled = nonEmptyRows[1].filter(c => String(c == null ? '' : c).trim() !== '').length;
+        if (row0Filled === 1 && row1Filled >= 2 && nonEmptyRows.length >= 3) {
+          const bannerText = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim()).filter(Boolean)[0];
+          if (bannerText && !sheetTitle) outLines.push(`BẢNG: ${bannerText}`);
+          headerIdx = 1;
+        }
+        const hdr = nonEmptyRows[headerIdx].map(c => String(c == null ? '' : c).trim());
         let totalRows = 0;
-        for (let i = 1; i < nonEmptyRows.length; i++) {
+        for (let i = headerIdx + 1; i < nonEmptyRows.length; i++) {
           const row = nonEmptyRows[i];
           const pairs = [];
           for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
@@ -5348,11 +5362,19 @@ async function handleRequest(req, res) {
         let directCsv = { ok: false, text: '' };
         if (!requestedTabName) {
           const candidateUrls = pubMatch
-            ? [`https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv&gid=${gid}&single=true`]
-            : [
-                `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv&gid=${gid}`,
-                `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv&gid=${gid}`
-              ];
+            ? (hasExplicitGid
+              ? [`https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv&gid=${gid}&single=true`]
+              : [`https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv`])
+            : (hasExplicitGid
+              ? [
+                  `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv&gid=${gid}`,
+                  `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv&gid=${gid}`
+                ]
+              : [
+                  `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv`,
+                  `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv`,
+                  `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv&gid=0`
+                ]);
           for (const u of candidateUrls) {
             directCsv = await fetchDirectCsv(u);
             if (directCsv.ok && directCsv.text.trim()) break;
@@ -5361,15 +5383,21 @@ async function handleRequest(req, res) {
 
         if (!directCsv.ok || !directCsv.text.trim()) {
           const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
+          let bridgeErrMsg = '';
           if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
             try {
               const bRes = await fetch(bridgeUrl, {
                 method: 'POST',
                 redirect: 'follow',
+                signal: AbortSignal.timeout(12000),
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url, gid, tabName: requestedTabName, onlyGid: true })
               });
-              const bJson = JSON.parse(await bRes.text());
+              const bRaw = await bRes.text();
+              const bJson = JSON.parse(bRaw);
+              if (bJson && !bJson.ok && bJson.error) {
+                bridgeErrMsg = bJson.error;
+              }
               if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
                 let targetTab = null;
                 if (requestedTabName) {
@@ -5405,11 +5433,15 @@ async function handleRequest(req, res) {
                   message: `✅ Đã đọc đúng 1 sheet "${targetTab.name || 'Sheet'}" (${parsed.totalRows} dòng, không Markdown)!`
                 });
               }
-            } catch (bErr) {}
+            } catch (bErr) {
+              bridgeErrMsg = bErr.message || 'Cầu nối không phản hồi JSON hợp lệ';
+            }
           }
           return sendJSON(res, 400, {
             ok: false,
-            message: 'Không thể truy cập Google Sheet. Vui lòng bật quyền "Bất kỳ ai có đường liên kết đều có thể xem" hoặc kiểm tra Cầu nối Apps Script.'
+            message: bridgeErrMsg
+              ? `Không thể truy cập Google Sheet (${bridgeErrMsg}). Hãy bật quyền "Bất kỳ ai có đường liên kết đều có thể xem".`
+              : 'Không thể truy cập Google Sheet. Vui lòng bật quyền "Bất kỳ ai có đường liên kết đều có thể xem" hoặc kiểm tra Cầu nối Apps Script.'
           });
         }
 
@@ -5608,24 +5640,27 @@ async function handleRequest(req, res) {
         if (rawTabs.length === 0) {
           const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
           if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
-            const bRes = await fetch(bridgeUrl, {
-              method: 'POST',
-              redirect: 'follow',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ url, allTabs: true })
-            });
-            const bJson = JSON.parse(await bRes.text());
-            if (bJson && bJson.ok && Array.isArray(bJson.tabs)) {
-              bJson.tabs.forEach((t, idx) => {
-                if (Array.isArray(t.rows)) {
-                  rawTabs.push({
-                    gid: t.gid != null ? String(t.gid) : String(idx),
-                    name: String(t.name || `Sheet ${idx + 1}`).trim(),
-                    rows: t.rows
-                  });
-                }
+            try {
+              const bRes = await fetch(bridgeUrl, {
+                method: 'POST',
+                redirect: 'follow',
+                signal: AbortSignal.timeout(12000),
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url, allTabs: true })
               });
-            }
+              const bJson = JSON.parse(await bRes.text());
+              if (bJson && bJson.ok && Array.isArray(bJson.tabs)) {
+                bJson.tabs.forEach((t, idx) => {
+                  if (Array.isArray(t.rows)) {
+                    rawTabs.push({
+                      gid: t.gid != null ? String(t.gid) : String(idx),
+                      name: String(t.name || `Sheet ${idx + 1}`).trim(),
+                      rows: t.rows
+                    });
+                  }
+                });
+              }
+            } catch (_) {}
           }
         }
 

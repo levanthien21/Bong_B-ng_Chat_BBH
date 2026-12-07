@@ -2769,15 +2769,34 @@
         return;
       }
 
-      el.file1ContentInput.value = res.content || '';
-      el.file1TitleInput.value = res.sheetName
+      const loadedContent = res.content || '';
+      const loadedTitle = res.sheetName
         ? `Google Sheet · ${res.sheetName}`
         : `Dữ liệu Google Sheet (${new Date().toLocaleDateString('vi-VN')})`;
-      showToast(res.message, 'success');
+      el.file1ContentInput.value = loadedContent;
+      el.file1TitleInput.value = loadedTitle;
+
+      // Instant 0ms optimistic auto-save File 1 + background server sync!
+      const nowIso = new Date().toISOString();
+      state.productKnowledge = { title: loadedTitle, content: loadedContent, cleared: !loadedContent, updated_at: nowIso };
+      saveHistoryToLocalVault();
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+      api('/api/training-files/product-knowledge', 'POST', {
+        title: loadedTitle,
+        content: loadedContent,
+        botKey: getActiveBotKey()
+      }).then(saved => {
+        if (saved && saved.productKnowledge) {
+          state.productKnowledge = saved.productKnowledge;
+          saveHistoryToLocalVault();
+        }
+      }).catch(err => showToast('Đã nạp vào ô File 1 nhưng đồng bộ server lỗi: ' + err.message, 'warning'));
+
+      showToast(`${res.message} (Đã tự động lưu File 1)`, 'success');
       if (el.gsheetFeedback) {
         el.gsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
         el.gsheetFeedback.style.color = 'var(--teal)';
-        el.gsheetFeedback.textContent = `✅ ${res.message}`;
+        el.gsheetFeedback.textContent = `✅ ${res.message} (Đã tự động lưu File 1)`;
       }
       setTimeout(() => {
         if (el.gsheetImportBar) el.gsheetImportBar.style.display = 'none';
