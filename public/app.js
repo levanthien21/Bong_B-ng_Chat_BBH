@@ -2788,6 +2788,314 @@
     });
   }
 
+  // ---- SMART GOOGLE SHEET INSPECTOR & AUTO-ROUTER (Kiến thức F1 ↔ Q&A F3 ↔ Prompt F2) ----
+  async function inspectAndRenderSmartSheetRouter(url, feedbackEl, routerBoxEl, triggerBtn) {
+    if (!url) {
+      showToast('Vui lòng dán đường link Google Sheet trước khi quét.', 'warning');
+      return;
+    }
+    const origBtnText = triggerBtn ? triggerBtn.textContent : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = '⏳ Đang quét...';
+    }
+    if (feedbackEl) {
+      feedbackEl.style.display = 'block';
+      feedbackEl.style.background = 'var(--accent-soft)';
+      feedbackEl.style.color = 'var(--accent)';
+      feedbackEl.textContent = '⏳ Đang quét toàn bộ các Sheet & tự nhận diện Kiến thức / Q&A...';
+    }
+    if (routerBoxEl) routerBoxEl.style.display = 'none';
+
+    try {
+      const bridgeUrl = localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
+      const res = await api('/api/training-files/inspect-sheet', 'POST', { url, bridgeUrl });
+      const tabs = Array.isArray(res.tabs) ? res.tabs : [];
+      if (tabs.length === 0) {
+        throw new Error('Không tìm thấy sheet nào có dữ liệu trong link này.');
+      }
+
+      if (feedbackEl) {
+        feedbackEl.style.background = 'rgba(13, 148, 136, 0.12)';
+        feedbackEl.style.color = 'var(--teal)';
+        feedbackEl.textContent = `✅ ${res.message} Tick chọn các mục bạn muốn nạp rồi bấm "Áp dụng & Tự phân bổ":`;
+      }
+
+      if (routerBoxEl) {
+        routerBoxEl.style.display = 'block';
+        routerBoxEl.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;color:var(--text-primary);">
+              <span>📋 Danh sách hạng mục / Sheet (${tabs.length})</span>
+              <span style="font-size:10px;font-weight:500;color:var(--text-muted);">Hệ thống đã gợi ý sẵn loại File — bạn có thể chỉnh lại</span>
+            </div>
+            <div class="gsheet-router-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
+              ${tabs.map((t, idx) => `
+                <div class="gsheet-router-item" data-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:var(--bg-canvas);border:1px solid var(--border-subtle);">
+                  <label style="display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;cursor:pointer;">
+                    <input type="checkbox" class="gsheet-router-cb" data-idx="${idx}" checked style="margin-top:2px;accent-color:var(--teal);">
+                    <div style="min-width:0;flex:1;">
+                      <div style="font-size:11.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        📄 ${escapeHtml(t.name)} <span style="font-weight:500;font-size:10px;color:var(--text-muted);">(${t.rowCount} dòng)</span>
+                      </div>
+                      <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${escapeHtml(t.reason || '')}
+                      </div>
+                    </div>
+                  </label>
+                  <select class="select select-xs gsheet-router-target" data-idx="${idx}" style="width:auto;min-width:132px;font-size:10.5px;font-weight:700;">
+                    <option value="file1" ${t.suggestedTarget === 'file1' ? 'selected' : ''}>📁 F1 · Kiến thức</option>
+                    <option value="file3" ${t.suggestedTarget === 'file3' ? 'selected' : ''}>❓ F3 · Q&amp;A</option>
+                    <option value="file2" ${t.suggestedTarget === 'file2' ? 'selected' : ''}>📋 F2 · Prompt</option>
+                  </select>
+                </div>
+              `).join('')}
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
+              <button type="button" class="btn btn-primary btn-sm gsheet-router-apply-btn" style="background:var(--teal);border-color:var(--teal);font-weight:700;">
+                ⚡ Nạp &amp; Tự phân bổ các mục đã tick
+              </button>
+            </div>
+          </div>
+        `;
+
+        const applyBtn = routerBoxEl.querySelector('.gsheet-router-apply-btn');
+        if (applyBtn) {
+          applyBtn.addEventListener('click', async () => {
+            const f1Parts = [];
+            const f2Parts = [];
+            const f3Parts = [];
+            const f1Names = [];
+            const f2Names = [];
+            const f3Names = [];
+
+            routerBoxEl.querySelectorAll('.gsheet-router-item').forEach(rowEl => {
+              const idx = Number(rowEl.getAttribute('data-idx'));
+              const cb = rowEl.querySelector('.gsheet-router-cb');
+              const sel = rowEl.querySelector('.gsheet-router-target');
+              if (!cb || !cb.checked) return;
+              const tab = tabs[idx];
+              if (!tab) return;
+              const target = sel ? sel.value : tab.suggestedTarget;
+              if (target === 'file3') {
+                if (tab.qaText) { f3Parts.push(tab.qaText); f3Names.push(tab.name); }
+              } else if (target === 'file2') {
+                if (tab.knowledgeText) { f2Parts.push(tab.knowledgeText); f2Names.push(tab.name); }
+              } else {
+                if (tab.knowledgeText) { f1Parts.push(tab.knowledgeText); f1Names.push(tab.name); }
+              }
+            });
+
+            if (f1Parts.length === 0 && f2Parts.length === 0 && f3Parts.length === 0) {
+              showToast('Hãy tick chọn ít nhất 1 sheet để nạp!', 'warning');
+              return;
+            }
+
+            applyBtn.disabled = true;
+            applyBtn.textContent = '⏳ Đang tự phân bổ & lưu...';
+            const summary = [];
+            const botKey = getActiveBotKey();
+
+            try {
+              if (f1Parts.length > 0) {
+                const content = f1Parts.join('\n\n').trim();
+                const title = `Kiến thức · ${f1Names.join(', ')}`.slice(0, 90);
+                const saved = await api('/api/training-files/product-knowledge', 'POST', { title, content, botKey });
+                state.productKnowledge = saved.productKnowledge || { title, content, updated_at: new Date().toISOString() };
+                if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title;
+                if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content;
+                summary.push(`F1 Kiến thức (${f1Names.length} sheet)`);
+              }
+              if (f3Parts.length > 0) {
+                const content = f3Parts.join('\n\n').trim();
+                const title = `Bộ Q&A · ${f3Names.join(', ')}`.slice(0, 90);
+                const filesMeta = f3Names.map(n => ({ name: `GSheet: ${n}`, added_at: new Date().toISOString() }));
+                const saved = await api('/api/training-files/qa-dataset', 'POST', { title, content, files: filesMeta, botKey });
+                state.qaDataset = saved.qaDataset || { title, content, files: filesMeta, updated_at: new Date().toISOString() };
+                const f3TitleEl = document.getElementById('file3-title-input');
+                const f3ContentEl = document.getElementById('file3-content-input');
+                if (f3TitleEl) f3TitleEl.value = state.qaDataset.title;
+                if (f3ContentEl) f3ContentEl.value = state.qaDataset.content;
+                if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
+                summary.push(`F3 Q&A (${f3Names.length} sheet)`);
+              }
+              if (f2Parts.length > 0) {
+                const content = f2Parts.join('\n\n').trim();
+                const title = `Prompt · ${f2Names.join(', ')}`.slice(0, 90);
+                const saved = await api('/api/training-files/prompt-rules', 'POST', { title, content, botKey });
+                state.promptRules = saved.promptRules || { title, content, updated_at: new Date().toISOString() };
+                if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title;
+                if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content;
+                summary.push(`F2 Prompt (${f2Names.length} sheet)`);
+              }
+
+              saveHistoryToLocalVault();
+              if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+              const msg = `✅ Đã tự phân bổ & lưu thành công: ${summary.join(' + ')}!`;
+              showToast(msg, 'success');
+              if (feedbackEl) {
+                feedbackEl.style.background = 'rgba(13, 148, 136, 0.15)';
+                feedbackEl.style.color = 'var(--teal)';
+                feedbackEl.textContent = msg;
+              }
+              routerBoxEl.style.display = 'none';
+            } catch (err) {
+              showToast('Lỗi khi phân bổ & lưu: ' + err.message, 'error');
+            } finally {
+              applyBtn.disabled = false;
+              applyBtn.textContent = '⚡ Nạp & Tự phân bổ các mục đã tick';
+            }
+          });
+        }
+      }
+    } catch (err) {
+      showToast('Lỗi quét Google Sheet: ' + err.message, 'error');
+      if (feedbackEl) {
+        feedbackEl.style.background = 'var(--danger-soft)';
+        feedbackEl.style.color = 'var(--danger)';
+        feedbackEl.textContent = `⚠️ ${err.message}`;
+      }
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = origBtnText;
+      }
+    }
+  }
+
+  const btnInspectGsheetFile1 = document.getElementById('btn-inspect-gsheet-file1');
+  const gsheetSmartRouterBox = document.getElementById('gsheet-smart-router-box');
+  if (btnInspectGsheetFile1) {
+    btnInspectGsheetFile1.addEventListener('click', () => {
+      const url = el.gsheetUrlInput ? el.gsheetUrlInput.value.trim() : '';
+      inspectAndRenderSmartSheetRouter(url, el.gsheetFeedback, gsheetSmartRouterBox, btnInspectGsheetFile1);
+    });
+  }
+
+  // ---- File 3 (Q&A) Google Sheet Importer + Smart Router ----
+  const btnToggleFile3Gsheet = document.getElementById('btn-toggle-file3-gsheet');
+  const file3GsheetImportBar = document.getElementById('file3-gsheet-import-bar');
+  const file3GsheetUrlInput = document.getElementById('file3-gsheet-url-input');
+  const btnFile3FetchGsheetConfirm = document.getElementById('btn-file3-fetch-gsheet-confirm');
+  const btnFile3FetchGsheetCancel = document.getElementById('btn-file3-fetch-gsheet-cancel');
+  const btnInspectGsheetFile3 = document.getElementById('btn-inspect-gsheet-file3');
+  const file3GsheetFeedback = document.getElementById('file3-gsheet-feedback');
+  const file3GsheetSmartRouterBox = document.getElementById('file3-gsheet-smart-router-box');
+
+  if (btnToggleFile3Gsheet && file3GsheetImportBar) {
+    btnToggleFile3Gsheet.addEventListener('click', () => {
+      const isVisible = file3GsheetImportBar.style.display !== 'none';
+      file3GsheetImportBar.style.display = isVisible ? 'none' : 'block';
+      if (!isVisible && file3GsheetUrlInput) file3GsheetUrlInput.focus();
+    });
+  }
+  if (btnFile3FetchGsheetCancel && file3GsheetImportBar) {
+    btnFile3FetchGsheetCancel.addEventListener('click', () => {
+      file3GsheetImportBar.style.display = 'none';
+    });
+  }
+
+  async function fetchFile3GoogleSheet(url, tabName = '') {
+    if (!url) {
+      showToast('Vui lòng dán link Google Sheet Q&A.', 'error');
+      return;
+    }
+    if (btnFile3FetchGsheetConfirm) {
+      btnFile3FetchGsheetConfirm.disabled = true;
+      btnFile3FetchGsheetConfirm.textContent = 'Đang tải...';
+    }
+    if (file3GsheetFeedback) {
+      file3GsheetFeedback.style.display = 'block';
+      file3GsheetFeedback.style.background = 'var(--accent-soft)';
+      file3GsheetFeedback.style.color = 'var(--accent)';
+      file3GsheetFeedback.textContent = tabName ? `⏳ Đang đọc sheet Q&A "${tabName}"...` : '⏳ Đang đọc sheet Q&A theo đúng gid trong link...';
+    }
+
+    try {
+      const bridgeUrl = localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
+      const res = await api('/api/training-files/import-sheet', 'POST', { url, tabName, bridgeUrl, format: 'qa' });
+
+      if (res.needsTabPick && Array.isArray(res.availableTabs) && res.availableTabs.length > 0) {
+        if (file3GsheetFeedback) {
+          file3GsheetFeedback.style.background = 'rgba(245, 158, 11, 0.12)';
+          file3GsheetFeedback.style.color = 'var(--text-primary)';
+          file3GsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">⚠️ ${escapeHtml(res.message)}</div>` +
+            `<div style="display:flex;flex-wrap:wrap;gap:5px;">` +
+            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs f3-gsheet-pick-btn" data-tab-name="${escapeHtml(name)}">📄 ${escapeHtml(name)}</button>`).join('') +
+            `</div>`;
+          file3GsheetFeedback.querySelectorAll('.f3-gsheet-pick-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const picked = btn.getAttribute('data-tab-name') || '';
+              if (picked) fetchFile3GoogleSheet(url, picked);
+            });
+          });
+        }
+        showToast('Hãy chọn đúng tên Sheet Q&A cần nạp!', 'warning');
+        return;
+      }
+
+      const f3ContentEl = document.getElementById('file3-content-input');
+      const f3TitleEl = document.getElementById('file3-title-input');
+      const appendModeEl = document.getElementById('file3-append-mode');
+      const append = appendModeEl ? appendModeEl.checked : false;
+      const existing = f3ContentEl ? f3ContentEl.value.trim() : '';
+      const finalContent = (append && existing) ? `${existing}\n\n${res.content}` : (res.content || '');
+      const title = (f3TitleEl && f3TitleEl.value.trim()) || `Bộ Q&A · ${res.sheetName || 'Google Sheet'}`;
+      const newFileMeta = { name: `GSheet: ${res.sheetName || 'Q&A'}`, added_at: new Date().toISOString() };
+      const finalFiles = append
+        ? [...((state.qaDataset && Array.isArray(state.qaDataset.files)) ? state.qaDataset.files : []), newFileMeta]
+        : [newFileMeta];
+
+      const saved = await api('/api/training-files/qa-dataset', 'POST', {
+        title,
+        content: finalContent,
+        files: finalFiles,
+        botKey: getActiveBotKey()
+      });
+      state.qaDataset = saved.qaDataset || { title, content: finalContent, files: finalFiles, updated_at: new Date().toISOString() };
+      if (f3ContentEl) f3ContentEl.value = state.qaDataset.content;
+      if (f3TitleEl) f3TitleEl.value = state.qaDataset.title;
+      if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
+      saveHistoryToLocalVault();
+      if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+
+      showToast(`✅ Đã nạp & lưu Q&A từ Google Sheet (${res.sheetName || 'Sheet'})!`, 'success');
+      if (file3GsheetFeedback) {
+        file3GsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
+        file3GsheetFeedback.style.color = 'var(--teal)';
+        file3GsheetFeedback.textContent = `✅ ${res.message} (Đã tự động lưu File 3)`;
+      }
+      setTimeout(() => {
+        if (file3GsheetImportBar) file3GsheetImportBar.style.display = 'none';
+      }, 1500);
+    } catch (err) {
+      showToast('Lỗi nhập Google Sheet Q&A: ' + err.message, 'error');
+      if (file3GsheetFeedback) {
+        file3GsheetFeedback.style.background = 'var(--danger-soft)';
+        file3GsheetFeedback.style.color = 'var(--danger)';
+        file3GsheetFeedback.textContent = `⚠️ ${err.message}`;
+      }
+    } finally {
+      if (btnFile3FetchGsheetConfirm) {
+        btnFile3FetchGsheetConfirm.disabled = false;
+        btnFile3FetchGsheetConfirm.textContent = 'Tải 1 Sheet Q&A';
+      }
+    }
+  }
+
+  if (btnFile3FetchGsheetConfirm) {
+    btnFile3FetchGsheetConfirm.addEventListener('click', () => {
+      const url = file3GsheetUrlInput ? file3GsheetUrlInput.value.trim() : '';
+      fetchFile3GoogleSheet(url, '');
+    });
+  }
+  if (btnInspectGsheetFile3) {
+    btnInspectGsheetFile3.addEventListener('click', () => {
+      const url = file3GsheetUrlInput ? file3GsheetUrlInput.value.trim() : '';
+      inspectAndRenderSmartSheetRouter(url, file3GsheetFeedback, file3GsheetSmartRouterBox, btnInspectGsheetFile3);
+    });
+  }
+
   if (el.btnClearFile1) {
     el.btnClearFile1.addEventListener('click', async () => {
       if (!confirm('Làm trắng toàn bộ nội dung File 1 của chatbot hiện tại?')) return;
@@ -9918,7 +10226,7 @@
 
   if (pbEl.btnCopyGasCode) {
     pbEl.btnCopyGasCode.addEventListener('click', () => {
-      const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var m = String(body.url || '').match(/[#&?]gid=([0-9]+)/);\n    var targetGid = body.gid ? String(body.gid) : (m ? m[1] : '');\n    var allSheets = ss.getSheets();\n    var picked = targetGid ? allSheets.filter(function(sh) { return String(sh.getSheetId()) === targetGid; }) : [];\n    var sheetsToRead = picked.length ? picked : [allSheets[0]];\n    var tabs = sheetsToRead.map(function(sh) {\n      return { gid: String(sh.getSheetId()), name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
+      const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var allSheets = ss.getSheets();\n    var sheetsToRead = allSheets.slice(0, 12);\n    if (!body.allTabs) {\n      var m = String(body.url || '').match(/[#&?]gid=([0-9]+)/);\n      var targetGid = body.gid ? String(body.gid) : (m ? m[1] : '');\n      var picked = targetGid ? allSheets.filter(function(sh) { return String(sh.getSheetId()) === targetGid; }) : [];\n      sheetsToRead = picked.length ? picked : [allSheets[0]];\n    }\n    var tabs = sheetsToRead.map(function(sh) {\n      return { gid: String(sh.getSheetId()), name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
       copyTextToClipboard(gasSnippet, '📋 Đã copy code Apps Script (chỉ đọc đúng 1 sheet theo gid)! Dán vào script.google.com → Deploy Web App.');
     });
   }

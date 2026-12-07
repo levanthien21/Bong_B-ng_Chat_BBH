@@ -5249,6 +5249,47 @@ async function handleRequest(req, res) {
         return { text: outLines.join('\n').trim(), totalRows };
       };
 
+      const formatMatrixToQA = (matrix, sheetTitle) => {
+        const nonEmptyRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+        if (nonEmptyRows.length === 0) return { text: '', totalRows: 0 };
+        const hdr = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim());
+        const normHdr = hdr.map(h => removeAccents(h).toLowerCase());
+        let qCol = normHdr.findIndex(h => /(^|\b)(cau hoi|question|khach hoi|khach hang hoi|tinh huong|q)(\b|$)/.test(h));
+        let aCol = normHdr.findIndex(h => /(^|\b)(tra loi|dap an|answer|phan hoi|bot tra loi|cach tra loi|a)(\b|$)/.test(h));
+        const hasHeader = qCol !== -1 || aCol !== -1 || /^(stt|câu hỏi|question|q|chủ đề|nhóm)$/i.test(hdr[0] || '');
+        const startIdx = hasHeader ? 1 : 0;
+        const lines = sheetTitle ? [`BẢNG Q&A: ${sheetTitle}`] : [];
+        let pairCount = 0;
+        for (let i = startIdx; i < nonEmptyRows.length; i++) {
+          const row = nonEmptyRows[i].map(c => String(c == null ? '' : c).replace(/\r?\n/g, ' ').trim());
+          let q = '';
+          let a = '';
+          if (qCol !== -1 && aCol !== -1) {
+            q = row[qCol] || '';
+            a = row[aCol] || '';
+          } else {
+            const cells = row.filter(Boolean);
+            if (cells.length >= 2) {
+              q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
+              a = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[2] : cells[1];
+            } else if (cells.length === 1) {
+              lines.push(cells[0]);
+              continue;
+            }
+          }
+          if (q && a) {
+            pairCount++;
+            lines.push(`Q${pairCount}: ${q}\nA${pairCount}: ${a}`);
+          } else if (q || a) {
+            lines.push(q || a);
+          }
+        }
+        return { text: lines.join('\n\n').trim(), totalRows: pairCount || Math.max(0, nonEmptyRows.length - startIdx) };
+      };
+
+      const requestedFormat = String(body.format || 'knowledge').trim().toLowerCase();
+      const formatChosenMatrix = (matrix, title) => (requestedFormat === 'qa' ? formatMatrixToQA(matrix, title) : formatMatrixToPlainText(matrix, title));
+
       const fetchDirectCsv = async (targetUrl) => {
         try {
           const r = await fetch(targetUrl, {
@@ -5313,7 +5354,7 @@ async function handleRequest(req, res) {
                 }
                 if (!targetTab) targetTab = bJson.tabs[0];
 
-                const parsed = formatMatrixToPlainText(targetTab.rows || [], targetTab.name || 'Sheet');
+                const parsed = formatChosenMatrix(targetTab.rows || [], targetTab.name || 'Sheet');
                 if (!parsed.text) {
                   return sendJSON(res, 400, { ok: false, message: `Sheet "${targetTab.name || 'Sheet'}" hiện đang trống.` });
                 }
@@ -5334,7 +5375,7 @@ async function handleRequest(req, res) {
         }
 
         const matrix = parseFullCsvMatrix(directCsv.text);
-        const parsed = formatMatrixToPlainText(matrix, '');
+        const parsed = formatChosenMatrix(matrix, '');
         if (!parsed.text) {
           return sendJSON(res, 400, { ok: false, message: `Sheet (gid=${gid}) trống hoặc không có dòng dữ liệu nào.` });
         }
@@ -5351,6 +5392,232 @@ async function handleRequest(req, res) {
           ok: false,
           message: 'Lỗi khi tải Google Sheet: ' + err.message
         });
+      }
+    }
+
+    // Inspect ALL tabs in a Google Sheet and auto-classify each tab as File 1 (Kiến thức), File 3 (Q&A), or File 2 (Prompt)
+    if (pathname === '/api/training-files/inspect-sheet' && req.method === 'POST') {
+      const body = await parseBody(req);
+      const url = String(body.url || '').trim();
+      if (!url) {
+        return sendJSON(res, 400, { ok: false, message: 'Vui lòng dán đường link Google Sheet.' });
+      }
+      const pubMatch = url.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
+      const stdMatch = !pubMatch ? url.match(/\/spreadsheets\/(?:d|u\/\d+\/d)\/([a-zA-Z0-9-_]+)/) : null;
+      if (!pubMatch && !stdMatch) {
+        return sendJSON(res, 400, { ok: false, message: 'Định dạng link Google Sheet không hợp lệ.' });
+      }
+      const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
+      const primaryGid = gidMatch ? gidMatch[1] : '0';
+
+      const classifyTab = (name, rows) => {
+        const nonEmpty = (rows || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+        const hdr = (nonEmpty[0] || []).map(c => String(c == null ? '' : c).trim());
+        const normName = removeAccents(String(name || '')).toLowerCase();
+        const normHdr = hdr.map(h => removeAccents(h).toLowerCase());
+        const hdrJoined = normHdr.join(' | ');
+
+        const hasQCol = normHdr.some(h => /(^|\b)(cau hoi|question|khach hoi|khach hang hoi|tinh huong|q)(\b|$)/.test(h));
+        const hasACol = normHdr.some(h => /(^|\b)(tra loi|dap an|answer|phan hoi|bot tra loi|cach tra loi|a)(\b|$)/.test(h));
+        const isQaByName = /(q\s*&\s*a|\bqa\b|\bfaq\b|cau hoi|hoi dap|kich ban|tinh huong|phan hoi mau|xu ly tu choi)/.test(normName);
+        const isPromptByName = /(prompt|quy tac|rao chan|system|huong dan ai|nguyen tac)/.test(normName);
+        const isKnowledgeByName = /(san pham|kien thuc|bang gia|gia|dich vu|chinh sach|menu|khoa hoc|phong|product|knowledge|thong tin)/.test(normName);
+
+        if ((hasQCol && hasACol) || isQaByName) {
+          return { target: 'file3', reason: (hasQCol && hasACol) ? 'Có cột Câu hỏi & Đáp án' : 'Tên sheet là Q&A / Hỏi đáp' };
+        }
+        if (isPromptByName && !isKnowledgeByName) {
+          return { target: 'file2', reason: 'Tên sheet là Quy tắc / Prompt' };
+        }
+        return { target: 'file1', reason: isKnowledgeByName ? 'Tên sheet là Kiến thức / Sản phẩm' : `Dữ liệu bảng (${hdr.slice(0, 3).filter(Boolean).join(', ') || 'kiến thức'})` };
+      };
+
+      const formatKnowledge = (matrix, sheetTitle) => {
+        const nonEmptyRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+        if (nonEmptyRows.length === 0) return { text: '', totalRows: 0 };
+        const hdr = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim());
+        const outLines = sheetTitle ? [`BẢNG: ${sheetTitle}`] : [];
+        let totalRows = 0;
+        for (let i = 1; i < nonEmptyRows.length; i++) {
+          const row = nonEmptyRows[i];
+          const pairs = [];
+          for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
+            const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
+            if (!val) continue;
+            const colName = hdr[col] || '';
+            pairs.push(colName ? `${colName}: ${val}` : val);
+          }
+          if (pairs.length > 0) {
+            totalRows++;
+            outLines.push(`${totalRows}. ${pairs[0]}`);
+            for (let p = 1; p < pairs.length; p++) outLines.push(`   ${pairs[p]}`);
+          }
+        }
+        return { text: outLines.join('\n').trim(), totalRows };
+      };
+
+      const formatQA = (matrix, sheetTitle) => {
+        const nonEmptyRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+        if (nonEmptyRows.length === 0) return { text: '', totalRows: 0 };
+        const hdr = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim());
+        const normHdr = hdr.map(h => removeAccents(h).toLowerCase());
+        const qCol = normHdr.findIndex(h => /(^|\b)(cau hoi|question|khach hoi|khach hang hoi|tinh huong|q)(\b|$)/.test(h));
+        const aCol = normHdr.findIndex(h => /(^|\b)(tra loi|dap an|answer|phan hoi|bot tra loi|cach tra loi|a)(\b|$)/.test(h));
+        const hasHeader = qCol !== -1 || aCol !== -1 || /^(stt|câu hỏi|question|q|chủ đề|nhóm)$/i.test(hdr[0] || '');
+        const startIdx = hasHeader ? 1 : 0;
+        const lines = sheetTitle ? [`BẢNG Q&A: ${sheetTitle}`] : [];
+        let pairCount = 0;
+        for (let i = startIdx; i < nonEmptyRows.length; i++) {
+          const row = nonEmptyRows[i].map(c => String(c == null ? '' : c).replace(/\r?\n/g, ' ').trim());
+          let q = '';
+          let a = '';
+          if (qCol !== -1 && aCol !== -1) {
+            q = row[qCol] || '';
+            a = row[aCol] || '';
+          } else {
+            const cells = row.filter(Boolean);
+            if (cells.length >= 2) {
+              q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
+              a = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[2] : cells[1];
+            } else if (cells.length === 1) {
+              lines.push(cells[0]);
+              continue;
+            }
+          }
+          if (q && a) {
+            pairCount++;
+            lines.push(`Q${pairCount}: ${q}\nA${pairCount}: ${a}`);
+          } else if (q || a) {
+            lines.push(q || a);
+          }
+        }
+        return { text: lines.join('\n\n').trim(), totalRows: pairCount || Math.max(0, nonEmptyRows.length - startIdx) };
+      };
+
+      const fetchCsvForGid = async (gid) => {
+        const candidates = pubMatch
+          ? [`https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv&gid=${gid}&single=true`]
+          : [
+              `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv&gid=${gid}`,
+              `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv&gid=${gid}`
+            ];
+        for (const u of candidates) {
+          try {
+            const r = await fetch(u, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+            const t = await r.text();
+            const ct = (r.headers.get('content-type') || '').toLowerCase();
+            if (r.ok && !t.includes('accounts.google.com') && !ct.includes('text/html') && !/^\s*<!doctype\s+html/i.test(t) && t.trim()) {
+              return { ok: true, text: t };
+            }
+          } catch (_) {}
+        }
+        return { ok: false, text: '' };
+      };
+
+      try {
+        const rawTabs = [];
+        // 1. Try public multi-tab discovery via htmlview
+        if (stdMatch) {
+          const firstCheck = await fetchCsvForGid(primaryGid);
+          if (firstCheck.ok) {
+            let discovered = [];
+            try {
+              const hvRes = await fetch(`https://docs.google.com/spreadsheets/d/${stdMatch[1]}/htmlview`, {
+                redirect: 'follow',
+                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+              });
+              if (hvRes.ok) {
+                const hvHtml = await hvRes.text();
+                const seen = new Set();
+                const itemRegex = /items\.push\(\{name:\s*"([^"]+)"[^}]*?gid:\s*"(\d+)"/g;
+                let m;
+                while ((m = itemRegex.exec(hvHtml)) !== null) {
+                  if (!seen.has(m[2])) {
+                    seen.add(m[2]);
+                    discovered.push({ name: m[1].replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))), gid: m[2] });
+                  }
+                }
+              }
+            } catch (_) {}
+
+            if (discovered.length === 0) {
+              discovered.push({ name: `Sheet (gid=${primaryGid})`, gid: primaryGid });
+            }
+            for (const d of discovered.slice(0, 12)) {
+              const csvRes = d.gid === primaryGid ? firstCheck : await fetchCsvForGid(d.gid);
+              if (csvRes.ok) {
+                rawTabs.push({ gid: d.gid, name: d.name, rows: parseFullCsvMatrix(csvRes.text) });
+              }
+            }
+          }
+        } else if (pubMatch) {
+          const pubCsv = await fetchCsvForGid(primaryGid);
+          if (pubCsv.ok) {
+            rawTabs.push({ gid: primaryGid, name: `Sheet (gid=${primaryGid})`, rows: parseFullCsvMatrix(pubCsv.text) });
+          }
+        }
+
+        // 2. Fallback to Apps Script bridge for private sheets
+        if (rawTabs.length === 0) {
+          const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
+          if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
+            const bRes = await fetch(bridgeUrl, {
+              method: 'POST',
+              redirect: 'follow',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url, allTabs: true })
+            });
+            const bJson = JSON.parse(await bRes.text());
+            if (bJson && bJson.ok && Array.isArray(bJson.tabs)) {
+              bJson.tabs.forEach((t, idx) => {
+                if (Array.isArray(t.rows)) {
+                  rawTabs.push({
+                    gid: t.gid != null ? String(t.gid) : String(idx),
+                    name: String(t.name || `Sheet ${idx + 1}`).trim(),
+                    rows: t.rows
+                  });
+                }
+              });
+            }
+          }
+        }
+
+        if (rawTabs.length === 0) {
+          return sendJSON(res, 400, {
+            ok: false,
+            message: 'Không đọc được danh sách Sheet. Hãy bật quyền "Bất kỳ ai có đường liên kết đều có thể xem" hoặc kiểm tra Cầu nối Apps Script.'
+          });
+        }
+
+        const inspected = rawTabs
+          .map((t, idx) => {
+            const cls = classifyTab(t.name, t.rows);
+            const kFmt = formatKnowledge(t.rows, t.name);
+            const qFmt = formatQA(t.rows, t.name);
+            const rowCount = Math.max(kFmt.totalRows, qFmt.totalRows);
+            return {
+              index: idx,
+              gid: t.gid,
+              name: t.name,
+              rowCount,
+              suggestedTarget: cls.target,
+              reason: cls.reason,
+              isPrimary: String(t.gid) === String(primaryGid),
+              preview: (cls.target === 'file3' ? qFmt.text : kFmt.text).slice(0, 140),
+              knowledgeText: kFmt.text,
+              qaText: qFmt.text
+            };
+          })
+          .filter(t => t.rowCount > 0 || t.knowledgeText || t.qaText);
+
+        return sendJSON(res, 200, {
+          ok: true,
+          primaryGid,
+          tabs: inspected,
+          message: `✅ Đã quét được ${inspected.length} sheet có dữ liệu và tự phân loại Kiến thức / Q&A!`
+        });
+      } catch (err) {
+        return sendJSON(res, 500, { ok: false, message: 'Lỗi quét Google Sheet: ' + err.message });
       }
     }
 
