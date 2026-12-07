@@ -10788,8 +10788,8 @@
     filter: 'all',
     running: false,
     stopRequested: false,
-    multiGuestEnabled: false,
-    guestMode: 'per_group',
+    multiGuestEnabled: true,
+    guestMode: '1',
     guestCounter: 0,
     guestThreads: [] // [{ index, name, status: 'pending'|'active'|'done', caseIds: [] }]
   };
@@ -10848,29 +10848,17 @@
   }
 
   function cl22BuildGuestThreads(targets, mode) {
+    // Each guest runs ALL 22 scenarios in 1 continuous conversation (never 1 question per guest!)
+    const guestCount = Math.max(1, Math.min(10, parseInt(String(mode || '1'), 10) || 1));
+    const allCaseIds = targets.map(t => t.id);
     const threads = [];
-    if (mode === 'per_case') {
-      targets.forEach((it, idx) => {
-        threads.push({ index: idx + 1, name: `test check list ${idx + 1}`, flowLabel: `Ca #${it.id}: ${it.title}`, status: 'pending', caseIds: [it.id] });
-      });
-    } else if (mode === 'per_group') {
-      let gNum = 0;
-      CL22_GROUPS.forEach(grp => {
-        const grpCases = targets.filter(t => t.group === grp.id);
-        if (grpCases.length > 0) {
-          gNum++;
-          threads.push({ index: gNum, name: `test check list ${gNum}`, flowLabel: grp.label, status: 'pending', caseIds: grpCases.map(c => c.id) });
-        }
-      });
-    } else {
-      const bucketCount = Math.max(2, parseInt(String(mode || 'fixed_3').replace('fixed_', ''), 10) || 3);
-      const actualCount = Math.min(bucketCount, targets.length);
-      for (let b = 0; b < actualCount; b++) {
-        threads.push({ index: b + 1, name: `test check list ${b + 1}`, flowLabel: `Luồng Checklist #${b + 1}/${actualCount}`, status: 'pending', caseIds: [] });
-      }
-      targets.forEach((it, idx) => {
-        const bIdx = Math.min(actualCount - 1, Math.floor((idx * actualCount) / targets.length));
-        threads[bIdx].caseIds.push(it.id);
+    for (let i = 1; i <= guestCount; i++) {
+      threads.push({
+        index: i,
+        name: `test check list ${i}`,
+        flowLabel: `Hội thoại liền mạch đủ ${allCaseIds.length} tình huống (test check list ${i})`,
+        status: 'pending',
+        caseIds: allCaseIds
       });
     }
     return threads;
@@ -11090,13 +11078,26 @@
           expected_behavior: item.goal
         },
         botReplies: replies,
-        conversationTurns: [
-          { role: 'user', text: item.question, turn: 1 },
-          { role: 'bot', text: botText || '(AI không phản hồi trong thời gian chờ)', turn: 1 }
-        ],
+        conversationTurns: Array.isArray(opts.conversationHistory) && opts.conversationHistory.length > 0
+          ? [
+              ...opts.conversationHistory,
+              { role: 'user', text: item.question, turn: Math.floor(opts.conversationHistory.length / 2) + 1 },
+              { role: 'bot', text: botText || '(AI không phản hồi trong thời gian chờ)', turn: Math.floor(opts.conversationHistory.length / 2) + 1 }
+            ]
+          : [
+              { role: 'user', text: item.question, turn: 1 },
+              { role: 'bot', text: botText || '(AI không phản hồi trong thời gian chờ)', turn: 1 }
+            ],
         pageId,
         clientId: getActiveBbhClientId() || 'checklist_22'
       });
+      if (Array.isArray(opts.conversationHistory)) {
+        const turnNum = Math.floor(opts.conversationHistory.length / 2) + 1;
+        opts.conversationHistory.push(
+          { role: 'user', text: item.question, turn: turnNum },
+          { role: 'bot', text: botText || '(Không nhận được phản hồi)', turn: turnNum }
+        );
+      }
       const ev = evalRes.evaluation || {};
       const isPass = ev.verdict === 'pass' || ev.passed === true;
       item.status = isPass ? 'pass' : 'fail';
@@ -11133,30 +11134,40 @@
     cl22Render();
 
     try {
-      if (cl22State.multiGuestEnabled) {
+      const useMultiGuest = cl22El.multiGuestToggle ? cl22El.multiGuestToggle.checked : cl22State.multiGuestEnabled;
+      const isSingleManualClick = ids.length === 1;
+      if (useMultiGuest && !isSingleManualClick) {
         const mode = cl22El.guestModeSelect ? cl22El.guestModeSelect.value : cl22State.guestMode;
         const threads = cl22BuildGuestThreads(targets, mode);
         cl22State.guestThreads = threads;
         cl22RenderGuestChips();
 
+        const totalSteps = threads.reduce((sum, th) => sum + th.caseIds.length, 0);
         let completedCount = 0;
+
         for (const thread of threads) {
           if (cl22State.stopRequested) break;
           thread.status = 'active';
           cl22RenderGuestChips();
-          if (cl22El.progressText) cl22El.progressText.textContent = `👤 Đang tạo bong bóng chat mới cho "${thread.name}"...`;
+          if (cl22El.progressText) cl22El.progressText.textContent = `👤 Đang mở hội thoại mới cho "${thread.name}" (chạy đủ ${thread.caseIds.length} tình huống)...`;
           await cl22SpawnAndActivateGuest(thread.index, thread.flowLabel);
           if (cl22State.stopRequested) break;
 
+          // Keep one continuous conversation history across all 22 scenarios for this guest!
+          const conversationHistory = [];
           for (let j = 0; j < thread.caseIds.length; j++) {
             if (cl22State.stopRequested) break;
             const item = targets.find(t => t.id === thread.caseIds[j]);
             if (!item) continue;
-            const pct = Math.round((completedCount / targets.length) * 100);
-            if (cl22El.progressPct) cl22El.progressPct.textContent = `${completedCount}/${targets.length}`;
+            const pct = Math.round((completedCount / totalSteps) * 100);
+            if (cl22El.progressPct) cl22El.progressPct.textContent = `${completedCount}/${totalSteps}`;
             if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
-            // First case of a brand-new guest bubble doesn't need /reset!
-            const ok = await cl22RunSingle(item, { skipReset: j === 0, guestName: thread.name });
+            // Never force /reset on turn 1 of a fresh guest bubble; subsequent turns follow user's checkbox (off by default = continuous conversation!)
+            const ok = await cl22RunSingle(item, {
+              skipReset: j === 0,
+              guestName: thread.name,
+              conversationHistory
+            });
             completedCount++;
             if (!ok) {
               cl22State.stopRequested = true;
@@ -11166,17 +11177,19 @@
           thread.status = 'done';
           cl22RenderGuestChips();
         }
+        if (cl22El.progressPct) cl22El.progressPct.textContent = `${totalSteps}/${totalSteps}`;
       } else {
+        const conversationHistory = [];
         for (let i = 0; i < targets.length; i++) {
           if (cl22State.stopRequested) break;
           const pct = Math.round((i / targets.length) * 100);
           if (cl22El.progressPct) cl22El.progressPct.textContent = `${i}/${targets.length}`;
           if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
-          const ok = await cl22RunSingle(targets[i]);
+          const ok = await cl22RunSingle(targets[i], { conversationHistory });
           if (!ok) break;
         }
+        if (cl22El.progressPct) cl22El.progressPct.textContent = `${targets.length}/${targets.length}`;
       }
-      if (cl22El.progressPct) cl22El.progressPct.textContent = `${targets.length}/${targets.length}`;
       if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
       if (cl22El.progressText) cl22El.progressText.textContent = cl22State.stopRequested ? '⏹ Đã dừng Checklist.' : '✅ Hoàn tất kiểm thử Checklist!';
     } finally {

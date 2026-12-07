@@ -716,9 +716,9 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
 
               <!-- Compact Settings Row -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-secondary);">
-                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
-                  <input type="checkbox" id="cl22-auto-reset" checked style="accent-color: var(--text-primary);">
-                  <span>Tự <code>/reset</code> mỗi ca</span>
+                <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;" title="Tắt để chạy liền mạch cả 22 tình huống trong cùng 1 cuộc hội thoại (khuyên dùng)">
+                  <input type="checkbox" id="cl22-auto-reset" style="accent-color: var(--text-primary);">
+                  <span><code>/reset</code> mỗi câu (tắt = liền mạch)</span>
                 </label>
                 <div style="display: flex; align-items: center; gap: 4px;">
                   <span style="color: var(--text-muted); font-size: 10.5px;">Chờ:</span>
@@ -731,22 +731,22 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <div class="cl22-multiguest-box" id="cl22-multiguest-box">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
                   <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11px; font-weight: 700; color: var(--text-primary);">
-                    <input type="checkbox" id="cl22-multi-guest-toggle" style="accent-color: var(--teal);">
-                    <span>🔀 Đa luồng nhiều khách</span>
+                    <input type="checkbox" id="cl22-multi-guest-toggle" checked style="accent-color: var(--teal);">
+                    <span>🔀 Tạo khách mới &amp; chạy đủ 22 ca/khách</span>
                   </label>
                   <button type="button" class="emil-ghost-btn" id="btn-cl22-spawn-guest" style="font-size: 10px; padding: 2px 6px; color: var(--teal); font-weight: 700;" title="Tạo ngay 1 bong bóng chat khách mới mang tên test check list N">
                     + Khách mới
                   </button>
                 </div>
-                <div id="cl22-multiguest-controls" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px;">
+                <div id="cl22-multiguest-controls" style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
                   <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 10px; color: var(--text-muted); white-space: nowrap;">Chia khách:</span>
+                    <span style="font-size: 10px; color: var(--text-muted); white-space: nowrap;">Số lượt khách:</span>
                     <select class="select select-xs" id="cl22-guest-mode" style="flex: 1; font-size: 10.5px; font-weight: 600;">
-                      <option value="per_group" selected>5 khách theo 5 Nhóm (test check list 1 → 5)</option>
-                      <option value="per_case">22 khách — mỗi ca 1 khách (test check list 1 → 22)</option>
-                      <option value="fixed_2">2 khách (test check list 1 → 2)</option>
-                      <option value="fixed_3">3 khách (test check list 1 → 3)</option>
-                      <option value="fixed_4">4 khách (test check list 1 → 4)</option>
+                      <option value="1" selected>1 khách · 1 hội thoại liền mạch đủ 22 ca (test check list 1)</option>
+                      <option value="2">2 khách · mỗi khách đủ 22 ca (test check list 1 → 2)</option>
+                      <option value="3">3 khách · mỗi khách đủ 22 ca (test check list 1 → 3)</option>
+                      <option value="4">4 khách · mỗi khách đủ 22 ca (test check list 1 → 4)</option>
+                      <option value="5">5 khách · mỗi khách đủ 22 ca (test check list 1 → 5)</option>
                     </select>
                   </div>
                   <div class="cl22-guest-chips" id="cl22-guest-chips"></div>
@@ -2099,6 +2099,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=7.0"></script>
+  <script src="/app.js?v=7.1"></script>
 </body>
 </html>
