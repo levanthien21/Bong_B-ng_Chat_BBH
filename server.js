@@ -891,7 +891,11 @@ async function saveDB(db, syncCloud = true) {
       } catch (e) {}
     }
     if (syncCloud) {
-      await syncToCloudDB(db);
+      // Cap Cloud DB wait at 3.5s so Save APIs never hang on slow external network
+      await Promise.race([
+        syncToCloudDB(db),
+        new Promise(resolve => setTimeout(() => resolve(false), 3500))
+      ]);
     }
   } catch (err) {
     console.error('[DB] Error saving DB:', err);
