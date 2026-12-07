@@ -10011,8 +10011,8 @@
 
   if (pbEl.btnCopyGasCode) {
     pbEl.btnCopyGasCode.addEventListener('click', () => {
-      const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var tabs = ss.getSheets().slice(0, 6).map(function(sh) {\n      return { name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
-      copyTextToClipboard(gasSnippet, '📋 Đã copy 14 dòng code Apps Script! Dán vào script.google.com → Deploy Web App.');
+      const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var m = String(body.url || '').match(/[#&?]gid=([0-9]+)/);\n    var targetGid = body.gid ? String(body.gid) : (m ? m[1] : '');\n    var allSheets = ss.getSheets();\n    var picked = targetGid ? allSheets.filter(function(sh) { return String(sh.getSheetId()) === targetGid; }) : [];\n    var sheetsToRead = picked.length ? picked : [allSheets[0]];\n    var tabs = sheetsToRead.map(function(sh) {\n      return { gid: String(sh.getSheetId()), name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
+      copyTextToClipboard(gasSnippet, '📋 Đã copy code Apps Script (chỉ đọc đúng 1 sheet theo gid)! Dán vào script.google.com → Deploy Web App.');
     });
   }
 

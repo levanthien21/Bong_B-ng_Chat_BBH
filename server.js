@@ -5165,43 +5165,44 @@ async function handleRequest(req, res) {
                 method: 'POST',
                 redirect: 'follow',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url })
+                body: JSON.stringify({ url, gid, onlyGid: true })
               });
               const bJson = JSON.parse(await bRes.text());
               if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
-                const sections = [];
+                const matchedTab = bJson.tabs.find(t => {
+                  const tGid = t && (t.gid ?? t.sheetId ?? t.id);
+                  return tGid !== undefined && tGid !== null && String(tGid) === String(gid);
+                });
+                const targetTab = matchedTab || bJson.tabs[0];
+                const nonEmptyRows = (targetTab.rows || []).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim()));
+                if (nonEmptyRows.length === 0) {
+                  return sendJSON(res, 400, { ok: false, message: `Sheet "${targetTab.name || 'Sheet'}" hiện đang trống.` });
+                }
+                const hdr = nonEmptyRows[0].map(c => String(c || '').trim());
+                const tabLines = [`BẢNG: ${targetTab.name || 'Sheet'}`];
                 let totalRows = 0;
-                bJson.tabs.forEach(t => {
-                  const nonEmptyRows = (t.rows || []).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim()));
-                  if (nonEmptyRows.length === 0) return;
-                  const hdr = nonEmptyRows[0].map(c => String(c || '').trim());
-                  const tabLines = [`BẢNG: ${t.name || 'Sheet'}`];
-                  let itemIdx = 0;
-                  for (let i = 1; i < nonEmptyRows.length; i++) {
-                    const row = nonEmptyRows[i];
-                    const pairs = [];
-                    for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
-                      const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
-                      if (!val) continue;
-                      const colName = hdr[col] || '';
-                      pairs.push(colName ? `${colName}: ${val}` : val);
-                    }
-                    if (pairs.length > 0) {
-                      itemIdx++;
-                      totalRows++;
-                      tabLines.push(`${itemIdx}. ${pairs[0]}`);
-                      for (let p = 1; p < pairs.length; p++) {
-                        tabLines.push(`   ${pairs[p]}`);
-                      }
+                for (let i = 1; i < nonEmptyRows.length; i++) {
+                  const row = nonEmptyRows[i];
+                  const pairs = [];
+                  for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
+                    const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
+                    if (!val) continue;
+                    const colName = hdr[col] || '';
+                    pairs.push(colName ? `${colName}: ${val}` : val);
+                  }
+                  if (pairs.length > 0) {
+                    totalRows++;
+                    tabLines.push(`${totalRows}. ${pairs[0]}`);
+                    for (let p = 1; p < pairs.length; p++) {
+                      tabLines.push(`   ${pairs[p]}`);
                     }
                   }
-                  sections.push(tabLines.join('\n'));
-                });
+                }
                 return sendJSON(res, 200, {
                   ok: true,
-                  content: sections.join('\n\n').trim(),
+                  content: tabLines.join('\n').trim(),
                   totalRows,
-                  message: `✅ Đã đọc sạch (không Markdown) ${bJson.tabs.length} tab (${totalRows} dòng) từ Google Sheet nội bộ!`
+                  message: `✅ Đã đọc đúng 1 sheet "${targetTab.name || 'Sheet'}" (${totalRows} dòng, không Markdown)!`
                 });
               }
             } catch (bErr) {}
@@ -5703,16 +5704,19 @@ ${FIXED_PROMPT_PART_11_12}`;
                   method: 'POST',
                   redirect: 'follow',
                   headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ url })
+                  body: JSON.stringify({ url, gid: primaryGid, onlyGid: true })
                 });
                 const bText = await bRes.text();
                 const bJson = JSON.parse(bText);
                 if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
-                  bJson.tabs.forEach(t => {
-                    if (Array.isArray(t.rows)) {
-                      namedTabs.push({ name: String(t.name || 'Sheet').trim(), rows: t.rows });
-                    }
+                  const matchedTab = bJson.tabs.find(t => {
+                    const tGid = t && (t.gid ?? t.sheetId ?? t.id);
+                    return tGid !== undefined && tGid !== null && String(tGid) === String(primaryGid);
                   });
+                  const targetTab = matchedTab || bJson.tabs[0];
+                  if (targetTab && Array.isArray(targetTab.rows)) {
+                    namedTabs.push({ name: String(targetTab.name || 'Sheet').trim(), rows: targetTab.rows });
+                  }
                 } else {
                   return fail400('Cầu nối Apps Script báo lỗi: ' + (bJson?.error || 'Không đọc được Sheet. Kiểm tra quyền tài khoản chạy Apps Script.'));
                 }
@@ -5723,29 +5727,9 @@ ${FIXED_PROMPT_PART_11_12}`;
               return fail400('Sheet đang ở chế độ riêng tư! Để đọc KHÔNG CẦN SHARE: (1) Bấm "🔗 Cầu nối Sheet Riêng Tư" để gắn Apps Script, HOẶC (2) Bấm "📋 Dán bảng từ Sheet" (Ctrl+A → Ctrl+C rồi Ctrl+V).');
             }
           } else {
+            // Strictly read ONLY the sheet specified by gid in the pasted URL (do NOT scrape other tabs)
             if (firstTab.text && firstTab.text.trim()) {
               namedTabs.push({ name: `Tab (${primaryGid})`, rows: parseFullCsvMatrix(firstTab.text) });
-            }
-            const firstMap = mapSurveyRowsToRetionSchema(namedTabs[0]?.rows || []);
-            if (firstMap.matchedCount < 10) {
-              try {
-                const htmlRes = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`, {
-                  redirect: 'follow',
-                  headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-                });
-                if (htmlRes.ok) {
-                  const html = await htmlRes.text();
-                  const foundGids = Array.from(new Set([...html.matchAll(/gid[:=]\s*["']?(\d+)["']?/g)].map(m => m[1])))
-                    .filter(g => g !== primaryGid)
-                    .slice(0, 5);
-                  for (const extraGid of foundGids) {
-                    const tabRes = await fetchTabCsv(extraGid);
-                    if (tabRes.ok && tabRes.text && tabRes.text.trim()) {
-                      namedTabs.push({ name: `Tab (${extraGid})`, rows: parseFullCsvMatrix(tabRes.text) });
-                    }
-                  }
-                }
-              } catch (e) {}
             }
           }
 
