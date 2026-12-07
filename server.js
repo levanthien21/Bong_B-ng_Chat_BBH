@@ -5201,36 +5201,85 @@ async function handleRequest(req, res) {
       });
     }
 
-    // Import Google Sheet data into File 1
+    // Import Google Sheet data into File 1 (strictly single target sheet by gid or tabName)
     if (pathname === '/api/training-files/import-sheet' && req.method === 'POST') {
       const body = await parseBody(req);
       const url = String(body.url || '').trim();
+      const requestedTabName = String(body.tabName || '').trim();
       if (!url) {
         return sendJSON(res, 400, { ok: false, message: 'Vui lòng nhập đường link Google Sheet.' });
       }
 
-      const match = url.match(/\/spreadsheets\/(?:d|u\/\d+\/d)\/([a-zA-Z0-9-_]+)/);
-      if (!match) {
+      const pubMatch = url.match(/\/spreadsheets\/d\/e\/([a-zA-Z0-9-_]+)/);
+      const stdMatch = !pubMatch ? url.match(/\/spreadsheets\/(?:d|u\/\d+\/d)\/([a-zA-Z0-9-_]+)/) : null;
+      if (!pubMatch && !stdMatch) {
         return sendJSON(res, 400, {
           ok: false,
-          message: 'Định dạng link không hợp lệ. Link chuẩn có dạng: https://docs.google.com/spreadsheets/d/.../edit'
+          message: 'Định dạng link không hợp lệ. Link chuẩn có dạng: https://docs.google.com/spreadsheets/d/.../edit#gid=...'
         });
       }
 
-      const sheetId = match[1];
       const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
+      const hasExplicitGid = Boolean(gidMatch);
       const gid = gidMatch ? gidMatch[1] : '0';
-      const exportUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+
+      const formatMatrixToPlainText = (matrix, sheetTitle) => {
+        const nonEmptyRows = (matrix || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+        if (nonEmptyRows.length === 0) return { text: '', totalRows: 0 };
+        const hdr = nonEmptyRows[0].map(c => String(c == null ? '' : c).trim());
+        const outLines = sheetTitle ? [`BẢNG: ${sheetTitle}`] : [];
+        let totalRows = 0;
+        for (let i = 1; i < nonEmptyRows.length; i++) {
+          const row = nonEmptyRows[i];
+          const pairs = [];
+          for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
+            const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
+            if (!val) continue;
+            const colName = hdr[col] || '';
+            pairs.push(colName ? `${colName}: ${val}` : val);
+          }
+          if (pairs.length > 0) {
+            totalRows++;
+            outLines.push(`${totalRows}. ${pairs[0]}`);
+            for (let p = 1; p < pairs.length; p++) {
+              outLines.push(`   ${pairs[p]}`);
+            }
+          }
+        }
+        return { text: outLines.join('\n').trim(), totalRows };
+      };
+
+      const fetchDirectCsv = async (targetUrl) => {
+        try {
+          const r = await fetch(targetUrl, {
+            redirect: 'follow',
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+          });
+          const t = await r.text();
+          const ct = (r.headers.get('content-type') || '').toLowerCase();
+          const ok = r.ok && !t.includes('accounts.google.com') && !ct.includes('text/html') && !/^\s*<!doctype\s+html/i.test(t);
+          return { ok, text: t };
+        } catch (e) {
+          return { ok: false, text: '' };
+        }
+      };
 
       try {
-        const response = await fetch(exportUrl, {
-          redirect: 'follow',
-          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
-        });
-        const text = await response.text();
-        const contentType = response.headers.get('content-type') || '';
+        let directCsv = { ok: false, text: '' };
+        if (!requestedTabName) {
+          const candidateUrls = pubMatch
+            ? [`https://docs.google.com/spreadsheets/d/e/${pubMatch[1]}/pub?output=csv&gid=${gid}&single=true`]
+            : [
+                `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/export?format=csv&gid=${gid}`,
+                `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv&gid=${gid}`
+              ];
+          for (const u of candidateUrls) {
+            directCsv = await fetchDirectCsv(u);
+            if (directCsv.ok && directCsv.text.trim()) break;
+          }
+        }
 
-        if (!response.ok || text.includes('accounts.google.com') || (contentType && contentType.includes('text/html'))) {
+        if (!directCsv.ok || !directCsv.text.trim()) {
           const bridgeUrl = String(body.bridgeUrl || auth.user?.gas_sheet_bridge_url || db.config?.gas_sheet_bridge_url || process.env.GAS_SHEET_BRIDGE_URL || 'https://script.google.com/macros/s/AKfycbzLnVz_yCTMZdCsuWBxcvx0N29gVEwL1ZcOq7ry4A5aocSPRf5G_joPGD33KY4pk8yoNA/exec').trim();
           if (bridgeUrl && bridgeUrl.startsWith('https://script.google.com/')) {
             try {
@@ -5238,102 +5287,64 @@ async function handleRequest(req, res) {
                 method: 'POST',
                 redirect: 'follow',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url, gid, onlyGid: true })
+                body: JSON.stringify({ url, gid, tabName: requestedTabName, onlyGid: true })
               });
               const bJson = JSON.parse(await bRes.text());
               if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
-                const matchedTab = bJson.tabs.find(t => {
-                  const tGid = t && (t.gid ?? t.sheetId ?? t.id);
-                  return tGid !== undefined && tGid !== null && String(tGid) === String(gid);
-                });
-                const targetTab = matchedTab || bJson.tabs[0];
-                const nonEmptyRows = (targetTab.rows || []).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim()));
-                if (nonEmptyRows.length === 0) {
-                  return sendJSON(res, 400, { ok: false, message: `Sheet "${targetTab.name || 'Sheet'}" hiện đang trống.` });
+                let targetTab = null;
+                if (requestedTabName) {
+                  targetTab = bJson.tabs.find(t => String(t.name || '').trim().toLowerCase() === requestedTabName.toLowerCase()) || null;
                 }
-                const hdr = nonEmptyRows[0].map(c => String(c || '').trim());
-                const tabLines = [`BẢNG: ${targetTab.name || 'Sheet'}`];
-                let totalRows = 0;
-                for (let i = 1; i < nonEmptyRows.length; i++) {
-                  const row = nonEmptyRows[i];
-                  const pairs = [];
-                  for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
-                    const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
-                    if (!val) continue;
-                    const colName = hdr[col] || '';
-                    pairs.push(colName ? `${colName}: ${val}` : val);
-                  }
-                  if (pairs.length > 0) {
-                    totalRows++;
-                    tabLines.push(`${totalRows}. ${pairs[0]}`);
-                    for (let p = 1; p < pairs.length; p++) {
-                      tabLines.push(`   ${pairs[p]}`);
-                    }
-                  }
+                if (!targetTab) {
+                  targetTab = bJson.tabs.find(t => {
+                    const tGid = t && (t.gid ?? t.sheetId ?? t.id);
+                    return tGid !== undefined && tGid !== null && String(tGid) === String(gid);
+                  }) || null;
+                }
+                // If user pasted a non-default gid (tab #2, #3...) and old Apps Script bridge didn't return gid metadata,
+                // ask user to pick the exact sheet name instead of silently loading Sheet #1!
+                if (!targetTab && hasExplicitGid && gid !== '0' && bJson.tabs.length > 1) {
+                  return sendJSON(res, 200, {
+                    ok: true,
+                    needsTabPick: true,
+                    availableTabs: bJson.tabs.map(t => String(t.name || 'Sheet').trim()),
+                    message: `File Sheet riêng tư có ${bJson.tabs.length} tab (Cầu nối chưa gửi mã gid=${gid}). Bấm chọn đúng tên Sheet cần nạp bên dưới:`
+                  });
+                }
+                if (!targetTab) targetTab = bJson.tabs[0];
+
+                const parsed = formatMatrixToPlainText(targetTab.rows || [], targetTab.name || 'Sheet');
+                if (!parsed.text) {
+                  return sendJSON(res, 400, { ok: false, message: `Sheet "${targetTab.name || 'Sheet'}" hiện đang trống.` });
                 }
                 return sendJSON(res, 200, {
                   ok: true,
-                  content: tabLines.join('\n').trim(),
-                  totalRows,
-                  message: `✅ Đã đọc đúng 1 sheet "${targetTab.name || 'Sheet'}" (${totalRows} dòng, không Markdown)!`
+                  sheetName: targetTab.name || 'Sheet',
+                  content: parsed.text,
+                  totalRows: parsed.totalRows,
+                  message: `✅ Đã đọc đúng 1 sheet "${targetTab.name || 'Sheet'}" (${parsed.totalRows} dòng, không Markdown)!`
                 });
               }
             } catch (bErr) {}
           }
           return sendJSON(res, 400, {
             ok: false,
-            message: 'Không thể truy cập Google Sheet. Vui lòng kiểm tra quyền xem của tài khoản Cầu nối Apps Script hoặc bật quyền xem link.'
+            message: 'Không thể truy cập Google Sheet. Vui lòng bật quyền "Bất kỳ ai có đường liên kết đều có thể xem" hoặc kiểm tra Cầu nối Apps Script.'
           });
         }
 
-        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        if (lines.length === 0) {
-          return sendJSON(res, 400, { ok: false, message: 'Google Sheet trống hoặc không có dòng dữ liệu nào.' });
+        const matrix = parseFullCsvMatrix(directCsv.text);
+        const parsed = formatMatrixToPlainText(matrix, '');
+        if (!parsed.text) {
+          return sendJSON(res, 400, { ok: false, message: `Sheet (gid=${gid}) trống hoặc không có dòng dữ liệu nào.` });
         }
-
-        function parseCsvRow(line) {
-          const row = [];
-          let inQuote = false;
-          let entry = '';
-          for (let i = 0; i < line.length; i++) {
-            const char = line[i];
-            if (char === '"') inQuote = !inQuote;
-            else if (char === ',' && !inQuote) {
-              row.push(entry.trim());
-              entry = '';
-            } else entry += char;
-          }
-          row.push(entry.trim());
-          return row;
-        }
-
-        const header = parseCsvRow(lines[0]);
-        const outLines = [];
-        let itemIdx = 0;
-        for (let i = 1; i < lines.length; i++) {
-          const row = parseCsvRow(lines[i]);
-          const pairs = [];
-          for (let col = 0; col < Math.max(header.length, row.length); col++) {
-            const val = String(row[col] == null ? '' : row[col]).trim();
-            if (!val) continue;
-            const colName = header[col] || '';
-            pairs.push(colName ? `${colName}: ${val}` : val);
-          }
-          if (pairs.length > 0) {
-            itemIdx++;
-            outLines.push(`${itemIdx}. ${pairs[0]}`);
-            for (let p = 1; p < pairs.length; p++) {
-              outLines.push(`   ${pairs[p]}`);
-            }
-          }
-        }
-        const formatted = outLines.join('\n').trim();
 
         return sendJSON(res, 200, {
           ok: true,
-          content: formatted,
-          totalRows: itemIdx,
-          message: `Đã nạp sạch (không Markdown) ${itemIdx} dòng dữ liệu từ Google Sheet!`
+          sheetName: `gid=${gid}`,
+          content: parsed.text,
+          totalRows: parsed.totalRows,
+          message: `✅ Đã đọc đúng sheet (gid=${gid}) — ${parsed.totalRows} dòng sạch (không Markdown)!`
         });
       } catch (err) {
         return sendJSON(res, 500, {

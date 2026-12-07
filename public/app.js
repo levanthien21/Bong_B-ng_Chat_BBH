@@ -2712,47 +2712,79 @@
     });
   }
 
-  if (el.btnFetchGsheetConfirm) {
-    el.btnFetchGsheetConfirm.addEventListener('click', async () => {
-      const url = el.gsheetUrlInput ? el.gsheetUrlInput.value.trim() : '';
-      if (!url) {
-        showToast('Vui lòng dán link Google Sheet.', 'error');
-        return;
-      }
+  async function fetchFile1GoogleSheet(url, tabName = '') {
+    if (!url) {
+      showToast('Vui lòng dán link Google Sheet.', 'error');
+      return;
+    }
+    if (el.btnFetchGsheetConfirm) {
       el.btnFetchGsheetConfirm.disabled = true;
       el.btnFetchGsheetConfirm.textContent = 'Đang tải...';
-      if (el.gsheetFeedback) {
-        el.gsheetFeedback.style.display = 'block';
-        el.gsheetFeedback.style.background = 'var(--accent-soft)';
-        el.gsheetFeedback.style.color = 'var(--accent)';
-        el.gsheetFeedback.textContent = '⏳ Đang kết nối tới Google Sheet...';
+    }
+    if (el.gsheetFeedback) {
+      el.gsheetFeedback.style.display = 'block';
+      el.gsheetFeedback.style.background = 'var(--accent-soft)';
+      el.gsheetFeedback.style.color = 'var(--accent)';
+      el.gsheetFeedback.textContent = tabName
+        ? `⏳ Đang đọc sheet "${tabName}"...`
+        : '⏳ Đang kết nối tới đúng sheet trong link...';
+    }
+
+    try {
+      const bridgeUrl = localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
+      const res = await api('/api/training-files/import-sheet', 'POST', { url, tabName, bridgeUrl });
+
+      if (res.needsTabPick && Array.isArray(res.availableTabs) && res.availableTabs.length > 0) {
+        if (el.gsheetFeedback) {
+          el.gsheetFeedback.style.background = 'rgba(245, 158, 11, 0.12)';
+          el.gsheetFeedback.style.color = 'var(--text-primary)';
+          el.gsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">⚠️ ${escapeHtml(res.message)}</div>` +
+            `<div style="display:flex;flex-wrap:wrap;gap:5px;">` +
+            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs gsheet-pick-tab-btn" data-tab-name="${escapeHtml(name)}">📄 ${escapeHtml(name)}</button>`).join('') +
+            `</div>`;
+          el.gsheetFeedback.querySelectorAll('.gsheet-pick-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const picked = btn.getAttribute('data-tab-name') || '';
+              if (picked) fetchFile1GoogleSheet(url, picked);
+            });
+          });
+        }
+        showToast('Hãy chọn đúng tên Sheet cần nạp!', 'warning');
+        return;
       }
 
-      try {
-        const res = await api('/api/training-files/import-sheet', 'POST', { url });
-        const existing = el.file1ContentInput.value.trim();
-        el.file1ContentInput.value = existing ? `${existing}\n\n${res.content}` : res.content;
-        el.file1TitleInput.value = `Dữ liệu Google Sheet (${new Date().toLocaleDateString('vi-VN')})`;
-        showToast(res.message, 'success');
-        if (el.gsheetFeedback) {
-          el.gsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
-          el.gsheetFeedback.style.color = 'var(--teal)';
-          el.gsheetFeedback.textContent = `✅ ${res.message}`;
-        }
-        setTimeout(() => {
-          if (el.gsheetImportBar) el.gsheetImportBar.style.display = 'none';
-        }, 1500);
-      } catch (err) {
-        showToast('Lỗi nhập Google Sheet: ' + err.message, 'error');
-        if (el.gsheetFeedback) {
-          el.gsheetFeedback.style.background = 'var(--danger-soft)';
-          el.gsheetFeedback.style.color = 'var(--danger)';
-          el.gsheetFeedback.textContent = `⚠️ ${err.message}`;
-        }
-      } finally {
+      el.file1ContentInput.value = res.content || '';
+      el.file1TitleInput.value = res.sheetName
+        ? `Google Sheet · ${res.sheetName}`
+        : `Dữ liệu Google Sheet (${new Date().toLocaleDateString('vi-VN')})`;
+      showToast(res.message, 'success');
+      if (el.gsheetFeedback) {
+        el.gsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
+        el.gsheetFeedback.style.color = 'var(--teal)';
+        el.gsheetFeedback.textContent = `✅ ${res.message}`;
+      }
+      setTimeout(() => {
+        if (el.gsheetImportBar) el.gsheetImportBar.style.display = 'none';
+      }, 1500);
+    } catch (err) {
+      showToast('Lỗi nhập Google Sheet: ' + err.message, 'error');
+      if (el.gsheetFeedback) {
+        el.gsheetFeedback.style.background = 'var(--danger-soft)';
+        el.gsheetFeedback.style.color = 'var(--danger)';
+        el.gsheetFeedback.textContent = `⚠️ ${err.message}`;
+      }
+    } finally {
+      if (el.btnFetchGsheetConfirm) {
         el.btnFetchGsheetConfirm.disabled = false;
         el.btnFetchGsheetConfirm.textContent = 'Tải dữ liệu';
       }
+    }
+  }
+
+  if (el.btnFetchGsheetConfirm) {
+    el.btnFetchGsheetConfirm.addEventListener('click', () => {
+      const url = el.gsheetUrlInput ? el.gsheetUrlInput.value.trim() : '';
+      fetchFile1GoogleSheet(url, '');
     });
   }
 
