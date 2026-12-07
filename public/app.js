@@ -912,6 +912,39 @@
     return {};
   }
 
+  function getActiveBotKey() {
+    const k = String((state.user && (state.user.active_embed_id || state.user.page_id)) || '__default__').trim();
+    return k || '__default__';
+  }
+
+  function applyActiveBotTrainingFiles(pk, pr, qa) {
+    state.productKnowledge = (pk && typeof pk === 'object')
+      ? pk
+      : { title: 'File 1: Kiến thức Sản phẩm & Dịch vụ', content: '', updated_at: '' };
+    state.promptRules = (pr && typeof pr === 'object')
+      ? pr
+      : { title: 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot', content: '', updated_at: '' };
+    state.qaDataset = (qa && typeof qa === 'object')
+      ? qa
+      : { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [], updated_at: '' };
+
+    if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title || 'File 1: Kiến thức Sản phẩm & Dịch vụ';
+    if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content || '';
+    if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title || 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot';
+    if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content || '';
+    const f3Title = document.getElementById('file3-title-input');
+    const f3Content = document.getElementById('file3-content-input');
+    if (f3Title) f3Title.value = state.qaDataset.title || 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)';
+    if (f3Content) f3Content.value = state.qaDataset.content || '';
+
+    if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
+    if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+    if (typeof cl22LoadState === 'function' && typeof cl22Render === 'function') {
+      cl22LoadState();
+      cl22Render();
+    }
+  }
+
   function saveHistoryToLocalVault(email) {
     const targetEmail = email || (state.user && state.user.email) || localStorage.getItem('bbh_saved_email');
     if (!targetEmail) return;
@@ -919,11 +952,21 @@
       const clean = targetEmail.toLowerCase().trim();
       const manualQEl = document.getElementById('manual-questions-input');
       const manualQVal = manualQEl ? manualQEl.value : '';
+      const existing = getHistoryFromLocalVault(clean);
+      const botKey = getActiveBotKey();
+      const botTrainingFiles = { ...(existing.botTrainingFiles || {}) };
+      botTrainingFiles[botKey] = {
+        productKnowledge: state.productKnowledge || null,
+        promptRules: state.promptRules || null,
+        qaDataset: state.qaDataset || null
+      };
       const payload = {
         evaluations: (state.evaluations || []).slice(0, 300),
         chatSessions: (state.chatSessions || []).slice(0, 150),
         qaReports: (state.qaReports || []).slice(0, 80),
         activeQaReportId: state.activeQaReportId || null,
+        activeBotKey: botKey,
+        botTrainingFiles,
         productKnowledge: state.productKnowledge || null,
         promptRules: state.promptRules || null,
         qaDataset: state.qaDataset || null,
@@ -943,6 +986,8 @@
       chatSessions: [],
       qaReports: [],
       activeQaReportId: null,
+      activeBotKey: '',
+      botTrainingFiles: {},
       productKnowledge: null,
       promptRules: null,
       qaDataset: null,
@@ -960,6 +1005,8 @@
           chatSessions: Array.isArray(parsed.chatSessions) ? parsed.chatSessions : [],
           qaReports: Array.isArray(parsed.qaReports) ? parsed.qaReports : [],
           activeQaReportId: parsed.activeQaReportId || null,
+          activeBotKey: parsed.activeBotKey || '',
+          botTrainingFiles: (parsed.botTrainingFiles && typeof parsed.botTrainingFiles === 'object') ? parsed.botTrainingFiles : {},
           productKnowledge: parsed.productKnowledge || null,
           promptRules: parsed.promptRules || null,
           qaDataset: parsed.qaDataset || null,
@@ -1407,7 +1454,9 @@
       }
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
       mountUserChatbox(state.user.page_id);
-      showToast(`🤖 Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}"!`, 'success');
+      applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
+      saveHistoryToLocalVault();
+      showToast(`🤖 Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}" (dữ liệu 3 file tách riêng)!`, 'success');
     } catch (err) {
       showToast('Lỗi chuyển chatbot: ' + err.message, 'error');
     }
@@ -1434,8 +1483,10 @@
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
       if (setActive) {
         mountUserChatbox(state.user.page_id);
+        applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
+        saveHistoryToLocalVault();
       }
-      showToast(`✅ Đã thêm chatbot "${data.embed?.name}" thành công! (Đã đồng bộ Cloud & Lưu vĩnh viễn)`, 'success');
+      showToast(`✅ Đã thêm chatbot "${data.embed?.name}" thành công! (Kho 3 file riêng biệt đã sẵn sàng)`, 'success');
       return data.embed;
     } catch (err) {
       showToast('Lỗi thêm chatbot: ' + err.message, 'error');
@@ -1488,6 +1539,8 @@
       }
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
       mountUserChatbox(state.user.page_id || '');
+      applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
+      saveHistoryToLocalVault();
       showToast(`Đã xóa chatbot "${botName}".`, 'info');
     } catch (err) {
       showToast('Lỗi xóa chatbot: ' + err.message, 'error');
@@ -2704,21 +2757,47 @@
   }
 
   if (el.btnClearFile1) {
-    el.btnClearFile1.addEventListener('click', () => {
-      if (confirm('Làm trắng toàn bộ nội dung File 1?')) {
-        el.file1ContentInput.value = '';
-        el.file1TitleInput.value = 'File 1: Kiến thức Sản phẩm & Dịch vụ';
-        showToast('Đã làm trắng File 1. Bấm "Lưu File 1" để xác nhận lưu.', 'info');
+    el.btnClearFile1.addEventListener('click', async () => {
+      if (!confirm('Làm trắng toàn bộ nội dung File 1 của chatbot hiện tại?')) return;
+      const defaultTitle = 'File 1: Kiến thức Sản phẩm & Dịch vụ';
+      el.file1ContentInput.value = '';
+      el.file1TitleInput.value = defaultTitle;
+      try {
+        const data = await api('/api/training-files/product-knowledge', 'POST', {
+          title: defaultTitle,
+          content: '',
+          cleared: true,
+          botKey: getActiveBotKey()
+        });
+        state.productKnowledge = data.productKnowledge || { title: defaultTitle, content: '', cleared: true, updated_at: new Date().toISOString() };
+        saveHistoryToLocalVault();
+        if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+        showToast('✅ Đã làm trắng & lưu File 1 thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi làm trắng File 1: ' + err.message, 'error');
       }
     });
   }
 
   if (el.btnClearFile2) {
-    el.btnClearFile2.addEventListener('click', () => {
-      if (confirm('Làm trắng toàn bộ nội dung File 2?')) {
-        el.file2ContentInput.value = '';
-        el.file2TitleInput.value = 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot';
-        showToast('Đã làm trắng File 2. Bấm "Lưu File 2" để xác nhận lưu.', 'info');
+    el.btnClearFile2.addEventListener('click', async () => {
+      if (!confirm('Làm trắng toàn bộ nội dung File 2 của chatbot hiện tại?')) return;
+      const defaultTitle = 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot';
+      el.file2ContentInput.value = '';
+      el.file2TitleInput.value = defaultTitle;
+      try {
+        const data = await api('/api/training-files/prompt-rules', 'POST', {
+          title: defaultTitle,
+          content: '',
+          cleared: true,
+          botKey: getActiveBotKey()
+        });
+        state.promptRules = data.promptRules || { title: defaultTitle, content: '', cleared: true, updated_at: new Date().toISOString() };
+        saveHistoryToLocalVault();
+        if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
+        showToast('✅ Đã làm trắng & lưu File 2 thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi làm trắng File 2: ' + err.message, 'error');
       }
     });
   }
@@ -2728,7 +2807,8 @@
     try {
       const data = await api('/api/training-files/product-knowledge', 'POST', {
         title: el.file1TitleInput.value.trim(),
-        content: el.file1ContentInput.value.trim()
+        content: el.file1ContentInput.value.trim(),
+        botKey: getActiveBotKey()
       });
       state.productKnowledge = data.productKnowledge;
       saveHistoryToLocalVault();
@@ -2758,7 +2838,8 @@
     try {
       const data = await api('/api/training-files/prompt-rules', 'POST', {
         title: el.file2TitleInput.value.trim(),
-        content: el.file2ContentInput.value.trim()
+        content: el.file2ContentInput.value.trim(),
+        botKey: getActiveBotKey()
       });
       state.promptRules = data.promptRules;
       saveHistoryToLocalVault();
@@ -6201,10 +6282,23 @@
         const localHistVault = getHistoryFromLocalVault(state.user.email);
 
         const isNewerFile = (localFile, serverFile) => {
-          if (!localFile || !String(localFile.content || '').trim()) return false;
-          if (!serverFile || !String(serverFile.content || '').trim()) return true;
-          return new Date(localFile.updated_at || 0).getTime() > new Date(serverFile.updated_at || 0).getTime();
+          if (!localFile || typeof localFile !== 'object') return false;
+          const localTs = localFile.updated_at ? new Date(localFile.updated_at).getTime() : 0;
+          const serverTs = serverFile && serverFile.updated_at ? new Date(serverFile.updated_at).getTime() : 0;
+          if (localTs > serverTs) return true;
+          if (localTs === 0 && serverTs === 0) {
+            return Boolean(String(localFile.content || '').trim()) && !Boolean(serverFile && String(serverFile.content || '').trim());
+          }
+          return false;
         };
+
+        const activeKey = getActiveBotKey();
+        const localBotBucket = (localHistVault.botTrainingFiles && localHistVault.botTrainingFiles[activeKey])
+          || (localHistVault.activeBotKey === activeKey ? {
+            productKnowledge: localHistVault.productKnowledge,
+            promptRules: localHistVault.promptRules,
+            qaDataset: localHistVault.qaDataset
+          } : {});
 
         const hasLocalAnyKey = Boolean(localAiVault.gemini_api_key || localAiVault.deepseek_api_key || localAiVault.groq_api_key || localAiVault.ai_api_key);
         const serverHasKey = Boolean(state.user.has_ai_key || state.config?.has_ai_key);
@@ -6216,9 +6310,9 @@
           (localAiVault.ai_model && localAiVault.ai_model !== state.user.ai_model && localAiTs > serverUserTs)
         );
 
-        const needFile1Restore = isNewerFile(localHistVault.productKnowledge, state.productKnowledge);
-        const needFile2Restore = isNewerFile(localHistVault.promptRules, state.promptRules);
-        const needFile3Restore = isNewerFile(localHistVault.qaDataset, state.qaDataset);
+        const needFile1Restore = isNewerFile(localBotBucket.productKnowledge, state.productKnowledge);
+        const needFile2Restore = isNewerFile(localBotBucket.promptRules, state.promptRules);
+        const needFile3Restore = isNewerFile(localBotBucket.qaDataset, state.qaDataset);
 
         const serverEmbeds = state.user.embed_list || [];
         const missingEmbeds = (localEmbedVault.embeds || []).filter(b => {
@@ -6253,9 +6347,11 @@
           try {
             const rec = await api('/api/workspace/reconcile', 'POST', {
               ai_config: needAiConfigRestore ? localAiVault : null,
-              productKnowledge: needFile1Restore ? localHistVault.productKnowledge : null,
-              promptRules: needFile2Restore ? localHistVault.promptRules : null,
-              qaDataset: needFile3Restore ? localHistVault.qaDataset : null,
+              botKey: activeKey,
+              bot_training_files: localHistVault.botTrainingFiles || null,
+              productKnowledge: needFile1Restore ? localBotBucket.productKnowledge : null,
+              promptRules: needFile2Restore ? localBotBucket.promptRules : null,
+              qaDataset: needFile3Restore ? localBotBucket.qaDataset : null,
               embeds: localEmbedVault.embeds || [],
               active_embed_id: needActiveEmbedRestore ? localEmbedVault.active_embed_id : state.user.active_embed_id,
               vault_updated_at: localEmbedVault.updated_at || null,
@@ -6273,18 +6369,18 @@
               if (rec.user) state.user = rec.user;
               if (rec.config) state.config = rec.config;
               if (rec.voucher && rec.user) saveAccountToVault(rec.user, rec.voucher);
-              if (rec.productKnowledge && rec.productKnowledge.content) state.productKnowledge = rec.productKnowledge;
-              if (rec.promptRules && rec.promptRules.content) state.promptRules = rec.promptRules;
-              if (rec.qaDataset && rec.qaDataset.content) state.qaDataset = rec.qaDataset;
+              if (rec.productKnowledge && typeof rec.productKnowledge === 'object') state.productKnowledge = rec.productKnowledge;
+              if (rec.promptRules && typeof rec.promptRules === 'object') state.promptRules = rec.promptRules;
+              if (rec.qaDataset && typeof rec.qaDataset === 'object') state.qaDataset = rec.qaDataset;
               if (Array.isArray(rec.evaluations)) state.evaluations = rec.evaluations;
               if (Array.isArray(rec.chat_sessions)) state.chatSessions = rec.chat_sessions;
               if (Array.isArray(rec.qa_reports)) state.qaReports = rec.qa_reports;
             }
           } catch (recErr) {
             console.warn('[VAULT] Reconcile notice:', recErr.message);
-            if (needFile1Restore) state.productKnowledge = localHistVault.productKnowledge;
-            if (needFile2Restore) state.promptRules = localHistVault.promptRules;
-            if (needFile3Restore) state.qaDataset = localHistVault.qaDataset;
+            if (needFile1Restore) state.productKnowledge = localBotBucket.productKnowledge;
+            if (needFile2Restore) state.promptRules = localBotBucket.promptRules;
+            if (needFile3Restore) state.qaDataset = localBotBucket.qaDataset;
             if (missingEmbeds.length > 0) state.user.embed_list = [...serverEmbeds, ...missingEmbeds];
             if (missingEvals.length > 0) state.evaluations = [...missingEvals, ...state.evaluations];
             if (missingSessions.length > 0) state.chatSessions = [...missingSessions, ...state.chatSessions];
@@ -6334,6 +6430,7 @@
         // Persist authoritative reconciled state into client vaults
         saveEmbedsToLocalVault(state.user.email, state.user.embed_list || [], state.user.active_embed_id);
         saveHistoryToLocalVault(state.user.email);
+        applyActiveBotTrainingFiles(state.productKnowledge, state.promptRules, state.qaDataset);
       }
 
       if (!state.activeQaReportId && state.qaReports.length > 0) {
@@ -7258,12 +7355,26 @@
   }
 
   if (qaEl.btnClearFile3) {
-    qaEl.btnClearFile3.addEventListener('click', () => {
-      if (confirm('Làm trắng toàn bộ nội dung File 3 Q&A?')) {
-        if (qaEl.file3ContentInput) qaEl.file3ContentInput.value = '';
-        if (state.qaDataset) state.qaDataset.files = [];
+    qaEl.btnClearFile3.addEventListener('click', async () => {
+      if (!confirm('Làm trắng toàn bộ nội dung File 3 Q&A của chatbot hiện tại?')) return;
+      const defaultTitle = 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)';
+      if (qaEl.file3ContentInput) qaEl.file3ContentInput.value = '';
+      if (qaEl.file3TitleInput) qaEl.file3TitleInput.value = defaultTitle;
+      try {
+        const data = await api('/api/training-files/qa-dataset', 'POST', {
+          title: defaultTitle,
+          content: '',
+          files: [],
+          cleared: true,
+          botKey: getActiveBotKey()
+        });
+        state.qaDataset = data.qaDataset || { title: defaultTitle, content: '', files: [], cleared: true, updated_at: new Date().toISOString() };
+        saveHistoryToLocalVault();
         renderFile3UploadedBadges();
-        showToast('Đã làm trắng File 3. Bấm "Lưu File 3 Q&A" để xác nhận.', 'info');
+        updateQaContextReadiness();
+        showToast('✅ Đã làm trắng & lưu File 3 Q&A thành công!', 'success');
+      } catch (err) {
+        showToast('Lỗi làm trắng File 3 Q&A: ' + err.message, 'error');
       }
     });
   }
@@ -7275,7 +7386,8 @@
         const data = await api('/api/training-files/qa-dataset', 'POST', {
           title: qaEl.file3TitleInput ? qaEl.file3TitleInput.value.trim() : 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)',
           content: qaEl.file3ContentInput ? qaEl.file3ContentInput.value.trim() : '',
-          files: state.qaDataset?.files || []
+          files: state.qaDataset?.files || [],
+          botKey: getActiveBotKey()
         });
         state.qaDataset = data.qaDataset;
         saveHistoryToLocalVault();
@@ -10262,9 +10374,13 @@
     stopRequested: false
   };
 
+  function cl22GetStorageKey() {
+    return 'bbh_checklist22_v2_' + getActiveBotKey();
+  }
+
   function cl22LoadState() {
     try {
-      const raw = localStorage.getItem(CL22_STORAGE_KEY);
+      const raw = localStorage.getItem(cl22GetStorageKey());
       if (raw) {
         const saved = JSON.parse(raw);
         if (Array.isArray(saved) && saved.length === 22) {
@@ -10284,7 +10400,7 @@
 
   function cl22SaveState() {
     try {
-      localStorage.setItem(CL22_STORAGE_KEY, JSON.stringify(cl22State.items.map(it => ({
+      localStorage.setItem(cl22GetStorageKey(), JSON.stringify(cl22State.items.map(it => ({
         id: it.id,
         question: it.question,
         status: it.status === 'running' ? 'pending' : it.status,
@@ -10697,7 +10813,7 @@
           : stripMarkdownToPlainText(await file.text());
         const title = file.name.replace(/\.[^/.]+$/, '');
         if (!content) throw new Error('File không có nội dung văn bản.');
-        const data = await api('/api/training-files/product-knowledge', 'POST', { title, content });
+        const data = await api('/api/training-files/product-knowledge', 'POST', { title, content, botKey: getActiveBotKey() });
         state.productKnowledge = data.productKnowledge || { title, content };
         if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title || title;
         if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content || content;
@@ -10722,7 +10838,7 @@
         const content = (await file.text()).trim();
         const title = file.name.replace(/\.[^/.]+$/, '');
         if (!content) throw new Error('File không có nội dung văn bản.');
-        const data = await api('/api/training-files/prompt-rules', 'POST', { title, content });
+        const data = await api('/api/training-files/prompt-rules', 'POST', { title, content, botKey: getActiveBotKey() });
         state.promptRules = data.promptRules || { title, content };
         if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title || title;
         if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content || content;
@@ -10785,7 +10901,8 @@
         const data = await api('/api/training-files/qa-dataset', 'POST', {
           title,
           content: finalContent,
-          files: finalFiles
+          files: finalFiles,
+          botKey: getActiveBotKey()
         });
         state.qaDataset = data.qaDataset || { title, content: finalContent, files: finalFiles };
         if (qaEl && qaEl.file3TitleInput) qaEl.file3TitleInput.value = state.qaDataset.title || title;

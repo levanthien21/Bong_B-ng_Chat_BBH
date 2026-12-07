@@ -890,91 +890,119 @@ async function saveDB(db, syncCloud = true) {
   }
 }
 
-function getUserTrainingFiles(user) {
+function getActiveBotKey(user, explicitBotKey) {
+  const k = String(explicitBotKey || user?.active_embed_id || user?.page_id || '__default__').trim();
+  return k || '__default__';
+}
+
+function makeEmptyTrainingBucket() {
+  return {
+    productKnowledge: { title: 'File 1: Kiến thức Sản phẩm & Dịch vụ', content: '', updated_at: '' },
+    promptRules: { title: 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot', content: '', updated_at: '' },
+    qaDataset: { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [], updated_at: '' }
+  };
+}
+
+function getUserTrainingFiles(user, explicitBotKey) {
   if (!user) {
-    return {
-      pk: { title: 'File 1: Kiến thức Sản phẩm & Dịch vụ', content: '', updated_at: new Date().toISOString() },
-      pr: { title: 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot', content: '', updated_at: new Date().toISOString() },
-      qa: { title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)', content: '', files: [], updated_at: new Date().toISOString() }
-    };
+    const empty = makeEmptyTrainingBucket();
+    return { pk: empty.productKnowledge, pr: empty.promptRules, qa: empty.qaDataset, botKey: '__default__' };
   }
-  if (!user.productKnowledge) {
-    user.productKnowledge = {
-      title: 'File 1: Kiến thức Sản phẩm & Dịch vụ',
-      content: '',
-      updated_at: new Date().toISOString()
-    };
+  const botKey = getActiveBotKey(user, explicitBotKey);
+  if (!user.bot_training_files || typeof user.bot_training_files !== 'object') {
+    user.bot_training_files = {};
+    // One-time legacy migration: attach any pre-existing user-level files ONLY to the initial active bot
+    const hasLegacy = Boolean(
+      (user.productKnowledge && String(user.productKnowledge.content || '').trim()) ||
+      (user.promptRules && String(user.promptRules.content || '').trim()) ||
+      (user.qaDataset && String(user.qaDataset.content || '').trim())
+    );
+    if (hasLegacy) {
+      const legacyKey = getActiveBotKey(user);
+      user.bot_training_files[legacyKey] = {
+        productKnowledge: user.productKnowledge || makeEmptyTrainingBucket().productKnowledge,
+        promptRules: user.promptRules || makeEmptyTrainingBucket().promptRules,
+        qaDataset: user.qaDataset || makeEmptyTrainingBucket().qaDataset
+      };
+    }
   }
-  if (!user.promptRules) {
-    user.promptRules = {
-      title: 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot',
-      content: '',
-      updated_at: new Date().toISOString()
-    };
+  if (!user.bot_training_files[botKey]) {
+    user.bot_training_files[botKey] = makeEmptyTrainingBucket();
   }
-  if (!user.qaDataset) {
-    user.qaDataset = {
-      title: 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)',
-      content: '',
-      files: [],
-      updated_at: new Date().toISOString()
-    };
-  }
-  return { pk: user.productKnowledge, pr: user.promptRules, qa: user.qaDataset };
+  const bucket = user.bot_training_files[botKey];
+  if (!bucket.productKnowledge) bucket.productKnowledge = makeEmptyTrainingBucket().productKnowledge;
+  if (!bucket.promptRules) bucket.promptRules = makeEmptyTrainingBucket().promptRules;
+  if (!bucket.qaDataset) bucket.qaDataset = makeEmptyTrainingBucket().qaDataset;
+  return { pk: bucket.productKnowledge, pr: bucket.promptRules, qa: bucket.qaDataset, botKey };
 }
 
-async function saveUserProductKnowledge(userId, pkData) {
+async function saveUserProductKnowledge(userId, pkData, explicitBotKey) {
   const user = db.users.find(u => u.id === userId);
   if (user) {
-    user.productKnowledge = {
+    const { botKey } = getUserTrainingFiles(user, explicitBotKey);
+    const cleanContent = String(pkData.content || '').trim();
+    const saved = {
       title: pkData.title || 'File 1: Kiến thức Sản phẩm & Dịch vụ',
-      content: String(pkData.content || '').trim(),
+      content: cleanContent,
+      cleared: !cleanContent,
       updated_at: new Date().toISOString()
     };
-    user.updated_at = new Date().toISOString();
+    user.bot_training_files[botKey].productKnowledge = saved;
+    if (botKey === getActiveBotKey(user)) user.productKnowledge = saved;
+    user.updated_at = saved.updated_at;
     await saveDB(db);
-    return user.productKnowledge;
+    return saved;
   }
   return null;
 }
 
-async function saveUserPromptRules(userId, prData) {
+async function saveUserPromptRules(userId, prData, explicitBotKey) {
   const user = db.users.find(u => u.id === userId);
   if (user) {
-    user.promptRules = {
+    const { botKey } = getUserTrainingFiles(user, explicitBotKey);
+    const cleanContent = String(prData.content || '').trim();
+    const saved = {
       title: prData.title || 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot',
-      content: String(prData.content || '').trim(),
+      content: cleanContent,
+      cleared: !cleanContent,
       updated_at: new Date().toISOString()
     };
-    user.updated_at = new Date().toISOString();
+    user.bot_training_files[botKey].promptRules = saved;
+    if (botKey === getActiveBotKey(user)) user.promptRules = saved;
+    user.updated_at = saved.updated_at;
     await saveDB(db);
-    return user.promptRules;
+    return saved;
   }
   return null;
 }
 
-async function saveUserQaDataset(userId, qaData) {
+async function saveUserQaDataset(userId, qaData, explicitBotKey) {
   const user = db.users.find(u => u.id === userId);
   if (user) {
-    const existing = user.qaDataset || { content: '', files: [] };
+    const { qa: existing, botKey } = getUserTrainingFiles(user, explicitBotKey);
     const isAppend = Boolean(qaData.append);
     const incomingContent = String(qaData.content || '').trim();
     const mergedContent = isAppend && existing.content
       ? (existing.content.trim() + '\n\n' + incomingContent).trim()
       : incomingContent;
-    const mergedFiles = Array.isArray(qaData.files)
-      ? (isAppend ? [...(Array.isArray(existing.files) ? existing.files : []), ...qaData.files] : qaData.files)
-      : (Array.isArray(existing.files) ? existing.files : []);
+    const mergedFiles = !mergedContent
+      ? []
+      : (Array.isArray(qaData.files)
+        ? (isAppend ? [...(Array.isArray(existing.files) ? existing.files : []), ...qaData.files] : qaData.files)
+        : (Array.isArray(existing.files) ? existing.files : []));
 
-    user.qaDataset = {
+    const saved = {
       title: qaData.title || existing.title || 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)',
       content: mergedContent,
       files: mergedFiles.slice(-30),
+      cleared: !mergedContent,
       updated_at: new Date().toISOString()
     };
-    user.updated_at = new Date().toISOString();
+    user.bot_training_files[botKey].qaDataset = saved;
+    if (botKey === getActiveBotKey(user)) user.qaDataset = saved;
+    user.updated_at = saved.updated_at;
     await saveDB(db);
-    return user.qaDataset;
+    return saved;
   }
   return null;
 }
@@ -4721,6 +4749,7 @@ async function handleRequest(req, res) {
       const freshToken = issueFreshSessionToken(auth.user);
       addAuditLog(auth.user.name, auth.user.role, `Thêm chatbot mới: ${newEmbed.name}`);
       await saveDB(db);
+      const activeFiles = getUserTrainingFiles(auth.user);
 
       return sendJSON(res, 201, {
         ok: true,
@@ -4728,6 +4757,9 @@ async function handleRequest(req, res) {
         embed: newEmbed,
         embeds: auth.user.embed_list,
         active_id: auth.user.active_embed_id,
+        productKnowledge: activeFiles.pk,
+        promptRules: activeFiles.pr,
+        qaDataset: activeFiles.qa,
         user: sanitizeUser(auth.user),
         voucher: generateAccountVoucher(auth.user),
         message: `Đã thêm chatbot "${newEmbed.name}" thành công!`
@@ -4756,6 +4788,7 @@ async function handleRequest(req, res) {
       const freshToken = issueFreshSessionToken(auth.user);
       addAuditLog(auth.user.name, auth.user.role, `Chuyển sang chatbot: ${target.name}`);
       await saveDB(db);
+      const targetFiles = getUserTrainingFiles(auth.user, target.id);
 
       return sendJSON(res, 200, {
         ok: true,
@@ -4763,6 +4796,9 @@ async function handleRequest(req, res) {
         active_id: target.id,
         active_bot: target,
         embeds: auth.user.embed_list,
+        productKnowledge: targetFiles.pk,
+        promptRules: targetFiles.pr,
+        qaDataset: targetFiles.qa,
         user: sanitizeUser(auth.user),
         voucher: generateAccountVoucher(auth.user),
         message: `Đã kích hoạt chatbot "${target.name}".`
@@ -4838,17 +4874,24 @@ async function handleRequest(req, res) {
           auth.user.embed_code = '';
         }
       }
+      if (auth.user.bot_training_files && auth.user.bot_training_files[embedId]) {
+        delete auth.user.bot_training_files[embedId];
+      }
       auth.user.updated_at = new Date().toISOString();
 
       const freshToken = issueFreshSessionToken(auth.user);
       addAuditLog(auth.user.name, auth.user.role, `Xóa chatbot: ${deleted.name}`);
       await saveDB(db);
+      const nextFiles = getUserTrainingFiles(auth.user);
 
       return sendJSON(res, 200, {
         ok: true,
         token: freshToken,
         embeds: auth.user.embed_list,
         active_id: auth.user.active_embed_id,
+        productKnowledge: nextFiles.pk,
+        promptRules: nextFiles.pr,
+        qaDataset: nextFiles.qa,
         user: sanitizeUser(auth.user),
         voucher: generateAccountVoucher(auth.user),
         message: `Đã xóa chatbot "${deleted.name}".`
@@ -4953,23 +4996,51 @@ async function handleRequest(req, res) {
         if (ac.auto_wait_seconds && clientNewer) { db.config.auto_wait_seconds = Math.max(5, parseInt(ac.auto_wait_seconds, 10) || 30); mutated = true; }
       }
 
-      // 2. Reconcile 3 Training Files (pick newer updated_at so edits never vanish)
+      // 2. Reconcile 3 Training Files PER CHATBOT (respects intentional clear via updated_at!)
       const reconcileFile = (cur, inc) => {
-        if (!inc || typeof inc !== 'object' || !String(inc.content || '').trim()) return false;
-        if (!cur || !String(cur.content || '').trim()) return true;
-        return new Date(inc.updated_at || 0).getTime() > new Date(cur.updated_at || 0).getTime();
+        if (!inc || typeof inc !== 'object') return false;
+        const incTs = inc.updated_at ? new Date(inc.updated_at).getTime() : 0;
+        const curTs = cur && cur.updated_at ? new Date(cur.updated_at).getTime() : 0;
+        if (incTs > curTs) return true;
+        if (incTs === 0 && curTs === 0) {
+          return Boolean(String(inc.content || '').trim()) && !Boolean(cur && String(cur.content || '').trim());
+        }
+        return false;
       };
-      if (reconcileFile(auth.user.productKnowledge, body.productKnowledge)) {
-        auth.user.productKnowledge = body.productKnowledge;
+      const targetBotKey = getActiveBotKey(auth.user, body.active_embed_id || body.botKey);
+      const curFiles = getUserTrainingFiles(auth.user, targetBotKey);
+      if (reconcileFile(curFiles.pk, body.productKnowledge)) {
+        auth.user.bot_training_files[targetBotKey].productKnowledge = body.productKnowledge;
+        if (targetBotKey === getActiveBotKey(auth.user)) auth.user.productKnowledge = body.productKnowledge;
         mutated = true;
       }
-      if (reconcileFile(auth.user.promptRules, body.promptRules)) {
-        auth.user.promptRules = body.promptRules;
+      if (reconcileFile(curFiles.pr, body.promptRules)) {
+        auth.user.bot_training_files[targetBotKey].promptRules = body.promptRules;
+        if (targetBotKey === getActiveBotKey(auth.user)) auth.user.promptRules = body.promptRules;
         mutated = true;
       }
-      if (reconcileFile(auth.user.qaDataset, body.qaDataset)) {
-        auth.user.qaDataset = body.qaDataset;
+      if (reconcileFile(curFiles.qa, body.qaDataset)) {
+        auth.user.bot_training_files[targetBotKey].qaDataset = body.qaDataset;
+        if (targetBotKey === getActiveBotKey(auth.user)) auth.user.qaDataset = body.qaDataset;
         mutated = true;
+      }
+      if (body.bot_training_files && typeof body.bot_training_files === 'object') {
+        Object.entries(body.bot_training_files).forEach(([bk, incBucket]) => {
+          if (!bk || !incBucket || typeof incBucket !== 'object') return;
+          const existingBucket = getUserTrainingFiles(auth.user, bk);
+          if (reconcileFile(existingBucket.pk, incBucket.productKnowledge)) {
+            auth.user.bot_training_files[bk].productKnowledge = incBucket.productKnowledge;
+            mutated = true;
+          }
+          if (reconcileFile(existingBucket.pr, incBucket.promptRules)) {
+            auth.user.bot_training_files[bk].promptRules = incBucket.promptRules;
+            mutated = true;
+          }
+          if (reconcileFile(existingBucket.qa, incBucket.qaDataset)) {
+            auth.user.bot_training_files[bk].qaDataset = incBucket.qaDataset;
+            mutated = true;
+          }
+        });
       }
 
       // 3. Reconcile Chatbots & Active Embed
@@ -5084,30 +5155,32 @@ async function handleRequest(req, res) {
     // Update Product Knowledge (File 1)
     if (pathname === '/api/training-files/product-knowledge' && req.method === 'POST') {
       const body = await parseBody(req);
-      const savedPk = await saveUserProductKnowledge(auth.user.id, body);
+      const savedPk = await saveUserProductKnowledge(auth.user.id, body, body.botKey || body.embedId);
       addAuditLog(auth.user.name, auth.user.role, 'Cập nhật File 1: Kiến thức Sản phẩm');
-      return sendJSON(res, 200, { ok: true, productKnowledge: savedPk, message: 'Đã lưu File 1 thành công!' });
+      return sendJSON(res, 200, { ok: true, productKnowledge: savedPk, message: savedPk?.content ? 'Đã lưu File 1 thành công!' : 'Đã làm trắng & lưu File 1 thành công!' });
     }
 
     // Update Prompt Rules (File 2)
     if (pathname === '/api/training-files/prompt-rules' && req.method === 'POST') {
       const body = await parseBody(req);
-      const savedPr = await saveUserPromptRules(auth.user.id, body);
+      const savedPr = await saveUserPromptRules(auth.user.id, body, body.botKey || body.embedId);
       addAuditLog(auth.user.name, auth.user.role, 'Cập nhật File 2: Quy tắc Prompt');
-      return sendJSON(res, 200, { ok: true, promptRules: savedPr, message: 'Đã lưu File 2 thành công!' });
+      return sendJSON(res, 200, { ok: true, promptRules: savedPr, message: savedPr?.content ? 'Đã lưu File 2 thành công!' : 'Đã làm trắng & lưu File 2 thành công!' });
     }
 
     // Update Q&A Dataset (File 3)
     if (pathname === '/api/training-files/qa-dataset' && req.method === 'POST') {
       const body = await parseBody(req);
-      const savedQa = await saveUserQaDataset(auth.user.id, body);
+      const savedQa = await saveUserQaDataset(auth.user.id, body, body.botKey || body.embedId);
       const pairCount = parseQAPairsFromText(savedQa?.content || '').length;
       addAuditLog(auth.user.name, auth.user.role, `Cập nhật File 3: Bộ Q&A chuẩn (${pairCount} cặp Q&A)`);
       return sendJSON(res, 200, {
         ok: true,
         qaDataset: savedQa,
         pairCount,
-        message: `Đã lưu File 3 Q&A thành công${pairCount ? ` (${pairCount} cặp câu hỏi - đáp án)` : ''}!`
+        message: savedQa?.content
+          ? `Đã lưu File 3 Q&A thành công${pairCount ? ` (${pairCount} cặp câu hỏi - đáp án)` : ''}!`
+          : 'Đã làm trắng & lưu File 3 Q&A thành công!'
       });
     }
 
