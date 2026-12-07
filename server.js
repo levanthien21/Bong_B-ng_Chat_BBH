@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const zlib = require('zlib');
 
 // Native zero-npm .env loader
 try {
@@ -427,30 +428,36 @@ function mergeCloudDBIntoLocal(cloudData) {
 let cloudInitialized = false;
 let lastCloudLoadTs = 0;
 
+let _cloudLoadPromise = null;
 async function ensureCloudDBLoaded(force = false) {
   const now = Date.now();
-  // On Vercel serverless, multiple containers may exist; re-check Cloud DB every 4s so fresh writes appear immediately
-  if (cloudInitialized && !force && (!IS_VERCEL || (now - lastCloudLoadTs < 4000))) return;
+  // On Vercel serverless, cache Cloud DB for 15s per warm container & deduplicate concurrent loads
+  if (cloudInitialized && !force && (!IS_VERCEL || (now - lastCloudLoadTs < 15000))) return;
+  if (_cloudLoadPromise && !force) return _cloudLoadPromise;
   const cfg = getCloudConfig();
   if (!cfg.isEnabled) {
     cloudInitialized = true;
     lastCloudLoadTs = now;
     return;
   }
-  try {
-    const cloudData = await fetchFromCloudDB();
-    if (cloudData && typeof cloudData === 'object') {
-      if (!cloudInitialized && Array.isArray(cloudData.users)) {
-        console.log(`[CLOUD_DB] Initialized from Cloud DB! Loaded ${cloudData.users.length} users.`);
+  _cloudLoadPromise = (async () => {
+    try {
+      const cloudData = await fetchFromCloudDB();
+      if (cloudData && typeof cloudData === 'object') {
+        if (!cloudInitialized && Array.isArray(cloudData.users)) {
+          console.log(`[CLOUD_DB] Initialized from Cloud DB! Loaded ${cloudData.users.length} users.`);
+        }
+        mergeCloudDBIntoLocal(cloudData);
       }
-      mergeCloudDBIntoLocal(cloudData);
+    } catch (e) {
+      console.warn('[CLOUD_DB] Auto load notice:', e.message);
+    } finally {
+      cloudInitialized = true;
+      lastCloudLoadTs = Date.now();
+      _cloudLoadPromise = null;
     }
-  } catch (e) {
-    console.warn('[CLOUD_DB] Auto load notice:', e.message);
-  } finally {
-    cloudInitialized = true;
-    lastCloudLoadTs = Date.now();
-  }
+  })();
+  return _cloudLoadPromise;
 }
 
 function generateToken(userOrId = '') {
@@ -4118,13 +4125,25 @@ function parseBody(req) {
 }
 
 function sendJSON(res, statusCode, data) {
-  res.writeHead(statusCode, {
+  const jsonStr = JSON.stringify(data);
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-User-AI-Key, X-User-AI-Model'
-  });
-  res.end(JSON.stringify(data));
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-User-AI-Key, X-User-AI-Model',
+    'Vary': 'Accept-Encoding'
+  };
+  if (res._acceptGzip && jsonStr.length > 1024) {
+    try {
+      const gz = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+      headers['Content-Encoding'] = 'gzip';
+      headers['Content-Length'] = gz.length;
+      res.writeHead(statusCode, headers);
+      return res.end(gz);
+    } catch (_) {}
+  }
+  res.writeHead(statusCode, headers);
+  res.end(jsonStr);
 }
 
 function issueFreshSessionToken(user) {
@@ -4230,12 +4249,14 @@ const MIME_TYPES = {
 };
 
 async function handleRequest(req, res) {
+  res._acceptGzip = /\bgzip\b/i.test(req.headers['accept-encoding'] || '');
   if (req.method === 'OPTIONS') return sendJSON(res, 200, { ok: true });
 
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
-  if (!cloudInitialized || pathname.startsWith('/api/')) {
+  // Never block static assets (HTML/CSS/JS/images) on Cloud DB loading!
+  if (pathname.startsWith('/api/')) {
     await ensureCloudDBLoaded();
   }
 
@@ -8434,7 +8455,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
     }
 
     // ==========================================
-    // STATIC FILE SERVER
+    // STATIC FILE SERVER (GZIP + IN-MEMORY CACHE + SMART CACHE-CONTROL)
     // ==========================================
     let filePath = pathname === '/' ? path.join(PUBLIC_DIR, 'index.html') : path.join(PUBLIC_DIR, pathname);
     if (!filePath.startsWith(PUBLIC_DIR)) {
@@ -8442,23 +8463,52 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       return res.end('Forbidden');
     }
 
-    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-      const ext = path.extname(filePath).toLowerCase();
+    const serveCachedFile = (targetFile) => {
+      const ext = path.extname(targetFile).toLowerCase();
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const isCompressible = ['.html', '.js', '.css', '.json', '.svg'].includes(ext);
+      const isImmutable = Boolean(parsedUrl.searchParams.get('v')) || ['.png', '.jpg', '.jpeg', '.ico', '.svg', '.woff2'].includes(ext);
+      const cacheControl = ext === '.html'
+        ? 'no-cache'
+        : (isImmutable ? 'public, max-age=604800, immutable' : 'public, max-age=300');
+
+      const stat = fs.statSync(targetFile);
+      const cacheKey = `${targetFile}:${stat.mtimeMs}`;
+      if (!global.__STATIC_CACHE) global.__STATIC_CACHE = new Map();
+      let entry = global.__STATIC_CACHE.get(cacheKey);
+      if (!entry) {
+        const raw = fs.readFileSync(targetFile);
+        const gz = (isCompressible && raw.length > 1024) ? zlib.gzipSync(raw, { level: 6 }) : null;
+        if (global.__STATIC_CACHE.size > 40) global.__STATIC_CACHE.clear();
+        entry = { raw, gz };
+        global.__STATIC_CACHE.set(cacheKey, entry);
+      }
+
+      if (res._acceptGzip && entry.gz) {
+        res.writeHead(200, {
+          'Content-Type': mime,
+          'Content-Encoding': 'gzip',
+          'Content-Length': entry.gz.length,
+          'Cache-Control': cacheControl,
+          'Vary': 'Accept-Encoding'
+        });
+        return res.end(entry.gz);
+      }
       res.writeHead(200, {
-        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
+        'Content-Type': mime,
+        'Content-Length': entry.raw.length,
+        'Cache-Control': cacheControl,
+        'Vary': 'Accept-Encoding'
       });
-      fs.createReadStream(filePath).pipe(res);
+      return res.end(entry.raw);
+    };
+
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      return serveCachedFile(filePath);
     } else {
       const indexFile = path.join(PUBLIC_DIR, 'index.html');
       if (fs.existsSync(indexFile)) {
-        res.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-cache, no-store, must-revalidate'
-        });
-        fs.createReadStream(indexFile).pipe(res);
+        return serveCachedFile(indexFile);
       } else {
         res.writeHead(404);
         res.end('Not Found');
