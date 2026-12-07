@@ -5169,25 +5169,39 @@ async function handleRequest(req, res) {
               });
               const bJson = JSON.parse(await bRes.text());
               if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
-                let formatted = `### DỮ LIỆU TỪ GOOGLE SHEET NỘI BỘ (Nạp ngày ${new Date().toLocaleDateString('vi-VN')} lúc ${new Date().toLocaleTimeString('vi-VN')})\n\n`;
+                const sections = [];
                 let totalRows = 0;
                 bJson.tabs.forEach(t => {
                   const nonEmptyRows = (t.rows || []).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim()));
                   if (nonEmptyRows.length === 0) return;
-                  formatted += `#### TAB: ${t.name || 'Sheet'}\n\n`;
                   const hdr = nonEmptyRows[0].map(c => String(c || '').trim());
-                  formatted += `| ${hdr.join(' | ')} |\n| ${hdr.map(() => '---').join(' | ')} |\n`;
+                  const tabLines = [`BẢNG: ${t.name || 'Sheet'}`];
+                  let itemIdx = 0;
                   for (let i = 1; i < nonEmptyRows.length; i++) {
-                    formatted += `| ${nonEmptyRows[i].map(c => String(c || '').trim().replace(/\r?\n/g, ' ')).join(' | ')} |\n`;
-                    totalRows++;
+                    const row = nonEmptyRows[i];
+                    const pairs = [];
+                    for (let col = 0; col < Math.max(hdr.length, row.length); col++) {
+                      const val = String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim();
+                      if (!val) continue;
+                      const colName = hdr[col] || '';
+                      pairs.push(colName ? `${colName}: ${val}` : val);
+                    }
+                    if (pairs.length > 0) {
+                      itemIdx++;
+                      totalRows++;
+                      tabLines.push(`${itemIdx}. ${pairs[0]}`);
+                      for (let p = 1; p < pairs.length; p++) {
+                        tabLines.push(`   ${pairs[p]}`);
+                      }
+                    }
                   }
-                  formatted += '\n';
+                  sections.push(tabLines.join('\n'));
                 });
                 return sendJSON(res, 200, {
                   ok: true,
-                  content: formatted.trim(),
+                  content: sections.join('\n\n').trim(),
                   totalRows,
-                  message: `✅ Đã đọc ${bJson.tabs.length} tab (${totalRows} dòng) từ Google Sheet nội bộ (không cần Share)!`
+                  message: `✅ Đã đọc sạch (không Markdown) ${bJson.tabs.length} tab (${totalRows} dòng) từ Google Sheet nội bộ!`
                 });
               }
             } catch (bErr) {}
@@ -5220,21 +5234,32 @@ async function handleRequest(req, res) {
         }
 
         const header = parseCsvRow(lines[0]);
-        let formatted = `### DỮ LIỆU TỪ GOOGLE SHEET (Nạp ngày ${new Date().toLocaleDateString('vi-VN')} lúc ${new Date().toLocaleTimeString('vi-VN')})\n\n`;
-        formatted += `| ${header.join(' | ')} |\n`;
-        formatted += `| ${header.map(() => '---').join(' | ')} |\n`;
+        const outLines = [];
+        let itemIdx = 0;
         for (let i = 1; i < lines.length; i++) {
           const row = parseCsvRow(lines[i]);
-          if (row.some(c => c.length > 0)) {
-            formatted += `| ${row.join(' | ')} |\n`;
+          const pairs = [];
+          for (let col = 0; col < Math.max(header.length, row.length); col++) {
+            const val = String(row[col] == null ? '' : row[col]).trim();
+            if (!val) continue;
+            const colName = header[col] || '';
+            pairs.push(colName ? `${colName}: ${val}` : val);
+          }
+          if (pairs.length > 0) {
+            itemIdx++;
+            outLines.push(`${itemIdx}. ${pairs[0]}`);
+            for (let p = 1; p < pairs.length; p++) {
+              outLines.push(`   ${pairs[p]}`);
+            }
           }
         }
+        const formatted = outLines.join('\n').trim();
 
         return sendJSON(res, 200, {
           ok: true,
           content: formatted,
-          totalRows: lines.length - 1,
-          message: `Đã nạp thành công ${lines.length - 1} dòng dữ liệu từ Google Sheet!`
+          totalRows: itemIdx,
+          message: `Đã nạp sạch (không Markdown) ${itemIdx} dòng dữ liệu từ Google Sheet!`
         });
       } catch (err) {
         return sendJSON(res, 500, {

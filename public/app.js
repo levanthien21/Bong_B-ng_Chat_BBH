@@ -2552,7 +2552,93 @@
     });
   }
 
-  // File 1 Upload (Supports .xlsx, .xls, .csv, .txt, .md)
+  // Strip Markdown syntax into clean plain text (no ###, |---|, **, __, `, >)
+  function stripMarkdownToPlainText(rawText) {
+    if (!rawText) return '';
+    let s = String(rawText).replace(/\r\n/g, '\n');
+    // Remove fenced code block markers while preserving inner content
+    s = s.replace(/```[a-zA-Z0-9_-]*\n?/g, '');
+    // Remove markdown table separator lines (| --- | --- |)
+    s = s.replace(/^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/gm, '');
+    // Convert markdown table rows (| a | b |) into clean plain text, dropping empty cells
+    s = s.replace(/^\s*\|(.+)\|\s*$/gm, (_, inner) => {
+      const cells = inner.split('|').map(c => c.trim()).filter(Boolean);
+      return cells.join(' - ');
+    });
+    // Remove heading markers (#, ##, ###...)
+    s = s.replace(/^\s*#{1,6}\s+/gm, '');
+    // Remove horizontal rules (---, ***, ___)
+    s = s.replace(/^\s*([-*_])\1{2,}\s*$/gm, '');
+    // Remove blockquote markers
+    s = s.replace(/^\s*>\s?/gm, '');
+    // Images & links -> plain text
+    s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
+    // Bold, italic, strikethrough, inline code
+    s = s.replace(/\*\*([^*]+)\*\*/g, '$1');
+    s = s.replace(/__([^_]+)__/g, '$1');
+    s = s.replace(/~~([^~]+)~~/g, '$1');
+    s = s.replace(/`([^`]+)`/g, '$1');
+    s = s.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1$2');
+    // Normalize markdown bullets (* or +) to plain dash
+    s = s.replace(/^\s*[*+]\s+/gm, '- ');
+    // Clean extra spaces and collapse >2 blank lines
+    s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+    return s.trim();
+  }
+
+  // Parse Excel workbook (.xlsx/.xls) into clean plain text without any Markdown
+  function parseExcelBufferToPlainText(arrayBuffer, fileName) {
+    if (!window.XLSX) throw new Error('Thư viện SheetJS chưa sẵn sàng.');
+    const data = new Uint8Array(arrayBuffer);
+    const workbook = window.XLSX.read(data, { type: 'array' });
+    const sections = [];
+
+    workbook.SheetNames.forEach(sheetName => {
+      const sheet = workbook.Sheets[sheetName];
+      const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      const nonEmptyRows = rows.filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+      if (nonEmptyRows.length === 0) return;
+
+      const headers = nonEmptyRows[0].map(c => stripMarkdownToPlainText(String(c == null ? '' : c).trim()));
+      const lines = [];
+      if (workbook.SheetNames.length > 1 || sheetName) {
+        lines.push(`BẢNG: ${sheetName}`);
+      }
+
+      if (nonEmptyRows.length === 1) {
+        lines.push(headers.filter(Boolean).join(' - '));
+      } else {
+        let itemIdx = 0;
+        for (let i = 1; i < nonEmptyRows.length; i++) {
+          const row = nonEmptyRows[i];
+          const pairs = [];
+          for (let col = 0; col < Math.max(headers.length, row.length); col++) {
+            const val = stripMarkdownToPlainText(String(row[col] == null ? '' : row[col]).replace(/\r?\n/g, ' ').trim());
+            if (!val) continue;
+            const colName = headers[col] || '';
+            pairs.push(colName ? `${colName}: ${val}` : val);
+          }
+          if (pairs.length > 0) {
+            itemIdx++;
+            lines.push(`${itemIdx}. ${pairs[0]}`);
+            for (let p = 1; p < pairs.length; p++) {
+              lines.push(`   ${pairs[p]}`);
+            }
+          }
+        }
+      }
+      if (lines.length > 0) sections.push(lines.join('\n'));
+    });
+
+    const body = sections.join('\n\n').trim();
+    return {
+      text: body || `File ${fileName} không có dữ liệu.`,
+      sheetCount: workbook.SheetNames.length
+    };
+  }
+
+  // File 1 Upload (Supports .xlsx, .xls, .csv, .txt, .md — auto strips all Markdown)
   el.btnUploadFile1.addEventListener('click', () => el.uploadFile1Input.click());
   el.uploadFile1Input.addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -2563,42 +2649,24 @@
       const reader = new FileReader();
       reader.onload = (evt) => {
         try {
-          if (!window.XLSX) throw new Error('Thư viện SheetJS chưa sẵn sàng.');
-          const data = new Uint8Array(evt.target.result);
-          const workbook = window.XLSX.read(data, { type: 'array' });
-          let formattedText = `### DỮ LIỆU TỪ FILE EXCEL: ${file.name}\n\n`;
-          workbook.SheetNames.forEach(sheetName => {
-            const sheet = workbook.Sheets[sheetName];
-            const csv = window.XLSX.utils.sheet_to_csv(sheet);
-            if (csv && csv.trim()) {
-              formattedText += `#### BẢNG: ${sheetName}\n\n`;
-              const lines = csv.split('\n').map(l => l.trim()).filter(Boolean);
-              if (lines.length > 0) {
-                const headers = lines[0].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-                formattedText += `| ${headers.join(' | ')} |\n`;
-                formattedText += `| ${headers.map(() => '---').join(' | ')} |\n`;
-                for (let i = 1; i < lines.length; i++) {
-                  const row = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-                  formattedText += `| ${row.join(' | ')} |\n`;
-                }
-                formattedText += '\n';
-              }
-            }
-          });
-          el.file1ContentInput.value = formattedText.trim();
+          const parsed = parseExcelBufferToPlainText(evt.target.result, file.name);
+          el.file1ContentInput.value = parsed.text;
           el.file1TitleInput.value = file.name.replace(/\.[^/.]+$/, '');
-          showToast(`✅ Đã đọc thành công ${workbook.SheetNames.length} sheet từ file Excel "${file.name}"!`, 'success');
+          showToast(`✅ Đã đọc sạch (không Markdown) ${parsed.sheetCount} sheet từ "${file.name}"! Bấm "Lưu File 1" để cập nhật.`, 'success');
         } catch (err) {
           showToast('Lỗi khi đọc file Excel: ' + err.message, 'error');
+        } finally {
+          el.uploadFile1Input.value = '';
         }
       };
       reader.readAsArrayBuffer(file);
     } else {
       const reader = new FileReader();
       reader.onload = (evt) => {
-        el.file1ContentInput.value = evt.target.result;
+        el.file1ContentInput.value = stripMarkdownToPlainText(evt.target.result);
         el.file1TitleInput.value = file.name.replace(/\.[^/.]+$/, '');
-        showToast(`Đã đọc nội dung File 1: "${file.name}". Bấm "Lưu File 1" để cập nhật.`, 'success');
+        el.uploadFile1Input.value = '';
+        showToast(`✅ Đã đọc & xóa sạch Markdown từ "${file.name}". Bấm "Lưu File 1" để cập nhật.`, 'success');
       };
       reader.readAsText(file);
     }
@@ -7365,11 +7433,11 @@
           if ((ext === 'xlsx' || ext === 'xls') && typeof XLSX !== 'undefined') {
             const buf = await file.arrayBuffer();
             const wb = XLSX.read(buf, { type: 'array' });
-            let sheetText = `### FILE Q&A: ${file.name}\n`;
+            let sheetText = `FILE Q&A: ${file.name}\n`;
             wb.SheetNames.forEach(sName => {
               const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1 });
               rows.forEach((row, rIdx) => {
-                const cells = (row || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean);
+                const cells = (row || []).map(c => stripMarkdownToPlainText(String(c == null ? '' : c).trim())).filter(Boolean);
                 if (cells.length >= 2) {
                   if (rIdx === 0 && /^(stt|câu hỏi|question|q)$/i.test(cells[0])) return;
                   const q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
@@ -7382,8 +7450,8 @@
             });
             combinedNewText += (combinedNewText ? '\n\n' : '') + sheetText.trim();
           } else {
-            const rawText = await file.text();
-            combinedNewText += (combinedNewText ? '\n\n' : '') + `### FILE Q&A: ${file.name}\n` + rawText.trim();
+            const rawText = stripMarkdownToPlainText(await file.text());
+            combinedNewText += (combinedNewText ? '\n\n' : '') + `FILE Q&A: ${file.name}\n` + rawText;
           }
           addedFileMeta.push({ name: file.name, added_at: new Date().toISOString() });
         } catch (err) {
@@ -10842,30 +10910,9 @@
     }
   }
 
-  async function cl22ReadExcelToMarkdown(file) {
-    if (typeof window.XLSX === 'undefined') throw new Error('Thư viện SheetJS chưa sẵn sàng.');
+  async function cl22ReadExcelToPlainText(file) {
     const buf = await file.arrayBuffer();
-    const workbook = window.XLSX.read(new Uint8Array(buf), { type: 'array' });
-    let formattedText = `### DỮ LIỆU TỪ FILE EXCEL: ${file.name}\n\n`;
-    workbook.SheetNames.forEach(sheetName => {
-      const sheet = workbook.Sheets[sheetName];
-      const csv = window.XLSX.utils.sheet_to_csv(sheet);
-      if (csv && csv.trim()) {
-        formattedText += `#### BẢNG: ${sheetName}\n\n`;
-        const lines = csv.split('\n').map(l => l.trim()).filter(Boolean);
-        if (lines.length > 0) {
-          const headers = lines[0].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-          formattedText += `| ${headers.join(' | ')} |\n`;
-          formattedText += `| ${headers.map(() => '---').join(' | ')} |\n`;
-          for (let i = 1; i < lines.length; i++) {
-            const row = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
-            formattedText += `| ${row.join(' | ')} |\n`;
-          }
-          formattedText += '\n';
-        }
-      }
-    });
-    return formattedText.trim();
+    return parseExcelBufferToPlainText(buf, file.name).text;
   }
 
   // Quick edit / open Training Hub buttons
@@ -10874,7 +10921,7 @@
   if (cl22El.btnEditFile2) cl22El.btnEditFile2.addEventListener('click', () => openTrainingModal('tab-file2'));
   if (cl22El.btnEditFile3) cl22El.btnEditFile3.addEventListener('click', () => openTrainingModal('tab-file3'));
 
-  // Direct Upload + Auto-Save: File 1 (Kiến thức Sản phẩm)
+  // Direct Upload + Auto-Save: File 1 (Kiến thức Sản phẩm — tự xóa sạch Markdown)
   if (cl22El.btnUploadFile1 && cl22El.uploadFile1) {
     cl22El.btnUploadFile1.addEventListener('click', () => cl22El.uploadFile1.click());
     cl22El.uploadFile1.addEventListener('change', async (e) => {
@@ -10882,7 +10929,9 @@
       if (!file) return;
       try {
         const isExcel = /\.(xlsx|xls)$/i.test(file.name);
-        const content = isExcel ? await cl22ReadExcelToMarkdown(file) : (await file.text()).trim();
+        const content = isExcel
+          ? await cl22ReadExcelToPlainText(file)
+          : stripMarkdownToPlainText(await file.text());
         const title = file.name.replace(/\.[^/.]+$/, '');
         if (!content) throw new Error('File không có nội dung văn bản.');
         const data = await api('/api/training-files/product-knowledge', 'POST', { title, content });
@@ -10891,7 +10940,7 @@
         if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content || content;
         saveHistoryToLocalVault();
         updateQaContextReadiness();
-        showToast(`✅ Đã nạp & lưu File 1 Kiến thức: "${file.name}"`, 'success');
+        showToast(`✅ Đã nạp sạch (không Markdown) & lưu File 1: "${file.name}"`, 'success');
       } catch (err) {
         showToast('Lỗi nạp File 1 Kiến thức: ' + err.message, 'error');
       } finally {
@@ -10939,11 +10988,11 @@
           if ((ext === 'xlsx' || ext === 'xls') && typeof window.XLSX !== 'undefined') {
             const buf = await file.arrayBuffer();
             const wb = window.XLSX.read(buf, { type: 'array' });
-            let sheetText = `### FILE Q&A: ${file.name}\n`;
+            let sheetText = `FILE Q&A: ${file.name}\n`;
             wb.SheetNames.forEach(sName => {
               const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1 });
               rows.forEach((row, rIdx) => {
-                const cells = (row || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean);
+                const cells = (row || []).map(c => stripMarkdownToPlainText(String(c == null ? '' : c).trim())).filter(Boolean);
                 if (cells.length >= 2) {
                   if (rIdx === 0 && /^(stt|câu hỏi|question|q)$/i.test(cells[0])) return;
                   const q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
@@ -10956,9 +11005,9 @@
             });
             combinedNewText += (combinedNewText ? '\n\n' : '') + sheetText.trim();
           } else {
-            const rawText = (await file.text()).trim();
+            const rawText = stripMarkdownToPlainText(await file.text());
             if (rawText) {
-              combinedNewText += (combinedNewText ? '\n\n' : '') + `### FILE Q&A: ${file.name}\n` + rawText;
+              combinedNewText += (combinedNewText ? '\n\n' : '') + `FILE Q&A: ${file.name}\n` + rawText;
             }
           }
           addedFileMeta.push({ name: file.name, added_at: new Date().toISOString() });
