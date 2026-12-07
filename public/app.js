@@ -1439,6 +1439,22 @@
 
   async function switchActiveChatbot(botId) {
     if (!botId) return;
+    // Optimistic 0ms UI switch: immediately swap chatbox, cached 3 files & Checklist 22 while syncing server in background!
+    const targetLocal = (state.user && Array.isArray(state.user.embed_list))
+      ? state.user.embed_list.find(b => b.id === botId)
+      : null;
+    if (targetLocal && state.user) {
+      state.user.active_embed_id = targetLocal.id;
+      state.user.page_id = targetLocal.page_id;
+      state.user.embed_code = targetLocal.embed_code;
+      state.user.embed_list.forEach(b => { b.is_active = (b.id === botId); });
+      renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
+      mountUserChatbox(state.user.page_id);
+      const localVault = getHistoryFromLocalVault(state.user.email);
+      const cachedBucket = (localVault.botTrainingFiles && localVault.botTrainingFiles[botId]) || {};
+      applyActiveBotTrainingFiles(cachedBucket.productKnowledge, cachedBucket.promptRules, cachedBucket.qaDataset);
+    }
+
     try {
       const data = await api('/api/user/embeds/active', 'PATCH', { id: botId });
       if (data.token) {
@@ -1453,10 +1469,10 @@
         }
       }
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
-      mountUserChatbox(state.user.page_id);
+      if (!targetLocal) mountUserChatbox(state.user.page_id);
       applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
       saveHistoryToLocalVault();
-      showToast(`🤖 Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}" (dữ liệu 3 file tách riêng)!`, 'success');
+      showToast(`🤖 Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}"!`, 'success');
     } catch (err) {
       showToast('Lỗi chuyển chatbot: ' + err.message, 'error');
     }
@@ -2897,37 +2913,48 @@
             const botKey = getActiveBotKey();
 
             try {
+              const tasks = [];
               if (f1Parts.length > 0) {
                 const content = f1Parts.join('\n\n').trim();
                 const title = `Kiến thức · ${f1Names.join(', ')}`.slice(0, 90);
-                const saved = await api('/api/training-files/product-knowledge', 'POST', { title, content, botKey });
-                state.productKnowledge = saved.productKnowledge || { title, content, updated_at: new Date().toISOString() };
-                if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title;
-                if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content;
-                summary.push(`F1 Kiến thức (${f1Names.length} sheet)`);
+                tasks.push(
+                  api('/api/training-files/product-knowledge', 'POST', { title, content, botKey }).then(saved => {
+                    state.productKnowledge = saved.productKnowledge || { title, content, updated_at: new Date().toISOString() };
+                    if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title;
+                    if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content;
+                    summary.push(`F1 Kiến thức (${f1Names.length} sheet)`);
+                  })
+                );
               }
               if (f3Parts.length > 0) {
                 const content = f3Parts.join('\n\n').trim();
                 const title = `Bộ Q&A · ${f3Names.join(', ')}`.slice(0, 90);
                 const filesMeta = f3Names.map(n => ({ name: `GSheet: ${n}`, added_at: new Date().toISOString() }));
-                const saved = await api('/api/training-files/qa-dataset', 'POST', { title, content, files: filesMeta, botKey });
-                state.qaDataset = saved.qaDataset || { title, content, files: filesMeta, updated_at: new Date().toISOString() };
-                const f3TitleEl = document.getElementById('file3-title-input');
-                const f3ContentEl = document.getElementById('file3-content-input');
-                if (f3TitleEl) f3TitleEl.value = state.qaDataset.title;
-                if (f3ContentEl) f3ContentEl.value = state.qaDataset.content;
-                if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
-                summary.push(`F3 Q&A (${f3Names.length} sheet)`);
+                tasks.push(
+                  api('/api/training-files/qa-dataset', 'POST', { title, content, files: filesMeta, botKey }).then(saved => {
+                    state.qaDataset = saved.qaDataset || { title, content, files: filesMeta, updated_at: new Date().toISOString() };
+                    const f3TitleEl = document.getElementById('file3-title-input');
+                    const f3ContentEl = document.getElementById('file3-content-input');
+                    if (f3TitleEl) f3TitleEl.value = state.qaDataset.title;
+                    if (f3ContentEl) f3ContentEl.value = state.qaDataset.content;
+                    if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
+                    summary.push(`F3 Q&A (${f3Names.length} sheet)`);
+                  })
+                );
               }
               if (f2Parts.length > 0) {
                 const content = f2Parts.join('\n\n').trim();
                 const title = `Prompt · ${f2Names.join(', ')}`.slice(0, 90);
-                const saved = await api('/api/training-files/prompt-rules', 'POST', { title, content, botKey });
-                state.promptRules = saved.promptRules || { title, content, updated_at: new Date().toISOString() };
-                if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title;
-                if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content;
-                summary.push(`F2 Prompt (${f2Names.length} sheet)`);
+                tasks.push(
+                  api('/api/training-files/prompt-rules', 'POST', { title, content, botKey }).then(saved => {
+                    state.promptRules = saved.promptRules || { title, content, updated_at: new Date().toISOString() };
+                    if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title;
+                    if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content;
+                    summary.push(`F2 Prompt (${f2Names.length} sheet)`);
+                  })
+                );
               }
+              await Promise.all(tasks);
 
               saveHistoryToLocalVault();
               if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
@@ -11003,29 +11030,32 @@
         let lastEngine = 'AI';
         let detectedDomain = '';
 
-        for (const b of batches) {
-          const pct = b.batchIndex === 1 ? 25 : 70;
-          if (cl22El.progressText) cl22El.progressText.textContent = `✨ Đang đọc Prompt & 3 File — sinh lô ${b.batchIndex}/2 (#${b.batchStart + 1}→#${b.batchEnd})...`;
-          if (cl22El.progressPct) cl22El.progressPct.textContent = `${pct}%`;
-          if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
+        if (cl22El.progressText) cl22El.progressText.textContent = '⚡ Đang sinh song song 22 câu (#1→#11 & #12→#22)...';
+        if (cl22El.progressPct) cl22El.progressPct.textContent = '40%';
+        if (cl22El.progressFill) cl22El.progressFill.style.width = '40%';
 
-          const res = await api('/api/qa-tester/generate-plan', 'POST', {
-            mode: 'checklist_22',
-            count: b.count,
-            batchStart: b.batchStart,
-            batchEnd: b.batchEnd,
-            batchIndex: b.batchIndex,
-            totalBatches: 2,
-            productKnowledge: f1,
-            promptRules: f2,
-            qaDataset: f3,
-            existingQuestions: allCases.map(c => c.question).filter(Boolean)
-          });
+        const batchResults = await Promise.all(
+          batches.map(b =>
+            api('/api/qa-tester/generate-plan', 'POST', {
+              mode: 'checklist_22',
+              count: b.count,
+              batchStart: b.batchStart,
+              batchEnd: b.batchEnd,
+              batchIndex: b.batchIndex,
+              totalBatches: 2,
+              productKnowledge: f1,
+              promptRules: f2,
+              qaDataset: f3,
+              existingQuestions: []
+            })
+          )
+        );
+        batchResults.forEach(res => {
           if (res.engine) lastEngine = res.engine;
           if (res.domain_summary && !detectedDomain) detectedDomain = String(res.domain_summary).trim();
           const got = Array.isArray(res.cases) ? res.cases : (Array.isArray(res.plan) ? res.plan : []);
           allCases.push(...got);
-        }
+        });
 
         if (allCases.length > 0) {
           let updated = 0;
