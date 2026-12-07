@@ -7315,6 +7315,7 @@
     if (qaEl.pillF1) qaEl.pillF1.classList.toggle('has-data', f1Len > 0);
     if (qaEl.pillF2) qaEl.pillF2.classList.toggle('has-data', f2Len > 0);
     if (qaEl.pillF3) qaEl.pillF3.classList.toggle('has-data', f3Len > 0);
+    if (typeof cl22UpdateFilesStatus === 'function') cl22UpdateFilesStatus();
 
     if (qaEl.geminiStatusPill) {
       const localAi = getMasterAiVault();
@@ -10389,6 +10390,23 @@
 
   const CL22_STORAGE_KEY = 'bbh_checklist22_v1';
   const cl22El = {
+    filesStatusPill: document.getElementById('cl22-files-status-pill'),
+    btnOpenHub: document.getElementById('btn-cl22-open-hub'),
+    file1Row: document.getElementById('cl22-file1-row'),
+    file2Row: document.getElementById('cl22-file2-row'),
+    file3Row: document.getElementById('cl22-file3-row'),
+    f1Len: document.getElementById('cl22-f1-len'),
+    f2Len: document.getElementById('cl22-f2-len'),
+    f3Len: document.getElementById('cl22-f3-len'),
+    uploadFile1: document.getElementById('cl22-upload-file1'),
+    uploadFile2: document.getElementById('cl22-upload-file2'),
+    uploadFile3: document.getElementById('cl22-upload-file3'),
+    btnUploadFile1: document.getElementById('btn-cl22-upload-file1'),
+    btnUploadFile2: document.getElementById('btn-cl22-upload-file2'),
+    btnUploadFile3: document.getElementById('btn-cl22-upload-file3'),
+    btnEditFile1: document.getElementById('btn-cl22-edit-file1'),
+    btnEditFile2: document.getElementById('btn-cl22-edit-file2'),
+    btnEditFile3: document.getElementById('btn-cl22-edit-file3'),
     statsPill: document.getElementById('cl22-stats-pill'),
     domainBanner: document.getElementById('cl22-domain-banner'),
     btnGenerateAi: document.getElementById('btn-cl22-generate-ai'),
@@ -10659,7 +10677,7 @@
       // Gather all context: File 1 (SP), File 2 (Prompt) + Prompt Studio fallback, File 3 (Q&A)
       let f1 = (el.file1ContentInput && el.file1ContentInput.value.trim()) || (state.productKnowledge && state.productKnowledge.content) || '';
       let f2 = (el.file2ContentInput && el.file2ContentInput.value.trim()) || (state.promptRules && state.promptRules.content) || '';
-      const f3 = (el.file3ContentInput && el.file3ContentInput.value.trim()) || (state.qaDataset && state.qaDataset.content) || '';
+      const f3 = (qaEl && qaEl.file3ContentInput && qaEl.file3ContentInput.value.trim()) || (state.qaDataset && state.qaDataset.content) || '';
 
       // Auto-include Prompt Studio generated prompt & survey context if File 2 is empty or shorter
       try {
@@ -10804,8 +10822,177 @@
     });
   }
 
+  function cl22UpdateFilesStatus() {
+    const f1Len = (state.productKnowledge?.content || '').trim().length;
+    const f2Len = (state.promptRules?.content || '').trim().length;
+    const f3Len = (state.qaDataset?.content || '').trim().length;
+    const loadedCount = (f1Len > 0 ? 1 : 0) + (f2Len > 0 ? 1 : 0) + (f3Len > 0 ? 1 : 0);
+
+    if (cl22El.f1Len) cl22El.f1Len.textContent = formatCharCount(f1Len);
+    if (cl22El.f2Len) cl22El.f2Len.textContent = formatCharCount(f2Len);
+    if (cl22El.f3Len) cl22El.f3Len.textContent = formatCharCount(f3Len);
+
+    if (cl22El.file1Row) cl22El.file1Row.classList.toggle('has-data', f1Len > 0);
+    if (cl22El.file2Row) cl22El.file2Row.classList.toggle('has-data', f2Len > 0);
+    if (cl22El.file3Row) cl22El.file3Row.classList.toggle('has-data', f3Len > 0);
+
+    if (cl22El.filesStatusPill) {
+      cl22El.filesStatusPill.textContent = loadedCount === 3 ? '3/3 sẵn sàng' : `${loadedCount}/3 file`;
+      cl22El.filesStatusPill.style.color = loadedCount === 3 ? 'var(--teal)' : '';
+    }
+  }
+
+  async function cl22ReadExcelToMarkdown(file) {
+    if (typeof window.XLSX === 'undefined') throw new Error('Thư viện SheetJS chưa sẵn sàng.');
+    const buf = await file.arrayBuffer();
+    const workbook = window.XLSX.read(new Uint8Array(buf), { type: 'array' });
+    let formattedText = `### DỮ LIỆU TỪ FILE EXCEL: ${file.name}\n\n`;
+    workbook.SheetNames.forEach(sheetName => {
+      const sheet = workbook.Sheets[sheetName];
+      const csv = window.XLSX.utils.sheet_to_csv(sheet);
+      if (csv && csv.trim()) {
+        formattedText += `#### BẢNG: ${sheetName}\n\n`;
+        const lines = csv.split('\n').map(l => l.trim()).filter(Boolean);
+        if (lines.length > 0) {
+          const headers = lines[0].split(',').map(s => s.replace(/^"|"$/g, '').trim());
+          formattedText += `| ${headers.join(' | ')} |\n`;
+          formattedText += `| ${headers.map(() => '---').join(' | ')} |\n`;
+          for (let i = 1; i < lines.length; i++) {
+            const row = lines[i].split(',').map(s => s.replace(/^"|"$/g, '').trim());
+            formattedText += `| ${row.join(' | ')} |\n`;
+          }
+          formattedText += '\n';
+        }
+      }
+    });
+    return formattedText.trim();
+  }
+
+  // Quick edit / open Training Hub buttons
+  if (cl22El.btnOpenHub) cl22El.btnOpenHub.addEventListener('click', () => openTrainingModal('tab-file1'));
+  if (cl22El.btnEditFile1) cl22El.btnEditFile1.addEventListener('click', () => openTrainingModal('tab-file1'));
+  if (cl22El.btnEditFile2) cl22El.btnEditFile2.addEventListener('click', () => openTrainingModal('tab-file2'));
+  if (cl22El.btnEditFile3) cl22El.btnEditFile3.addEventListener('click', () => openTrainingModal('tab-file3'));
+
+  // Direct Upload + Auto-Save: File 1 (Kiến thức Sản phẩm)
+  if (cl22El.btnUploadFile1 && cl22El.uploadFile1) {
+    cl22El.btnUploadFile1.addEventListener('click', () => cl22El.uploadFile1.click());
+    cl22El.uploadFile1.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const isExcel = /\.(xlsx|xls)$/i.test(file.name);
+        const content = isExcel ? await cl22ReadExcelToMarkdown(file) : (await file.text()).trim();
+        const title = file.name.replace(/\.[^/.]+$/, '');
+        if (!content) throw new Error('File không có nội dung văn bản.');
+        const data = await api('/api/training-files/product-knowledge', 'POST', { title, content });
+        state.productKnowledge = data.productKnowledge || { title, content };
+        if (el.file1TitleInput) el.file1TitleInput.value = state.productKnowledge.title || title;
+        if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content || content;
+        saveHistoryToLocalVault();
+        updateQaContextReadiness();
+        showToast(`✅ Đã nạp & lưu File 1 Kiến thức: "${file.name}"`, 'success');
+      } catch (err) {
+        showToast('Lỗi nạp File 1 Kiến thức: ' + err.message, 'error');
+      } finally {
+        cl22El.uploadFile1.value = '';
+      }
+    });
+  }
+
+  // Direct Upload + Auto-Save: File 2 (Quy tắc Prompt)
+  if (cl22El.btnUploadFile2 && cl22El.uploadFile2) {
+    cl22El.btnUploadFile2.addEventListener('click', () => cl22El.uploadFile2.click());
+    cl22El.uploadFile2.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const content = (await file.text()).trim();
+        const title = file.name.replace(/\.[^/.]+$/, '');
+        if (!content) throw new Error('File không có nội dung văn bản.');
+        const data = await api('/api/training-files/prompt-rules', 'POST', { title, content });
+        state.promptRules = data.promptRules || { title, content };
+        if (el.file2TitleInput) el.file2TitleInput.value = state.promptRules.title || title;
+        if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content || content;
+        saveHistoryToLocalVault();
+        updateQaContextReadiness();
+        showToast(`✅ Đã nạp & lưu File 2 Prompt: "${file.name}"`, 'success');
+      } catch (err) {
+        showToast('Lỗi nạp File 2 Prompt: ' + err.message, 'error');
+      } finally {
+        cl22El.uploadFile2.value = '';
+      }
+    });
+  }
+
+  // Direct Upload + Auto-Save: File 3 (Bộ Q&A chuẩn — hỗ trợ nhiều file)
+  if (cl22El.btnUploadFile3 && cl22El.uploadFile3) {
+    cl22El.btnUploadFile3.addEventListener('click', () => cl22El.uploadFile3.click());
+    cl22El.uploadFile3.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      try {
+        let combinedNewText = '';
+        const addedFileMeta = [];
+        for (const file of files) {
+          const ext = (file.name.split('.').pop() || '').toLowerCase();
+          if ((ext === 'xlsx' || ext === 'xls') && typeof window.XLSX !== 'undefined') {
+            const buf = await file.arrayBuffer();
+            const wb = window.XLSX.read(buf, { type: 'array' });
+            let sheetText = `### FILE Q&A: ${file.name}\n`;
+            wb.SheetNames.forEach(sName => {
+              const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sName], { header: 1 });
+              rows.forEach((row, rIdx) => {
+                const cells = (row || []).map(c => String(c == null ? '' : c).trim()).filter(Boolean);
+                if (cells.length >= 2) {
+                  if (rIdx === 0 && /^(stt|câu hỏi|question|q)$/i.test(cells[0])) return;
+                  const q = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[1] : cells[0];
+                  const a = cells.length >= 3 && /^\d+$/.test(cells[0]) ? cells[2] : cells[1];
+                  sheetText += `Q: ${q}\nA: ${a}\n\n`;
+                } else if (cells.length === 1) {
+                  sheetText += cells[0] + '\n';
+                }
+              });
+            });
+            combinedNewText += (combinedNewText ? '\n\n' : '') + sheetText.trim();
+          } else {
+            const rawText = (await file.text()).trim();
+            if (rawText) {
+              combinedNewText += (combinedNewText ? '\n\n' : '') + `### FILE Q&A: ${file.name}\n` + rawText;
+            }
+          }
+          addedFileMeta.push({ name: file.name, added_at: new Date().toISOString() });
+        }
+
+        if (!combinedNewText) throw new Error('Không đọc được nội dung Q&A từ file đã chọn.');
+        const existingContent = (state.qaDataset && state.qaDataset.content || '').trim();
+        const finalContent = existingContent ? `${existingContent}\n\n${combinedNewText}` : combinedNewText;
+        const finalFiles = [...((state.qaDataset && Array.isArray(state.qaDataset.files)) ? state.qaDataset.files : []), ...addedFileMeta];
+        const title = (state.qaDataset && state.qaDataset.title) || 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)';
+
+        const data = await api('/api/training-files/qa-dataset', 'POST', {
+          title,
+          content: finalContent,
+          files: finalFiles
+        });
+        state.qaDataset = data.qaDataset || { title, content: finalContent, files: finalFiles };
+        if (qaEl && qaEl.file3TitleInput) qaEl.file3TitleInput.value = state.qaDataset.title || title;
+        if (qaEl && qaEl.file3ContentInput) qaEl.file3ContentInput.value = state.qaDataset.content || finalContent;
+        renderFile3UploadedBadges();
+        saveHistoryToLocalVault();
+        updateQaContextReadiness();
+        showToast(`✅ Đã nạp & lưu ${files.length} file Q&A vào File 3!`, 'success');
+      } catch (err) {
+        showToast('Lỗi nạp File 3 Q&A: ' + err.message, 'error');
+      } finally {
+        cl22El.uploadFile3.value = '';
+      }
+    });
+  }
+
   cl22LoadState();
   cl22Render();
+  cl22UpdateFilesStatus();
 
   // Initial sync for File 3 & QA UI
   updateQaContextReadiness();

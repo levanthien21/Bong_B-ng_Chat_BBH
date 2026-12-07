@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=5.2">
+  <link rel="stylesheet" href="/styles.css?v=5.3">
   <!-- SheetJS: Instant client-side Excel (.xlsx, .xls) and CSV parsing -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -634,6 +634,63 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
 
           <!-- TAB 3: CHECKLIST 22 TÌNH HUỐNG (NHÓM I → V — CHUẨN NGHIỆM THU AI) -->
           <div id="view-agent-qa" class="qa-view-pane" style="display: none;">
+            <!-- Card 0: NẠP NHANH 3 FILE NGỮ CẢNH (KIẾN THỨC, PROMPT & Q&A) -->
+            <div class="clean-card cl22-files-card">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                  <span style="font-size: 11.5px; font-weight: 700; color: var(--text-primary);">📚 Nạp dữ liệu kiểm thử</span>
+                  <span class="mono-badge" id="cl22-files-status-pill" style="font-size: 9.5px; font-weight: 700;">0/3 file</span>
+                </div>
+                <button type="button" class="emil-ghost-btn" id="btn-cl22-open-hub" style="font-size: 10px; padding: 2px 6px;" title="Mở kho quản lý chi tiết cả 3 File (Kiến thức, Prompt, Q&A)">
+                  Mở kho file
+                </button>
+              </div>
+
+              <div class="cl22-file-list">
+                <!-- File 1: Kiến thức sản phẩm -->
+                <div class="cl22-file-row" id="cl22-file1-row">
+                  <div class="cl22-file-meta">
+                    <span class="cl22-file-dot"></span>
+                    <span class="cl22-file-name" title="File 1: Kiến thức Sản phẩm &amp; Dịch vụ">F1 · Kiến thức</span>
+                    <span class="cl22-file-len" id="cl22-f1-len">Trống</span>
+                  </div>
+                  <div class="cl22-file-actions">
+                    <input type="file" id="cl22-upload-file1" accept=".txt,.md,.csv,.xlsx,.xls" style="display: none;">
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-upload-file1" title="Nạp nhanh file Kiến thức (.xlsx, .csv, .txt, .md) và tự động lưu">⬆ Nạp</button>
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-edit-file1" title="Xem / dán / sửa File 1 Kiến thức">Sửa</button>
+                  </div>
+                </div>
+
+                <!-- File 2: Quy tắc Prompt -->
+                <div class="cl22-file-row" id="cl22-file2-row">
+                  <div class="cl22-file-meta">
+                    <span class="cl22-file-dot"></span>
+                    <span class="cl22-file-name" title="File 2: Quy tắc Prompt &amp; Rào chắn AI">F2 · Prompt</span>
+                    <span class="cl22-file-len" id="cl22-f2-len">Trống</span>
+                  </div>
+                  <div class="cl22-file-actions">
+                    <input type="file" id="cl22-upload-file2" accept=".txt,.md,.json" style="display: none;">
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-upload-file2" title="Nạp nhanh file Prompt (.txt, .md) và tự động lưu">⬆ Nạp</button>
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-edit-file2" title="Xem / dán / sửa File 2 Prompt">Sửa</button>
+                  </div>
+                </div>
+
+                <!-- File 3: Bộ Q&A chuẩn -->
+                <div class="cl22-file-row" id="cl22-file3-row">
+                  <div class="cl22-file-meta">
+                    <span class="cl22-file-dot"></span>
+                    <span class="cl22-file-name" title="File 3: Bộ Câu hỏi &amp; Đáp án chuẩn (Q&amp;A)">F3 · Q&amp;A</span>
+                    <span class="cl22-file-len" id="cl22-f3-len">Trống</span>
+                  </div>
+                  <div class="cl22-file-actions">
+                    <input type="file" id="cl22-upload-file3" accept=".txt,.md,.csv,.xlsx,.xls,.json" multiple style="display: none;">
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-upload-file3" title="Nạp nhanh 1 hoặc nhiều file Q&amp;A (.xlsx, .csv, .txt, .md) và tự động lưu">⬆ Nạp</button>
+                    <button type="button" class="emil-ghost-btn cl22-file-btn" id="btn-cl22-edit-file3" title="Xem / thêm cặp Q&amp;A / sửa File 3">Sửa</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Header & Controls Card -->
             <div class="clean-card" style="display: flex; flex-direction: column; gap: 9px;">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
@@ -2162,6 +2219,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=5.9"></script>
+  <script src="/app.js?v=6.0"></script>
 </body>
 </html>

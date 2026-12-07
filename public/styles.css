@@ -3008,6 +3008,94 @@ body.mode-zen .side-panel {
    CHECKLIST 22 TAB (5 GROUPS I -> V, EMIL KOWALSKI CALM CARDS)
    ========================================================================== */
 
+.cl22-files-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+}
+
+.cl22-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cl22-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cl22-file-row.has-data {
+  border-color: rgba(13, 148, 136, 0.42);
+  background: rgba(13, 148, 136, 0.055);
+}
+
+.cl22-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cl22-file-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.cl22-file-row.has-data .cl22-file-dot {
+  background: var(--teal);
+  opacity: 1;
+}
+
+.cl22-file-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cl22-file-len {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.cl22-file-row.has-data .cl22-file-len {
+  color: var(--teal);
+}
+
+.cl22-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.cl22-file-btn {
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+  font-weight: 600;
+}
+
 .cl22-filter-bar {
   display: flex;
   align-items: center;
