@@ -9878,11 +9878,35 @@
     });
   }
 
+  let pbLastRenderedSections = [];
+
   function pbFormatPromptMarkdownHtml(mdText = '') {
     const raw = String(mdText || '').trim();
+    pbLastRenderedSections = [];
     if (!raw) return '';
     const lines = raw.split(/\r?\n/);
+
+    // Pre-split raw text into sections by each section heading (## ... or "1 · ...")
+    const isSectionHeader = (t) => /^##\s+/.test(t) || /^\d{1,2}\s*·\s+/.test(t);
+    const sections = [];
+    let currentSec = null;
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (isSectionHeader(trimmed)) {
+        const cleanTitle = trimmed.replace(/^##\s+/, '').trim();
+        currentSec = { title: cleanTitle, bodyLines: [] };
+        sections.push(currentSec);
+      } else if (currentSec) {
+        currentSec.bodyLines.push(line);
+      }
+    });
+    pbLastRenderedSections = sections.map(s => ({
+      title: s.title,
+      body: s.bodyLines.join('\n').trim() || s.title
+    }));
+
     let html = '';
+    let secCounter = 0;
     lines.forEach(line => {
       const trimmed = line.trim();
       if (!trimmed) {
@@ -9895,8 +9919,10 @@
 
       if (/^#\s+/.test(trimmed)) {
         html += `<h2 style="font-size:16px;font-weight:900;color:#243A73;margin:4px 0 12px 0;padding-bottom:8px;border-bottom:2px solid rgba(15,169,140,0.35);">${inlineFmt(trimmed.replace(/^#\s+/, ''))}</h2>`;
-      } else if (/^##\s+/.test(trimmed) || /^\d{1,2}\s*·\s+/.test(trimmed)) {
-        html += `<h3 style="font-size:14px;font-weight:800;color:#0FA98C;margin:16px 0 6px 0;padding:6px 11px;background:rgba(15,169,140,0.08);border-left:3px solid #0FA98C;border-radius:0 6px 6px 0;">${inlineFmt(trimmed.replace(/^##\s+/, ''))}</h3>`;
+      } else if (isSectionHeader(trimmed)) {
+        const secIdx = secCounter++;
+        const cleanTitle = trimmed.replace(/^##\s+/, '');
+        html += `<h3 class="pb-sec-heading"><span>${inlineFmt(cleanTitle)}</span><button type="button" class="pb-copy-section-btn" data-pb-sec-idx="${secIdx}" title="Sao chép riêng nội dung mục này">📋 Copy</button></h3>`;
       } else if (/^###\s+/.test(trimmed)) {
         html += `<h4 style="font-size:13px;font-weight:700;color:var(--text-primary);margin:10px 0 4px 0;">${inlineFmt(trimmed.replace(/^###\s+/, ''))}</h4>`;
       } else if (/^[-*•]\s+/.test(trimmed)) {
@@ -9931,7 +9957,25 @@
 
     if (pbEl.emptyReader) pbEl.emptyReader.style.display = hasPrompt ? 'none' : 'flex';
     if (pbEl.previewReader) {
-      if (hasPrompt) pbEl.previewReader.innerHTML = pbFormatPromptMarkdownHtml(val);
+      if (hasPrompt) {
+        pbEl.previewReader.innerHTML = pbFormatPromptMarkdownHtml(val);
+        pbEl.previewReader.querySelectorAll('.pb-copy-section-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = Number(btn.getAttribute('data-pb-sec-idx'));
+            const sec = pbLastRenderedSections[idx];
+            if (!sec) return;
+            copyTextToClipboard(sec.body, `📋 Đã sao chép mục "${sec.title}"!`);
+            btn.textContent = '✅ Đã copy';
+            btn.classList.add('copied');
+            clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(() => {
+              btn.textContent = '📋 Copy';
+              btn.classList.remove('copied');
+            }, 1300);
+          });
+        });
+      }
       pbEl.previewReader.style.display = (hasPrompt && pbReaderMode === 'preview') ? 'block' : 'none';
     }
     if (pbEl.outputText) {
