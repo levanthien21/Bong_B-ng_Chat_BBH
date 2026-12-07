@@ -3095,6 +3095,55 @@ body.mode-zen .side-panel {
   font-weight: 600;
 }
 
+.cl22-multiguest-box {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.cl22-guest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cl22-guest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.cl22-guest-chip.is-active {
+  border-color: var(--teal);
+  background: rgba(13, 148, 136, 0.12);
+  color: var(--teal);
+}
+
+.cl22-guest-chip.is-done {
+  border-color: rgba(13, 148, 136, 0.4);
+  color: var(--text-primary);
+}
+
+.cl22-guest-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(13, 148, 136, 0.1);
+  color: var(--teal);
+}
+
 .cl22-filter-bar {
   display: flex;
   align-items: center;

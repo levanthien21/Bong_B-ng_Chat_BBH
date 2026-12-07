@@ -10724,6 +10724,11 @@
     btnStop: document.getElementById('btn-cl22-stop'),
     autoReset: document.getElementById('cl22-auto-reset'),
     maxWait: document.getElementById('cl22-max-wait'),
+    multiGuestToggle: document.getElementById('cl22-multi-guest-toggle'),
+    multiGuestControls: document.getElementById('cl22-multiguest-controls'),
+    guestModeSelect: document.getElementById('cl22-guest-mode'),
+    guestChips: document.getElementById('cl22-guest-chips'),
+    btnSpawnGuest: document.getElementById('btn-cl22-spawn-guest'),
     progressWrap: document.getElementById('cl22-progress-wrap'),
     progressText: document.getElementById('cl22-progress-text'),
     progressPct: document.getElementById('cl22-progress-pct'),
@@ -10738,8 +10743,132 @@
     items: [],
     filter: 'all',
     running: false,
-    stopRequested: false
+    stopRequested: false,
+    multiGuestEnabled: false,
+    guestMode: 'per_group',
+    guestCounter: 0,
+    guestThreads: [] // [{ index, name, status: 'pending'|'active'|'done', caseIds: [] }]
   };
+
+  function cl22GenerateRandomPhone() {
+    const prefixes = ['090', '091', '093', '096', '097', '098', '035', '036', '038', '083', '086'];
+    const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const rest = String(Math.floor(1000000 + Math.random() * 9000000));
+    return p + rest;
+  }
+
+  function cl22GetNextGuestNumber() {
+    let maxNum = cl22State.guestCounter || 0;
+    (state.testUsers || []).forEach(u => {
+      const m = String(u && u.name || '').trim().match(/^test\s+check\s+list\s+(\d+)$/i);
+      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
+    });
+    cl22State.guestCounter = maxNum + 1;
+    return cl22State.guestCounter;
+  }
+
+  function cl22RenderGuestChips() {
+    if (!cl22El.guestChips) return;
+    if (!cl22State.guestThreads || cl22State.guestThreads.length === 0) {
+      cl22El.guestChips.innerHTML = `<span style="font-size:10px;color:var(--text-muted);">Khi bấm Chạy, hệ thống sẽ tự tạo khách <b>test check list 1, 2, ...</b> với bong bóng chat riêng biệt.</span>`;
+      return;
+    }
+    cl22El.guestChips.innerHTML = cl22State.guestThreads.map(g => {
+      const cls = g.status === 'active' ? 'is-active' : (g.status === 'done' ? 'is-done' : '');
+      const icon = g.status === 'active' ? '🟢' : (g.status === 'done' ? '✅' : '⏳');
+      return `<span class="cl22-guest-chip ${cls}" title="Luồng ${escapeHtml(g.name)} (${g.caseIds.length} tình huống)">${icon} ${escapeHtml(g.name)} (${g.caseIds.length})</span>`;
+    }).join('');
+  }
+
+  async function cl22SpawnAndActivateGuest(guestNumber, flowLabel = 'Checklist 22') {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    const guestName = `test check list ${guestNumber}`;
+    const phone = cl22GenerateRandomPhone();
+    let guestObj = { name: guestName, phone, email: `testchecklist${guestNumber}_${Date.now()}@bbh.test` };
+    try {
+      const created = await createTestUser({
+        name: guestName,
+        phone,
+        flow_name: flowLabel,
+        notes: `Tự động sinh từ chế độ Đa luồng Checklist 22 (${guestName})`,
+        page_id: pageId
+      });
+      if (created) guestObj = created;
+    } catch (_) {
+      // Fallback: even if server test-user save fails, still reset visitor bubble with guestName
+      resetChatboxVisitor(guestObj);
+    }
+    // Wait briefly so the freshly rebuilt Botbanhang iframe finishes initializing with the new client_id
+    await new Promise(r => setTimeout(r, 1800));
+    return guestObj;
+  }
+
+  function cl22BuildGuestThreads(targets, mode) {
+    const threads = [];
+    if (mode === 'per_case') {
+      targets.forEach((it, idx) => {
+        threads.push({ index: idx + 1, name: `test check list ${idx + 1}`, flowLabel: `Ca #${it.id}: ${it.title}`, status: 'pending', caseIds: [it.id] });
+      });
+    } else if (mode === 'per_group') {
+      let gNum = 0;
+      CL22_GROUPS.forEach(grp => {
+        const grpCases = targets.filter(t => t.group === grp.id);
+        if (grpCases.length > 0) {
+          gNum++;
+          threads.push({ index: gNum, name: `test check list ${gNum}`, flowLabel: grp.label, status: 'pending', caseIds: grpCases.map(c => c.id) });
+        }
+      });
+    } else {
+      const bucketCount = Math.max(2, parseInt(String(mode || 'fixed_3').replace('fixed_', ''), 10) || 3);
+      const actualCount = Math.min(bucketCount, targets.length);
+      for (let b = 0; b < actualCount; b++) {
+        threads.push({ index: b + 1, name: `test check list ${b + 1}`, flowLabel: `Luồng Checklist #${b + 1}/${actualCount}`, status: 'pending', caseIds: [] });
+      }
+      targets.forEach((it, idx) => {
+        const bIdx = Math.min(actualCount - 1, Math.floor((idx * actualCount) / targets.length));
+        threads[bIdx].caseIds.push(it.id);
+      });
+    }
+    return threads;
+  }
+
+  if (cl22El.multiGuestToggle) {
+    cl22El.multiGuestToggle.addEventListener('change', () => {
+      cl22State.multiGuestEnabled = cl22El.multiGuestToggle.checked;
+      if (cl22El.multiGuestControls) {
+        cl22El.multiGuestControls.style.display = cl22State.multiGuestEnabled ? 'flex' : 'none';
+      }
+      if (cl22State.multiGuestEnabled) {
+        cl22State.guestThreads = cl22BuildGuestThreads(cl22State.items, cl22State.guestMode);
+        cl22RenderGuestChips();
+      }
+    });
+  }
+
+  if (cl22El.guestModeSelect) {
+    cl22El.guestModeSelect.addEventListener('change', () => {
+      cl22State.guestMode = cl22El.guestModeSelect.value || 'per_group';
+      if (cl22State.multiGuestEnabled) {
+        cl22State.guestThreads = cl22BuildGuestThreads(cl22State.items, cl22State.guestMode);
+        cl22RenderGuestChips();
+      }
+    });
+  }
+
+  if (cl22El.btnSpawnGuest) {
+    cl22El.btnSpawnGuest.addEventListener('click', async () => {
+      if (cl22State.running) return;
+      const nextNum = cl22GetNextGuestNumber();
+      cl22El.btnSpawnGuest.disabled = true;
+      cl22El.btnSpawnGuest.textContent = '⏳ Đang tạo...';
+      try {
+        await cl22SpawnAndActivateGuest(nextNum, `Checklist thủ công #${nextNum}`);
+      } finally {
+        cl22El.btnSpawnGuest.disabled = false;
+        cl22El.btnSpawnGuest.textContent = '+ Khách mới';
+      }
+    });
+  }
 
   function cl22GetStorageKey() {
     return 'bbh_checklist22_v2_' + getActiveBotKey();
@@ -10756,13 +10885,14 @@
             question: (saved[i] && saved[i].question) ? String(saved[i].question) : def.question,
             status: (saved[i] && ['pending', 'pass', 'fail'].includes(saved[i].status)) ? saved[i].status : 'pending',
             botReply: (saved[i] && saved[i].botReply) ? String(saved[i].botReply) : '',
-            reason: (saved[i] && saved[i].reason) ? String(saved[i].reason) : ''
+            reason: (saved[i] && saved[i].reason) ? String(saved[i].reason) : '',
+            guestName: (saved[i] && saved[i].guestName) ? String(saved[i].guestName) : ''
           }));
           return;
         }
       }
     } catch (_) {}
-    cl22State.items = CL22_DEFAULT_ITEMS.map(d => ({ ...d, status: 'pending', botReply: '', reason: '' }));
+    cl22State.items = CL22_DEFAULT_ITEMS.map(d => ({ ...d, status: 'pending', botReply: '', reason: '', guestName: '' }));
   }
 
   function cl22SaveState() {
@@ -10772,7 +10902,8 @@
         question: it.question,
         status: it.status === 'running' ? 'pending' : it.status,
         botReply: it.botReply || '',
-        reason: it.reason || ''
+        reason: it.reason || '',
+        guestName: it.guestName || ''
       }))));
     } catch (_) {}
   }
@@ -10831,9 +10962,9 @@
             <div class="cl22-goal">Mục tiêu: ${escapeHtml(item.goal)}</div>
             ${(item.botReply || item.reason) ? `
               <div class="cl22-result-box">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <b style="color:${item.status === 'pass' ? '#0D9488' : '#DC2626'};">${item.status === 'pass' ? 'ĐẠT' : 'LỖI'}</b>
-                  <span style="font-size:10px;color:var(--text-muted);">Bot trả lời &amp; đánh giá</span>
+                  ${item.guestName ? `<span class="cl22-guest-tag">👤 ${escapeHtml(item.guestName)}</span>` : '<span style="font-size:10px;color:var(--text-muted);">Bot trả lời &amp; đánh giá</span>'}
                 </div>
                 ${item.botReply ? `<div style="color:var(--text-primary);white-space:pre-wrap;max-height:76px;overflow-y:auto;">${escapeHtml(item.botReply)}</div>` : ''}
                 ${item.reason ? `<div style="color:var(--text-secondary);border-top:1px solid var(--border-subtle);padding-top:4px;">${escapeHtml(item.reason)}</div>` : ''}
@@ -10869,22 +11000,24 @@
     });
   }
 
-  async function cl22RunSingle(item) {
+  async function cl22RunSingle(item, opts = {}) {
     const pageId = state.user?.page_id || state.config?.page_id || '';
     if (!pageId) {
       showToast('Chưa cấu hình Bong bóng chat (Page ID)! Hãy chọn Chatbot trước.', 'error');
       return false;
     }
     const maxWait = Math.max(10, parseInt(cl22El.maxWait?.value || '28', 10) || 28);
-    const doReset = cl22El.autoReset ? cl22El.autoReset.checked : true;
+    const doReset = opts.skipReset ? false : (cl22El.autoReset ? cl22El.autoReset.checked : true);
+    const guestLabel = opts.guestName || (state.activeTestUser && state.activeTestUser.name) || '';
 
     item.status = 'running';
+    if (guestLabel) item.guestName = guestLabel;
     cl22Render();
 
     if (doReset) {
-      if (cl22El.progressText) cl22El.progressText.textContent = `#${item.id}: Đang gửi /reset làm sạch...`;
+      if (cl22El.progressText) cl22El.progressText.textContent = `${guestLabel ? `[${guestLabel}] ` : ''}#${item.id}: Đang gửi /reset làm sạch...`;
       sendResetCommand(true);
-      await new Promise(r => setTimeout(r, 2300));
+      await new Promise(r => setTimeout(r, 2000));
     }
     if (cl22State.stopRequested) {
       item.status = 'pending';
@@ -10894,7 +11027,7 @@
 
     const baselineBotIds = await captureBotMessageBaselineIds(pageId);
     const sentAt = Date.now();
-    if (cl22El.progressText) cl22El.progressText.textContent = `#${item.id}: Đang gửi & chờ bot trả lời...`;
+    if (cl22El.progressText) cl22El.progressText.textContent = `${guestLabel ? `[${guestLabel}] ` : ''}#${item.id}: Đang gửi & chờ bot trả lời...`;
     sendPromptToChat(item.question);
 
     const waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait, baselineBotIds);
@@ -10956,13 +11089,48 @@
     cl22Render();
 
     try {
-      for (let i = 0; i < targets.length; i++) {
-        if (cl22State.stopRequested) break;
-        const pct = Math.round((i / targets.length) * 100);
-        if (cl22El.progressPct) cl22El.progressPct.textContent = `${i}/${targets.length}`;
-        if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
-        const ok = await cl22RunSingle(targets[i]);
-        if (!ok) break;
+      if (cl22State.multiGuestEnabled) {
+        const mode = cl22El.guestModeSelect ? cl22El.guestModeSelect.value : cl22State.guestMode;
+        const threads = cl22BuildGuestThreads(targets, mode);
+        cl22State.guestThreads = threads;
+        cl22RenderGuestChips();
+
+        let completedCount = 0;
+        for (const thread of threads) {
+          if (cl22State.stopRequested) break;
+          thread.status = 'active';
+          cl22RenderGuestChips();
+          if (cl22El.progressText) cl22El.progressText.textContent = `👤 Đang tạo bong bóng chat mới cho "${thread.name}"...`;
+          await cl22SpawnAndActivateGuest(thread.index, thread.flowLabel);
+          if (cl22State.stopRequested) break;
+
+          for (let j = 0; j < thread.caseIds.length; j++) {
+            if (cl22State.stopRequested) break;
+            const item = targets.find(t => t.id === thread.caseIds[j]);
+            if (!item) continue;
+            const pct = Math.round((completedCount / targets.length) * 100);
+            if (cl22El.progressPct) cl22El.progressPct.textContent = `${completedCount}/${targets.length}`;
+            if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
+            // First case of a brand-new guest bubble doesn't need /reset!
+            const ok = await cl22RunSingle(item, { skipReset: j === 0, guestName: thread.name });
+            completedCount++;
+            if (!ok) {
+              cl22State.stopRequested = true;
+              break;
+            }
+          }
+          thread.status = 'done';
+          cl22RenderGuestChips();
+        }
+      } else {
+        for (let i = 0; i < targets.length; i++) {
+          if (cl22State.stopRequested) break;
+          const pct = Math.round((i / targets.length) * 100);
+          if (cl22El.progressPct) cl22El.progressPct.textContent = `${i}/${targets.length}`;
+          if (cl22El.progressFill) cl22El.progressFill.style.width = `${pct}%`;
+          const ok = await cl22RunSingle(targets[i]);
+          if (!ok) break;
+        }
       }
       if (cl22El.progressPct) cl22El.progressPct.textContent = `${targets.length}/${targets.length}`;
       if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
@@ -11107,7 +11275,10 @@
         it.status = 'pending';
         it.botReply = '';
         it.reason = '';
+        it.guestName = '';
       });
+      cl22State.guestThreads = [];
+      cl22RenderGuestChips();
       cl22SaveState();
       cl22Render();
       showToast('Đã đặt lại trạng thái 22 tình huống về Chờ test.', 'info');
@@ -11117,10 +11288,11 @@
   if (cl22El.btnExportCsv) {
     cl22El.btnExportCsv.addEventListener('click', () => {
       const esc = (s) => `"${String(s || '').replace(/"/g, '""')}"`;
-      const header = ['STT', 'Nhóm', 'Tình huống', 'Câu hỏi test', 'Mục tiêu kiểm tra', 'Bot trả lời', 'Kết quả', 'Lý do'];
+      const header = ['STT', 'Nhóm', 'Khách test', 'Tình huống', 'Câu hỏi test', 'Mục tiêu kiểm tra', 'Bot trả lời', 'Kết quả', 'Lý do'];
       const rows = cl22State.items.map(it => [
         it.id,
         it.group,
+        it.guestName || '',
         it.title,
         it.question,
         it.goal,
