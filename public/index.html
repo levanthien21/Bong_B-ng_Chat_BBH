@@ -772,9 +772,10 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
                   <button type="button" class="emil-ghost-btn" data-cl22-filter="pass">Đạt</button>
                   <button type="button" class="emil-ghost-btn" data-cl22-filter="fail">Lỗi</button>
                 </div>
-                <div style="display: flex; gap: 2px;">
+                <div style="display: flex; gap: 3px; flex-wrap: wrap;">
                   <button type="button" class="emil-ghost-btn" id="btn-cl22-export-csv" title="Xuất bảng 22 tình huống & kết quả ra file CSV">CSV</button>
-                  <button type="button" class="emil-ghost-btn danger" id="btn-cl22-reset-status" title="Đặt lại trạng thái 22 ca về Chờ test">Đặt lại</button>
+                  <button type="button" class="emil-ghost-btn" id="btn-cl22-reset-status" title="Giữ nguyên 22 câu hỏi hiện tại, chỉ xóa kết quả Đạt/Lỗi">Xóa KQ</button>
+                  <button type="button" class="emil-ghost-btn danger" id="btn-cl22-clear-fresh" title="Dừng chạy & xóa toàn bộ checklist đang test để làm mới sạch sẽ">🗑️ Xóa &amp; Làm mới</button>
                 </div>
               </div>
             </div>
@@ -2099,6 +2100,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=7.1"></script>
+  <script src="/app.js?v=7.2"></script>
 </body>
 </html>
