@@ -5409,14 +5409,13 @@ async function handleRequest(req, res) {
                     return tGid !== undefined && tGid !== null && String(tGid) === String(gid);
                   }) || null;
                 }
-                // If user pasted a non-default gid (tab #2, #3...) and old Apps Script bridge didn't return gid metadata,
-                // ask user to pick the exact sheet name instead of silently loading Sheet #1!
-                if (!targetTab && hasExplicitGid && gid !== '0' && bJson.tabs.length > 1) {
+                // Never silently pick tabs[0] (often "Timeline") when bridge didn't return gid and there are multiple tabs!
+                if (!targetTab && bJson.tabs.length > 1) {
                   return sendJSON(res, 200, {
                     ok: true,
                     needsTabPick: true,
                     availableTabs: bJson.tabs.map(t => String(t.name || 'Sheet').trim()),
-                    message: `File Sheet riêng tư có ${bJson.tabs.length} tab (Cầu nối chưa gửi mã gid=${gid}). Bấm chọn đúng tên Sheet cần nạp bên dưới:`
+                    message: `File Sheet có ${bJson.tabs.length} tab (Cầu nối chưa gửi mã gid). Bấm chọn đúng tên Sheet cần nạp bên dưới (tránh chọn nhầm Timeline):`
                   });
                 }
                 if (!targetTab) targetTab = bJson.tabs[0];
@@ -5490,10 +5489,14 @@ async function handleRequest(req, res) {
 
         const hasQCol = normHdr.some(h => /(^|\b)(cau hoi|question|khach hoi|khach hang hoi|tinh huong|q)(\b|$)/.test(h));
         const hasACol = normHdr.some(h => /(^|\b)(tra loi|dap an|answer|phan hoi|bot tra loi|cach tra loi|a)(\b|$)/.test(h));
+        const isSkipByName = /(timeline|tien do|lich trinh|ke hoach|nhat ky|log|cham cong|overview|huong dan chung|ban giao)/.test(normName);
         const isQaByName = /(q\s*&\s*a|\bqa\b|\bfaq\b|cau hoi|hoi dap|kich ban|tinh huong|phan hoi mau|xu ly tu choi)/.test(normName);
         const isPromptByName = /(prompt|quy tac|rao chan|system|huong dan ai|nguyen tac)/.test(normName);
         const isKnowledgeByName = /(san pham|kien thuc|bang gia|gia|dich vu|chinh sach|menu|khoa hoc|phong|product|knowledge|thong tin)/.test(normName);
 
+        if (isSkipByName && !isKnowledgeByName && !isQaByName && !isPromptByName) {
+          return { target: 'skip', reason: 'Tab quản lý / Timeline (tự động bỏ qua)' };
+        }
         if ((hasQCol && hasACol) || isQaByName) {
           return { target: 'file3', reason: (hasQCol && hasACol) ? 'Có cột Câu hỏi & Đáp án' : 'Tên sheet là Q&A / Hỏi đáp' };
         }
@@ -6142,13 +6145,24 @@ ${FIXED_PROMPT_PART_11_12}`;
                 const bText = await bRes.text();
                 const bJson = JSON.parse(bText);
                 if (bJson && bJson.ok && Array.isArray(bJson.tabs) && bJson.tabs.length > 0) {
-                  const matchedTab = bJson.tabs.find(t => {
-                    const tGid = t && (t.gid ?? t.sheetId ?? t.id);
-                    return tGid !== undefined && tGid !== null && String(tGid) === String(primaryGid);
-                  });
-                  const targetTab = matchedTab || bJson.tabs[0];
-                  if (targetTab && Array.isArray(targetTab.rows)) {
-                    namedTabs.push({ name: String(targetTab.name || 'Sheet').trim(), rows: targetTab.rows });
+                  const reqTab = String(body.tabName || '').trim().toLowerCase();
+                  const matchedTab = (reqTab
+                    ? bJson.tabs.find(t => String(t.name || '').trim().toLowerCase() === reqTab)
+                    : null) || bJson.tabs.find(t => {
+                      const tGid = t && (t.gid ?? t.sheetId ?? t.id);
+                      return tGid !== undefined && tGid !== null && String(tGid) === String(primaryGid);
+                    });
+                  if (matchedTab && Array.isArray(matchedTab.rows)) {
+                    namedTabs.push({ name: String(matchedTab.name || 'Sheet').trim(), rows: matchedTab.rows });
+                  } else {
+                    // Old Apps Script bridge didn't return gid: pass non-Timeline tabs so scorer picks the real Survey tab (never Timeline!)
+                    const nonTimelineTabs = bJson.tabs.filter(t => !/timeline|tien do|lich trinh/i.test(removeAccents(String(t?.name || ''))));
+                    const pool = nonTimelineTabs.length > 0 ? nonTimelineTabs : bJson.tabs;
+                    pool.forEach(t => {
+                      if (Array.isArray(t.rows)) {
+                        namedTabs.push({ name: String(t.name || 'Sheet').trim(), rows: t.rows });
+                      }
+                    });
                   }
                 } else {
                   return fail400('Cầu nối Apps Script báo lỗi: ' + (bJson?.error || 'Không đọc được Sheet. Kiểm tra quyền tài khoản chạy Apps Script.'));

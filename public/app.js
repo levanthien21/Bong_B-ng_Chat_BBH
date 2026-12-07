@@ -2866,9 +2866,9 @@
             </div>
             <div class="gsheet-router-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
               ${tabs.map((t, idx) => `
-                <div class="gsheet-router-item" data-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:var(--bg-canvas);border:1px solid var(--border-subtle);">
+                <div class="gsheet-router-item" data-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:7px;background:var(--bg-canvas);border:1px solid var(--border-subtle);${t.suggestedTarget === 'skip' ? 'opacity:0.65;' : ''}">
                   <label style="display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;cursor:pointer;">
-                    <input type="checkbox" class="gsheet-router-cb" data-idx="${idx}" checked style="margin-top:2px;accent-color:var(--teal);">
+                    <input type="checkbox" class="gsheet-router-cb" data-idx="${idx}" ${t.suggestedTarget === 'skip' ? '' : 'checked'} style="margin-top:2px;accent-color:var(--teal);">
                     <div style="min-width:0;flex:1;">
                       <div style="font-size:11.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                         📄 ${escapeHtml(t.name)} <span style="font-weight:500;font-size:10px;color:var(--text-muted);">(${t.rowCount} dòng)</span>
@@ -2882,6 +2882,7 @@
                     <option value="file1" ${t.suggestedTarget === 'file1' ? 'selected' : ''}>📁 F1 · Kiến thức</option>
                     <option value="file3" ${t.suggestedTarget === 'file3' ? 'selected' : ''}>❓ F3 · Q&amp;A</option>
                     <option value="file2" ${t.suggestedTarget === 'file2' ? 'selected' : ''}>📋 F2 · Prompt</option>
+                    <option value="skip" ${t.suggestedTarget === 'skip' ? 'selected' : ''}>⏭️ Bỏ qua</option>
                   </select>
                 </div>
               `).join('')}
@@ -2912,6 +2913,7 @@
               const tab = tabs[idx];
               if (!tab) return;
               const target = sel ? sel.value : tab.suggestedTarget;
+              if (target === 'skip') return;
               if (target === 'file3') {
                 if (tab.qaText) { f3Parts.push(tab.qaText); f3Names.push(tab.name); }
               } else if (target === 'file2') {
