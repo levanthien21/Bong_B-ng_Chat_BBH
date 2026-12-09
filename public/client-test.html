@@ -116,38 +116,29 @@
       flex-shrink: 0;
     }
 
-    .client-reset-wrap {
-      flex-shrink: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 2px;
-    }
-
-    .client-reset-hint {
-      font-size: 10px;
-      line-height: 1.15;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-
     .client-reset-btn {
       flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 4px;
-      height: 28px;
-      padding: 0 11px;
-      border-radius: 7px;
-      border: 1px solid rgba(13, 148, 136, 0.35);
+      gap: 6px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(13, 148, 136, 0.28);
       background: var(--accent-soft);
       color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
+    }
+
+    .client-reset-btn code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
       font-weight: 700;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
     }
 
     .client-reset-btn:hover {
@@ -158,6 +149,32 @@
 
     .client-reset-btn:active {
       transform: scale(0.96);
+    }
+
+    /* Subtle professional helper banner */
+    .client-notice-bar {
+      flex-shrink: 0;
+      padding: 6px 16px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .client-notice-bar code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 1px 6px;
+      border-radius: 4px;
     }
 
     /* Main Chat Stage */
@@ -268,8 +285,8 @@
     /* Mobile Full-Screen Native Chat Experience */
     @media (max-width: 768px) {
       .client-header {
-        height: 54px;
-        padding: 0 10px;
+        height: 50px;
+        padding: 0 12px;
       }
 
       .client-stage {
@@ -285,13 +302,14 @@
       }
 
       .client-reset-btn {
-        height: 26px;
-        padding: 0 9px;
-        font-size: 11.5px;
+        height: 30px;
+        padding: 0 11px;
+        font-size: 12px;
       }
 
-      .client-reset-hint {
-        font-size: 9.5px;
+      .client-notice-bar {
+        padding: 5px 12px;
+        font-size: 11px;
       }
     }
   </style>
@@ -311,13 +329,14 @@
           </div>
         </div>
       </div>
-      <div class="client-reset-wrap">
-        <button type="button" class="client-reset-btn" id="btn-client-reset" title="Ấn vào để làm mới cuộc hội thoại">
-          /reset
-        </button>
-        <span class="client-reset-hint">Ấn vào để làm mới cuộc hội thoại</span>
-      </div>
+      <button type="button" class="client-reset-btn" id="btn-client-reset" title="Ấn vào để làm mới cuộc hội thoại">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        <code>/reset</code>
+      </button>
     </header>
+    <div class="client-notice-bar">
+      <span>Ấn nút <code>/reset</code> ở góc phải để làm mới cuộc hội thoại</span>
+    </div>
 
     <main class="client-stage">
       <div id="BBH-EMBED-CONTAINER">
@@ -440,16 +459,18 @@
         btnReset.addEventListener('click', () => {
           const iframe = getIframe();
           if (!iframe || !iframe.contentWindow) return;
-          // Strictly send "/reset" inside the SAME conversation — NEVER create a new chat or clear client_id!
-          forceOpenChat();
+          // Strictly send "/reset" text message inside the existing chat — NEVER reload/reopen/clear iframe!
           try {
             iframe.contentWindow.postMessage({
               type: 'AI.SEND_TEXT_FROM_WEBSITE',
               payload: { text: '/reset' }
             }, '*');
-            btnReset.textContent = '✓ /reset';
+            const codeEl = btnReset.querySelector('code');
+            if (codeEl) codeEl.textContent = '✓ /reset';
             clearTimeout(btnReset._t);
-            btnReset._t = setTimeout(() => { btnReset.textContent = '/reset'; }, 1200);
+            btnReset._t = setTimeout(() => {
+              if (codeEl) codeEl.textContent = '/reset';
+            }, 1200);
           } catch (_) {}
         });
       }
