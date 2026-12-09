@@ -236,9 +236,10 @@ function httpsRequest(urlStr, options = {}, bodyData = null) {
       };
 
       const req = transport.request(reqOptions, (res) => {
-        let chunks = '';
-        res.on('data', chunk => chunks += chunk);
+        const bufs = [];
+        res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
         res.on('end', () => {
+          const chunks = Buffer.concat(bufs).toString('utf8');
           try {
             resolve({ statusCode: res.statusCode, data: JSON.parse(chunks), raw: chunks });
           } catch (e) {
@@ -1323,9 +1324,10 @@ async function callDeepSeekAPI(messages, temperature = 0.5, overrideKey = null, 
       },
       timeout: 30000
     }, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
+      const bufs = [];
+      res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       res.on('end', () => {
+        const data = Buffer.concat(bufs).toString('utf8');
         try {
           const parsed = JSON.parse(data);
           if (res.statusCode >= 400) {
@@ -1442,9 +1444,10 @@ async function callGeminiAPI(messages, temperature = 0.4, overrideKey = null, ov
         },
         timeout: isHighTier ? 48000 : 25000
       }, (res) => {
-        let data = '';
-        res.on('data', chunk => data += chunk);
+        const bufs = [];
+        res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
         res.on('end', () => {
+          const data = Buffer.concat(bufs).toString('utf8');
           try {
             const parsed = JSON.parse(data);
             if (res.statusCode >= 400 || parsed.error) {
@@ -1535,9 +1538,10 @@ async function callGroqAPI(messages, temperature = 0.4, overrideKey = null, over
       },
       timeout: 30000
     }, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
+      const bufs = [];
+      res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       res.on('end', () => {
+        const data = Buffer.concat(bufs).toString('utf8');
         try {
           const parsed = JSON.parse(data);
           if (res.statusCode >= 400 || parsed.error) {
@@ -1606,9 +1610,10 @@ async function callOllamaAPI(messages, temperature = 0.4, overrideModel = 'qwen2
       },
       timeout: 120000
     }, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
+      const bufs = [];
+      res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       res.on('end', () => {
+        const data = Buffer.concat(bufs).toString('utf8');
         try {
           const parsed = JSON.parse(data);
           if (res.statusCode >= 400 || parsed.error) {
@@ -1648,9 +1653,10 @@ async function testOllamaConnection(baseUrl = 'http://localhost:11434') {
   return new Promise((resolve, reject) => {
     const client = targetUrl.protocol === 'https:' ? https : http;
     const req = client.request(targetUrl, { method: 'GET', timeout: 5000 }, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
+      const bufs = [];
+      res.on('data', chunk => bufs.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       res.on('end', () => {
+        const data = Buffer.concat(bufs).toString('utf8');
         try {
           const parsed = JSON.parse(data);
           const models = Array.isArray(parsed.models) ? parsed.models.map(m => m.name) : [];
@@ -2952,12 +2958,13 @@ function compileEnterpriseQAReport({ items = [], totalConversations = null, page
     const groups = Array.isArray(ev.error_groups)
       ? ev.error_groups.filter(g => QA_ERROR_GROUPS[g])
       : [];
-    const isHallu = Boolean(ev.is_hallucination) || groups.includes('A');
+    const hasBotText = Boolean(String(item.bot_response || '').trim() && !/không phản hồi|không có phản hồi/i.test(String(item.bot_response || '')));
+    const isHallu = hasBotText && (Boolean(ev.is_hallucination) || groups.includes('A'));
     if (isHallu && replyCnt > 0) {
       hallucinationReplies += Math.min(replyCnt, Math.max(1, parseInt(ev.hallucination_reply_count, 10) || 1));
     }
 
-    const hasError = groups.length > 0 || ev.verdict === 'fail' || (ev.severity && ev.severity !== 'none');
+    const hasError = ev.verdict === 'fail' || groups.length > 0 || (ev.verdict !== 'pass' && ev.severity && ev.severity !== 'none');
     if (hasError) {
       errorConversationCount++;
       const effectiveGroups = groups.length > 0 ? groups : ['B'];
@@ -4120,15 +4127,20 @@ function addAuditLog(actorName, role, action) {
 
 function parseBody(req) {
   return new Promise((resolve, reject) => {
-    let body = '';
+    const bufs = [];
+    let totalBytes = 0;
     req.on('data', chunk => {
-      body += chunk.toString();
-      if (body.length > 15e6) {
+      const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += b.length;
+      if (totalBytes > 15e6) {
         req.connection.destroy();
         reject(new Error('Payload too large'));
+        return;
       }
+      bufs.push(b);
     });
     req.on('end', () => {
+      const body = Buffer.concat(bufs).toString('utf8');
       if (!body) return resolve({});
       try {
         resolve(JSON.parse(body));

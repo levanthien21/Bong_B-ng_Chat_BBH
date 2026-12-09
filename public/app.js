@@ -570,11 +570,24 @@
   function escapeHtml(str) {
     if (!str) return '';
     return String(str)
+      .replace(/KHÔNG Đ[\uFFFD]+T/gi, 'KHÔNG ĐẠT')
+      .replace(/CẢNH B[\uFFFD]+O/gi, 'CẢNH BÁO')
+      .replace(/\uFFFD+/g, '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  function getCleanConclusionLabel(r) {
+    if (!r) return 'CHƯA RÀ';
+    if (r.conclusion === 'pass') return 'ĐẠT';
+    if (r.conclusion === 'fail') return 'KHÔNG ĐẠT';
+    if (r.conclusion === 'warning') return 'CẢNH BÁO';
+    return String(r.conclusion_label || 'CẢNH BÁO')
+      .replace(/KHÔNG Đ[\uFFFD]+T/gi, 'KHÔNG ĐẠT')
+      .replace(/\uFFFD+/g, '');
   }
 
   async function api(path, method = 'GET', body = null) {
@@ -6641,7 +6654,7 @@
     const total = state.evaluations.length;
     el.metricTotalTests.textContent = total;
     if (total === 0) {
-      el.metricPassRate.textContent = '100%';
+      el.metricPassRate.textContent = '0%';
       el.metricFailCount.textContent = '0';
       return;
     }
@@ -9123,7 +9136,7 @@
           opt.value = r.id;
           const icon = r.conclusion === 'pass' ? '🟢' : (r.conclusion === 'fail' ? '🔴' : '🟡');
           const dt = new Date(r.created_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-          opt.textContent = `${icon} Kỳ #${list.length - idx} (${r.conclusion_label}) — ${dt}`;
+          opt.textContent = `${icon} Kỳ #${list.length - idx} (${getCleanConclusionLabel(r)}) — ${dt}`;
           if (active && r.id === active.id) opt.selected = true;
           sel.appendChild(opt);
         });
@@ -9159,7 +9172,11 @@
     const groups = m.group_stats || {};
     const conclusionColor = r.conclusion === 'pass' ? '#0D9488' : (r.conclusion === 'fail' ? '#DC2626' : '#D97706');
     const conclusionDot = r.conclusion === 'pass' ? 'pass' : (r.conclusion === 'fail' ? 'fail' : 'warn');
-    const dotFor = (st) => st === 'fail' ? 'fail' : (st === 'warn' ? 'warn' : 'pass');
+    const dotFor = (st) => st === 'fail' ? 'fail' : ((st === 'warn' || st === 'warning') ? 'warn' : 'pass');
+    const cleanConclusionLabel = getCleanConclusionLabel(r);
+    const errConvs = Number.isFinite(Number(m.error_conversations))
+      ? Number(m.error_conversations)
+      : Math.round(((Number(m.total_error_rate || 0)) / 100) * (Number(m.reviewed_conversations || 0)));
 
     qaEl.sidebarSummary.innerHTML = `
       <div class="emil-verdict-card verdict-${r.conclusion}">
@@ -9167,7 +9184,7 @@
           <div style="font-size: 10px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase;">Kết luận nghiệm thu</div>
           <div style="display: flex; align-items: center; gap: 7px; margin-top: 2px;">
             <span class="emil-status-dot ${conclusionDot}"></span>
-            <span style="font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: ${conclusionColor};">${escapeHtml(r.conclusion_label)}</span>
+            <span style="font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: ${conclusionColor};">${escapeHtml(cleanConclusionLabel)}</span>
           </div>
         </div>
         <button type="button" class="btn btn-secondary btn-xs" id="btn-sidebar-open-modal" style="font-weight: 600; padding: 5px 10px;">Chi tiết →</button>
@@ -9188,7 +9205,7 @@
             <span class="emil-status-dot ${dotFor(th.total_error_status)}"></span>
           </div>
           <div class="emil-kpi-val">${m.total_error_rate ?? 0}%</div>
-          <div class="emil-kpi-sub">${m.reviewed_conversations || 0}/${m.total_conversations || 0} hội thoại</div>
+          <div class="emil-kpi-sub">${errConvs} lỗi / ${m.reviewed_conversations || 0} hội thoại</div>
         </div>
         <div class="emil-kpi-card">
           <div class="emil-kpi-head">
@@ -9643,7 +9660,7 @@
     let md = `# ${r.title}\n\n`;
     md += `- **Chatbot:** ${r.bot_name || r.page_id} (Page ID: \`${r.page_id}\`)\n`;
     md += `- **Thời gian xuất báo cáo:** ${new Date(r.created_at).toLocaleString('vi-VN')}\n`;
-    md += `- **Kết luận Nghiệm thu:** **${r.conclusion_label}**\n`;
+    md += `- **Kết luận Nghiệm thu:** **${getCleanConclusionLabel(r)}**\n`;
     (r.conclusion_reasons || []).forEach(rs => { md += `  - ${rs}\n`; });
     md += `\n## 1. Chỉ số Tổng quan & Ngưỡng Đề xuất\n`;
     md += `| Chỉ số | Kết quả kỳ này | Ngưỡng đạt | Trạng thái |\n|---|---|---|---|\n`;
