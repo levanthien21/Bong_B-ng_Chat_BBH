@@ -1426,6 +1426,7 @@
               </div>
             </div>
             <div class="embed-item-actions">
+              <button type="button" class="btn btn-secondary btn-xs btn-share-client-embed" data-page-id="${escapeHtml(bot.page_id || '')}" data-name="${escapeHtml(bot.name || '')}" title="Sao chép link chat riêng gửi khách hàng test" style="color:var(--teal);">🔗 Link khách</button>
               ${!isActive ? `<button type="button" class="btn btn-secondary btn-xs btn-activate-embed" data-id="${bot.id}">⚡ Kích hoạt</button>` : ''}
               <button type="button" class="btn btn-secondary btn-xs btn-edit-embed" data-id="${bot.id}">✏️ Sửa</button>
               <button type="button" class="btn btn-secondary btn-xs btn-delete-embed" data-id="${bot.id}" style="color:var(--danger);" title="Xóa chatbot này">🗑️</button>
@@ -1618,6 +1619,47 @@
   if (el.stageEmbedSelect) {
     el.stageEmbedSelect.addEventListener('change', (e) => {
       switchActiveChatbot(e.target.value);
+    });
+  }
+
+  function buildClientTestUrl(pageId, botName = '') {
+    const pid = String(pageId || '').trim();
+    if (!pid) return '';
+    const base = `${window.location.origin}/test/${encodeURIComponent(pid)}`;
+    const cleanName = String(botName || '').trim();
+    return cleanName ? `${base}?name=${encodeURIComponent(cleanName)}` : base;
+  }
+
+  const btnCopyClientShareLink = document.getElementById('btn-copy-client-share-link');
+  if (btnCopyClientShareLink) {
+    btnCopyClientShareLink.addEventListener('click', () => {
+      const list = (state.user && Array.isArray(state.user.embed_list)) ? state.user.embed_list : [];
+      const activeBot = list.find(b => b.id === state.user?.active_embed_id || b.is_active) || list[0];
+      const pageId = (activeBot && activeBot.page_id) || state.user?.page_id || state.config?.page_id || '';
+      const botName = (activeBot && activeBot.name) || '';
+      if (!pageId) {
+        showToast('Chưa chọn Chatbot để tạo link gửi khách!', 'error');
+        return;
+      }
+      const shareUrl = buildClientTestUrl(pageId, botName);
+      copyTextToClipboard(shareUrl, `🔗 Đã sao chép link test cho khách (${botName || pageId})! Gửi link này để khách chat trực tiếp trên ĐT & máy tính.`);
+    });
+  }
+
+  if (el.embedListContainer) {
+    el.embedListContainer.addEventListener('click', (e) => {
+      const shareBtn = e.target.closest('.btn-share-client-embed');
+      if (shareBtn) {
+        e.stopPropagation();
+        const pid = shareBtn.getAttribute('data-page-id') || '';
+        const name = shareBtn.getAttribute('data-name') || '';
+        if (!pid) {
+          showToast('Chatbot này chưa có Page ID hợp lệ.', 'error');
+          return;
+        }
+        const shareUrl = buildClientTestUrl(pid, name);
+        copyTextToClipboard(shareUrl, `🔗 Đã sao chép link test cho khách (${name || pid})!`);
+      }
     });
   }
 

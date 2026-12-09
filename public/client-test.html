@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Trải Nghiệm Chatbot Trực Tiếp</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-surface: #ffffff;
+      --text-primary: #111827;
+      --text-muted: #6b7280;
+      --border: rgba(15, 23, 42, 0.1);
+      --accent: #0d9488;
+      --accent-soft: rgba(13, 148, 136, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+    }
+
+    .client-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Ultra-clean slim header */
+    .client-header {
+      flex-shrink: 0;
+      height: 52px;
+      padding: 0 16px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .client-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .client-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(13, 148, 136, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .client-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .client-title-wrap {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .client-title {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .client-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+      flex-shrink: 0;
+    }
+
+    .client-reset-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .client-reset-btn:hover {
+      background: #f8fafc;
+      border-color: rgba(15, 23, 42, 0.22);
+    }
+
+    .client-reset-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Main Chat Stage */
+    .client-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      position: relative;
+      background-color: var(--bg-page);
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+
+    #BBH-EMBED-CONTAINER {
+      position: relative !important;
+      width: min(440px, 100%) !important;
+      height: min(680px, 100%) !important;
+      min-height: 0 !important;
+      margin: auto !important;
+      border-radius: 18px !important;
+      background: var(--bg-surface) !important;
+      box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px var(--border) !important;
+      overflow: hidden !important;
+      display: flex !important;
+      z-index: 10 !important;
+    }
+
+    #BBH-EMBED-CONTAINER iframe,
+    #BBH-EMBED-IFRAME {
+      position: absolute !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 100% !important;
+      max-height: 100% !important;
+      transform: none !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      z-index: 5;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .loading-overlay.hidden {
+      opacity: 0;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2.5px solid rgba(13, 148, 136, 0.18);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error-card {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 8px;
+      max-width: 380px;
+      padding: 28px 22px;
+      background: var(--bg-surface);
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    .error-card h2 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text-primary);
+    }
+
+    .error-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Mobile Full-Screen Native Chat Experience */
+    @media (max-width: 768px) {
+      .client-header {
+        height: 48px;
+        padding: 0 12px;
+      }
+
+      .client-stage {
+        padding: 0;
+        background: var(--bg-surface);
+      }
+
+      #BBH-EMBED-CONTAINER {
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+
+      .client-reset-btn span.btn-label {
+        display: none;
+      }
+
+      .client-reset-btn {
+        padding: 0 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="client-shell">
+    <header class="client-header">
+      <div class="client-brand">
+        <div class="client-avatar">
+          <img src="/logo.png" alt="Logo" onerror="this.style.display='none'">
+        </div>
+        <div class="client-title-wrap">
+          <div class="client-title" id="client-bot-name">Trợ lý AI Trực Tuyến</div>
+          <div class="client-status">
+            <span class="status-dot"></span>
+            <span>Đang trực tuyến • Chat trực tiếp</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="client-reset-btn" id="btn-client-reset" title="Bắt đầu cuộc hội thoại mới">
+        <span>🔄</span>
+        <span class="btn-label">Chat mới</span>
+      </button>
+    </header>
+
+    <main class="client-stage">
+      <div id="BBH-EMBED-CONTAINER">
+        <div class="loading-overlay" id="client-loading">
+          <div class="spinner"></div>
+          <span>Đang kết nối khung chat...</span>
+        </div>
+      </div>
+
+      <div class="error-card" id="client-error-card">
+        <div style="font-size: 28px;">💬</div>
+        <h2>Chưa có mã Chatbot để kết nối</h2>
+        <p>Đường link chưa kèm mã định danh Chatbot (<code>page_id</code>). Vui lòng liên hệ người gửi để lấy lại đường link kiểm thử hợp lệ.</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const pathMatch = window.location.pathname.match(/^\/test\/([^/?#]+)/);
+      const rawPageId = (pathMatch && decodeURIComponent(pathMatch[1])) || params.get('page_id') || params.get('id') || '';
+      const pageId = String(rawPageId).trim();
+      const botName = String(params.get('name') || params.get('title') || '').trim();
+
+      const titleEl = document.getElementById('client-bot-name');
+      const container = document.getElementById('BBH-EMBED-CONTAINER');
+      const errorCard = document.getElementById('client-error-card');
+      const btnReset = document.getElementById('btn-client-reset');
+
+      if (botName) {
+        if (titleEl) titleEl.textContent = botName;
+        document.title = botName + ' — Chat Trực Tiếp';
+      }
+
+      if (!pageId) {
+        if (container) container.style.display = 'none';
+        if (errorCard) errorCard.style.display = 'flex';
+        if (btnReset) btnReset.style.display = 'none';
+        return;
+      }
+
+      function getIframe() {
+        return document.getElementById('BBH-EMBED-IFRAME') || (container && container.querySelector('iframe'));
+      }
+
+      function forceOpenChat() {
+        const iframe = getIframe();
+        if (!iframe) return;
+        try {
+          if (iframe.contentWindow) {
+            iframe.contentWindow.postMessage({ from: 'parent-app', action: 'open' }, '*');
+          }
+          window.postMessage({
+            from: 'BBH-EMBED-IFRAME',
+            is_show: true,
+            is_quick_chat: false,
+            position: 'bottom_right'
+          }, '*');
+        } catch (_) {}
+      }
+
+      function hideLoading() {
+        const ld = document.getElementById('client-loading');
+        if (ld) ld.classList.add('hidden');
+      }
+
+      function mountClientChat(isReset = false) {
+        if (!window.BBH) {
+          setTimeout(() => mountClientChat(isReset), 300);
+          return;
+        }
+        try {
+          if (isReset) {
+            const oldIframe = getIframe();
+            if (oldIframe && oldIframe.contentWindow) {
+              oldIframe.contentWindow.postMessage({
+                from: 'parent-app-preview',
+                reset_conversation: true,
+                reset_page_id: pageId
+              }, '*');
+            }
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+              const k = localStorage.key(i);
+              if (k && (k.startsWith('data_embed_chat') || k.startsWith('bbh_client_id_') || k === 'bbh_last_client_id' || k.startsWith('client_id_'))) {
+                localStorage.removeItem(k);
+              }
+            }
+          }
+
+          if (typeof window.BBH.destroy === 'function') {
+            try { window.BBH.destroy(); } catch (_) {}
+          }
+          container.innerHTML = '<div class="loading-overlay" id="client-loading"><div class="spinner"></div><span>Đang kết nối khung chat...</span></div>';
+          window.BBH.init({ page_id: pageId });
+
+          const attachAndOpen = () => {
+            const iframe = getIframe();
+            if (!iframe) return false;
+            iframe.addEventListener('load', () => {
+              hideLoading();
+              forceOpenChat();
+              setTimeout(forceOpenChat, 350);
+              setTimeout(forceOpenChat, 900);
+            }, { once: true });
+            forceOpenChat();
+            return true;
+          };
+
+          if (!attachAndOpen()) {
+            let tries = 0;
+            const t = setInterval(() => {
+              tries++;
+              if (attachAndOpen() || tries > 20) clearInterval(t);
+            }, 200);
+          }
+          setTimeout(() => { hideLoading(); forceOpenChat(); }, 1200);
+          setTimeout(forceOpenChat, 2000);
+        } catch (err) {
+          console.warn('[CLIENT-TEST] Mount error:', err);
+        }
+      }
+
+      window.addEventListener('message', (event) => {
+        if (!event || !event.data) return;
+        const d = event.data;
+        if (d.from === 'BBH-EMBED-IFRAME' || d.type === 'CLIENT_ID' || d.type === 'READY') {
+          hideLoading();
+          if (d.is_show === false) {
+            setTimeout(forceOpenChat, 80);
+          }
+        }
+      });
+
+      if (btnReset) {
+        btnReset.addEventListener('click', () => {
+          mountClientChat(true);
+        });
+      }
+
+      mountClientChat(false);
+    })();
+  </script>
+</body>
+</html>

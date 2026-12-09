@@ -8521,6 +8521,33 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
     }
 
     // ==========================================
+    // PUBLIC CLIENT-ONLY TEST SPACE (/test/:pageId & /client-test)
+    // ==========================================
+    if (pathname === '/client-test' || pathname === '/client-test.html' || pathname.startsWith('/test/')) {
+      const clientTestFile = path.join(PUBLIC_DIR, 'client-test.html');
+      if (fs.existsSync(clientTestFile)) {
+        const raw = fs.readFileSync(clientTestFile);
+        if (res._acceptGzip && raw.length > 1024) {
+          const gz = zlib.gzipSync(raw, { level: 6 });
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Encoding': 'gzip',
+            'Content-Length': gz.length,
+            'Cache-Control': 'no-cache',
+            'Vary': 'Accept-Encoding'
+          });
+          return res.end(gz);
+        }
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Length': raw.length,
+          'Cache-Control': 'no-cache'
+        });
+        return res.end(raw);
+      }
+    }
+
+    // ==========================================
     // STATIC FILE SERVER (GZIP + IN-MEMORY CACHE + SMART CACHE-CONTROL)
     // ==========================================
     let filePath = pathname === '/' ? path.join(PUBLIC_DIR, 'index.html') : path.join(PUBLIC_DIR, pathname);
