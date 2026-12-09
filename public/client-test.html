@@ -357,11 +357,13 @@
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
   <script>
     (function () {
+      const serverBot = (window.__BOT_INFO && typeof window.__BOT_INFO === 'object') ? window.__BOT_INFO : {};
       const params = new URLSearchParams(window.location.search);
-      const pathMatch = window.location.pathname.match(/^\/test\/([^/?#]+)/);
-      const rawPageId = (pathMatch && decodeURIComponent(pathMatch[1])) || params.get('page_id') || params.get('id') || '';
+      const pathMatch = window.location.pathname.match(/^\/(?:test|c)\/([^/?#]+)/);
+      const pathVal = (pathMatch && decodeURIComponent(pathMatch[1])) || '';
+      const rawPageId = serverBot.page_id || (/^\d{6,}$/.test(pathVal) ? pathVal : '') || params.get('page_id') || params.get('id') || '';
       const pageId = String(rawPageId).trim();
-      const botName = String(params.get('name') || params.get('title') || '').trim();
+      const botName = String(serverBot.name || params.get('name') || params.get('title') || '').trim();
 
       const titleEl = document.getElementById('client-bot-name');
       const container = document.getElementById('BBH-EMBED-CONTAINER');

@@ -1635,12 +1635,23 @@
     });
   }
 
+  function slugifyBotNameForUrl(name = '') {
+    return String(name || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+  }
+
   function buildClientTestUrl(pageId, botName = '') {
     const pid = String(pageId || '').trim();
     if (!pid) return '';
-    const base = `${window.location.origin}/test/${encodeURIComponent(pid)}`;
-    const cleanName = String(botName || '').trim();
-    return cleanName ? `${base}?name=${encodeURIComponent(cleanName)}` : base;
+    const slug = slugifyBotNameForUrl(botName);
+    return `${window.location.origin}/c/${slug || encodeURIComponent(pid)}`;
   }
 
   const btnCopyClientShareLink = document.getElementById('btn-copy-client-share-link');

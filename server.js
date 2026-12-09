@@ -8533,12 +8533,56 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
     }
 
     // ==========================================
-    // PUBLIC CLIENT-ONLY TEST SPACE (/test/:pageId & /client-test)
+    // PUBLIC CLIENT-ONLY TEST SPACE (/c/:slug, /test/:pageId & /client-test)
     // ==========================================
-    if (pathname === '/client-test' || pathname === '/client-test.html' || pathname.startsWith('/test/')) {
+    if (pathname === '/client-test' || pathname === '/client-test.html' || pathname.startsWith('/test/') || pathname.startsWith('/c/')) {
       const clientTestFile = path.join(PUBLIC_DIR, 'client-test.html');
       if (fs.existsSync(clientTestFile)) {
-        const raw = fs.readFileSync(clientTestFile);
+        const slugifyBot = (s) => removeAccents(String(s || ''))
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 32);
+
+        const rawKey = pathname.startsWith('/c/')
+          ? decodeURIComponent(pathname.slice(3).split('/')[0] || '').trim()
+          : (pathname.startsWith('/test/')
+            ? decodeURIComponent(pathname.slice(6).split('/')[0] || '').trim()
+            : String(parsedUrl.searchParams.get('page_id') || parsedUrl.searchParams.get('id') || '').trim());
+
+        let resolvedPageId = /^\d{6,}$/.test(rawKey) ? rawKey : '';
+        let resolvedName = String(parsedUrl.searchParams.get('name') || parsedUrl.searchParams.get('title') || '').trim();
+
+        if (rawKey) {
+          if (!cloudInitialized) await ensureCloudDBLoaded();
+          const keyLower = rawKey.toLowerCase();
+          outerFind:
+          for (const u of (db.users || [])) {
+            const list = Array.isArray(u.embed_list) ? u.embed_list : [];
+            for (const b of list) {
+              if (!b || !b.page_id) continue;
+              const bSlug = (b.slug ? String(b.slug).toLowerCase() : slugifyBot(b.name));
+              if (String(b.page_id) === rawKey || (bSlug && bSlug === keyLower)) {
+                resolvedPageId = String(b.page_id).trim();
+                if (!resolvedName && b.name) resolvedName = String(b.name).trim();
+                break outerFind;
+              }
+            }
+            if (u.page_id && String(u.page_id) === rawKey) {
+              resolvedPageId = String(u.page_id).trim();
+              break;
+            }
+          }
+        }
+
+        let htmlStr = fs.readFileSync(clientTestFile, 'utf8');
+        const safeBotJson = JSON.stringify({ page_id: resolvedPageId, name: resolvedName }).replace(/</g, '\\u003c');
+        htmlStr = htmlStr.replace('</head>', `  <script>window.__BOT_INFO = ${safeBotJson};</script>\n</head>`);
+        if (resolvedName) {
+          htmlStr = htmlStr.replace('<title>Trải Nghiệm Chatbot Trực Tiếp</title>', `<title>${resolvedName.replace(/</g, '&lt;')} — Chat Trực Tiếp</title>`);
+        }
+
+        const raw = Buffer.from(htmlStr, 'utf8');
         if (res._acceptGzip && raw.length > 1024) {
           const gz = zlib.gzipSync(raw, { level: 6 });
           res.writeHead(200, {
