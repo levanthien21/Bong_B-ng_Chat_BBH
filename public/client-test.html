@@ -364,29 +364,12 @@
         if (ld) ld.classList.add('hidden');
       }
 
-      function mountClientChat(isReset = false) {
+      function mountClientChat() {
         if (!window.BBH) {
-          setTimeout(() => mountClientChat(isReset), 300);
+          setTimeout(() => mountClientChat(), 300);
           return;
         }
         try {
-          if (isReset) {
-            const oldIframe = getIframe();
-            if (oldIframe && oldIframe.contentWindow) {
-              oldIframe.contentWindow.postMessage({
-                from: 'parent-app-preview',
-                reset_conversation: true,
-                reset_page_id: pageId
-              }, '*');
-            }
-            for (let i = localStorage.length - 1; i >= 0; i--) {
-              const k = localStorage.key(i);
-              if (k && (k.startsWith('data_embed_chat') || k.startsWith('bbh_client_id_') || k === 'bbh_last_client_id' || k.startsWith('client_id_'))) {
-                localStorage.removeItem(k);
-              }
-            }
-          }
-
           if (typeof window.BBH.destroy === 'function') {
             try { window.BBH.destroy(); } catch (_) {}
           }
@@ -434,24 +417,22 @@
       if (btnReset) {
         btnReset.addEventListener('click', () => {
           const iframe = getIframe();
-          if (iframe && iframe.contentWindow) {
-            forceOpenChat();
-            try {
-              iframe.contentWindow.postMessage({
-                type: 'AI.SEND_TEXT_FROM_WEBSITE',
-                payload: { text: '/reset' }
-              }, '*');
-              btnReset.textContent = '✓ /reset';
-              clearTimeout(btnReset._t);
-              btnReset._t = setTimeout(() => { btnReset.textContent = '/reset'; }, 1200);
-            } catch (_) {}
-          } else {
-            mountClientChat(true);
-          }
+          if (!iframe || !iframe.contentWindow) return;
+          // Strictly send "/reset" inside the SAME conversation — NEVER create a new chat or clear client_id!
+          forceOpenChat();
+          try {
+            iframe.contentWindow.postMessage({
+              type: 'AI.SEND_TEXT_FROM_WEBSITE',
+              payload: { text: '/reset' }
+            }, '*');
+            btnReset.textContent = '✓ /reset';
+            clearTimeout(btnReset._t);
+            btnReset._t = setTimeout(() => { btnReset.textContent = '/reset'; }, 1200);
+          } catch (_) {}
         });
       }
 
-      mountClientChat(false);
+      mountClientChat();
     })();
   </script>
 </body>
