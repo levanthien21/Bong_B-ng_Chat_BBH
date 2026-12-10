@@ -1607,15 +1607,24 @@
     const bot = (state.user.embed_list || []).find(b => b.id === botId);
     if (!bot) return;
 
+    if (el.modalManageEmbeds) {
+      el.modalManageEmbeds.classList.add('open');
+      el.body.classList.add('modal-open');
+    }
+    if (el.embedModalTabs) {
+      el.embedModalTabs.querySelectorAll('.seg-btn').forEach(btn => btn.classList.remove('active'));
+    }
+
     if (el.viewListEmbeds) el.viewListEmbeds.style.display = 'none';
     if (el.viewAddEmbed) el.viewAddEmbed.style.display = 'none';
     if (el.viewEditEmbed) el.viewEditEmbed.style.display = 'block';
 
     if (el.editEmbedId) el.editEmbedId.value = bot.id;
-    if (el.editEmbedName) el.editEmbedName.value = bot.name || '';
+    if (el.editEmbedName) {
+      el.editEmbedName.value = bot.name || '';
+      el.editEmbedName.focus();
+    }
     if (el.editEmbedCode) el.editEmbedCode.value = bot.embed_code || bot.page_id || '';
-
-    openManageEmbedsModal();
   }
 
   function openEditForActiveBot() {
