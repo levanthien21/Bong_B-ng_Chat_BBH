@@ -1869,6 +1869,9 @@
     ensureDesktopEmbedIframe();
 
     if (data.from === 'BBH-EMBED-IFRAME') {
+      if (el.body) {
+        el.body.classList.toggle('media-preview-open', Boolean(data.media_url));
+      }
       if (typeof data.is_show === 'boolean') {
         state.chatIsOpen = data.is_show;
         el.body.classList.toggle('chat-is-open', data.is_show);

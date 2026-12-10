@@ -256,6 +256,18 @@ body.modal-open #BBH-EMBED-CONTAINER {
   filter: blur(3px);
 }
 
+body.media-preview-open #BBH-EMBED-CONTAINER {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  transform: none !important;
+  z-index: 99999 !important;
+}
+
 /* ==========================================================================
    APP SHELL & TOP NAVIGATION HEADER
    ========================================================================== */

@@ -222,6 +222,18 @@
       border-radius: 0 !important;
     }
 
+    /* When viewing an image inside chat (media_url), allow fullscreen lightbox without clipping */
+    body.media-preview-open #BBH-EMBED-CONTAINER {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      border-radius: 0 !important;
+      z-index: 99999 !important;
+    }
+
     .loading-overlay {
       position: absolute;
       inset: 0;
@@ -386,6 +398,8 @@
         return document.getElementById('BBH-EMBED-IFRAME') || (container && container.querySelector('iframe'));
       }
 
+      let hasInitialOpened = false;
+
       function forceOpenChat() {
         const iframe = getIframe();
         if (!iframe) return;
@@ -400,6 +414,11 @@
             position: 'bottom_right'
           }, '*');
         } catch (_) {}
+      }
+
+      function initialOpenOnce() {
+        if (hasInitialOpened) return;
+        forceOpenChat();
       }
 
       function hideLoading() {
@@ -424,11 +443,11 @@
             if (!iframe) return false;
             iframe.addEventListener('load', () => {
               hideLoading();
-              forceOpenChat();
-              setTimeout(forceOpenChat, 350);
-              setTimeout(forceOpenChat, 900);
+              initialOpenOnce();
+              setTimeout(initialOpenOnce, 350);
+              setTimeout(initialOpenOnce, 900);
             }, { once: true });
-            forceOpenChat();
+            initialOpenOnce();
             return true;
           };
 
@@ -439,8 +458,7 @@
               if (attachAndOpen() || tries > 20) clearInterval(t);
             }, 200);
           }
-          setTimeout(() => { hideLoading(); forceOpenChat(); }, 1200);
-          setTimeout(forceOpenChat, 2000);
+          setTimeout(() => { hideLoading(); initialOpenOnce(); }, 1200);
         } catch (err) {
           console.warn('[CLIENT-TEST] Mount error:', err);
         }
@@ -449,11 +467,19 @@
       window.addEventListener('message', (event) => {
         if (!event || !event.data) return;
         const d = event.data;
-        if (d.from === 'BBH-EMBED-IFRAME' || d.type === 'CLIENT_ID' || d.type === 'READY') {
+        if (d.from === 'BBH-EMBED-IFRAME') {
           hideLoading();
-          if (d.is_show === false) {
-            setTimeout(forceOpenChat, 80);
+          if (d.is_show === true) {
+            hasInitialOpened = true;
           }
+          // Toggle fullscreen container ONLY for image/media lightbox — NEVER re-trigger action:'open' after load!
+          if (d.media_url) {
+            document.body.classList.add('media-preview-open');
+          } else {
+            document.body.classList.remove('media-preview-open');
+          }
+        } else if (d.type === 'CLIENT_ID' || d.type === 'READY') {
+          hideLoading();
         }
       });
 
