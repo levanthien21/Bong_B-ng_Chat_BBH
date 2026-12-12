@@ -1659,8 +1659,9 @@
   function buildClientTestUrl(pageId, botName = '') {
     const pid = String(pageId || '').trim();
     if (!pid) return '';
-    const slug = slugifyBotNameForUrl(botName);
-    return `${window.location.origin}/c/${slug || encodeURIComponent(pid)}`;
+    const slug = slugifyBotNameForUrl(botName).slice(0, 24);
+    const shortKey = slug ? `${slug}-${encodeURIComponent(pid)}` : encodeURIComponent(pid);
+    return `${window.location.origin}/c/${shortKey}`;
   }
 
   const btnCopyClientShareLink = document.getElementById('btn-copy-client-share-link');

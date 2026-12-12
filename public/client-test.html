@@ -373,9 +373,11 @@
       const params = new URLSearchParams(window.location.search);
       const pathMatch = window.location.pathname.match(/^\/(?:test|c)\/([^/?#]+)/);
       const pathVal = (pathMatch && decodeURIComponent(pathMatch[1])) || '';
-      const rawPageId = serverBot.page_id || (/^\d{6,}$/.test(pathVal) ? pathVal : '') || params.get('page_id') || params.get('id') || '';
+      const trailingIdMatch = pathVal.match(/(?:^|-)(\d{6,})$/);
+      const rawPageId = serverBot.page_id || (trailingIdMatch ? trailingIdMatch[1] : '') || params.get('page_id') || params.get('id') || '';
       const pageId = String(rawPageId).trim();
-      const botName = String(serverBot.name || params.get('name') || params.get('title') || '').trim();
+      const fallbackSlugName = trailingIdMatch ? pathVal.slice(0, pathVal.length - trailingIdMatch[0].length).replace(/-/g, ' ').trim() : '';
+      const botName = String(serverBot.name || params.get('name') || params.get('title') || fallbackSlugName || '').trim();
 
       const titleEl = document.getElementById('client-bot-name');
       const container = document.getElementById('BBH-EMBED-CONTAINER');
@@ -388,7 +390,7 @@
       }
 
       if (!pageId) {
-        if (container) container.style.display = 'none';
+        if (container) container.style.setProperty('display', 'none', 'important');
         if (errorCard) errorCard.style.display = 'flex';
         if (btnReset) btnReset.style.display = 'none';
         return;

@@ -8550,27 +8550,50 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
             ? decodeURIComponent(pathname.slice(6).split('/')[0] || '').trim()
             : String(parsedUrl.searchParams.get('page_id') || parsedUrl.searchParams.get('id') || '').trim());
 
-        let resolvedPageId = /^\d{6,}$/.test(rawKey) ? rawKey : '';
+        // Stateless extraction: supports "/c/ten-bot-053009833039840", "/c/053009833039840", and "/c/ten-bot"
+        const trailingIdMatch = rawKey.match(/(?:^|-)(\d{6,})$/);
+        let resolvedPageId = trailingIdMatch ? trailingIdMatch[1] : '';
         let resolvedName = String(parsedUrl.searchParams.get('name') || parsedUrl.searchParams.get('title') || '').trim();
 
-        if (rawKey) {
-          if (!cloudInitialized) await ensureCloudDBLoaded();
+        const lookupBotInDb = () => {
           const keyLower = rawKey.toLowerCase();
-          outerFind:
+          const slugOnly = trailingIdMatch ? rawKey.slice(0, rawKey.length - trailingIdMatch[0].length).toLowerCase() : keyLower;
           for (const u of (db.users || [])) {
             const list = Array.isArray(u.embed_list) ? u.embed_list : [];
             for (const b of list) {
               if (!b || !b.page_id) continue;
               const bSlug = (b.slug ? String(b.slug).toLowerCase() : slugifyBot(b.name));
-              if (String(b.page_id) === rawKey || (bSlug && bSlug === keyLower)) {
+              if (
+                (resolvedPageId && String(b.page_id) === resolvedPageId) ||
+                String(b.page_id) === rawKey ||
+                (bSlug && (bSlug === keyLower || (slugOnly && bSlug === slugOnly)))
+              ) {
                 resolvedPageId = String(b.page_id).trim();
                 if (!resolvedName && b.name) resolvedName = String(b.name).trim();
-                break outerFind;
+                return true;
               }
             }
-            if (u.page_id && String(u.page_id) === rawKey) {
+            if (u.page_id && (String(u.page_id) === rawKey || (resolvedPageId && String(u.page_id) === resolvedPageId))) {
               resolvedPageId = String(u.page_id).trim();
-              break;
+              return true;
+            }
+          }
+          return false;
+        };
+
+        if (rawKey) {
+          if (!cloudInitialized) await ensureCloudDBLoaded();
+          let found = lookupBotInDb();
+          // If still missing page_id on a slug-only link, force a fresh Cloud DB check once
+          if (!found && !resolvedPageId) {
+            await ensureCloudDBLoaded(true);
+            lookupBotInDb();
+          }
+          // Clean readable fallback title from slug if DB had no Vietnamese name
+          if (!resolvedName && trailingIdMatch) {
+            const slugPart = rawKey.slice(0, rawKey.length - trailingIdMatch[0].length).replace(/-/g, ' ').trim();
+            if (slugPart) {
+              resolvedName = slugPart.replace(/\b\w/g, c => c.toUpperCase());
             }
           }
         }
