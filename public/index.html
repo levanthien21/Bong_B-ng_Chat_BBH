@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=5.7">
+  <link rel="stylesheet" href="/styles.css?v=5.8">
   <!-- SheetJS (deferred so it never blocks initial page render) -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -804,6 +804,9 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
             </div>
           </div>
           <div class="embed-bar-right" style="gap: 4px;">
+            <button type="button" class="emil-header-btn" id="btn-toggle-pancake-translator" title="Bật/tắt khung dịch song ngữ kiểu Pancake (dịch tiếng Thái/ngoại ngữ sang tiếng Việt ngay dưới mỗi tin nhắn & dịch tiếng Việt sang tiếng Thái để gửi test)" style="height: 27px; padding: 0 9px; font-size: 11px; color: #2563EB; border-color: rgba(37, 99, 235, 0.42); background: rgba(37, 99, 235, 0.08); font-weight: 700;">
+              <span>🌐 Dịch Thái ↔ Việt</span>
+            </button>
             <button type="button" class="emil-header-btn" id="btn-copy-client-share-link" title="Sao chép đường link không gian chat riêng gửi khách hàng test (chỉ có khung chat, dùng mượt trên ĐT & máy tính)" style="height: 27px; padding: 0 9px; font-size: 11px; color: var(--teal); border-color: rgba(13, 148, 136, 0.45); background: rgba(13, 148, 136, 0.08); font-weight: 700;">
               <span>🔗 Link gửi khách</span>
             </button>
@@ -819,9 +822,62 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
           </div>
         </div>
 
-        <div class="stage-canvas-area">
+        <div class="stage-canvas-area" id="stage-canvas-area">
           <!-- BONG BÓNG CHAT NHÚNG TẠI TRUNG TÂM — 100% SẠCH SẼ, KHÔNG VĂN BẢN GÂY NHIỄU -->
           <div id="BBH-EMBED-CONTAINER"></div>
+
+          <!-- PANCAKE-STYLE BILINGUAL LIVE CHAT & TRANSLATOR (TH <-> VI) -->
+          <section class="pancake-translator-panel" id="pancake-translator-panel" aria-label="Khung dịch song ngữ kiểu Pancake">
+            <div class="pk-header">
+              <div class="pk-header-left">
+                <span class="pk-header-title">🌐 Dịch Song Ngữ</span>
+                <span class="pk-live-pill" id="pk-live-status">
+                  <span class="pk-live-dot"></span>
+                  <span id="pk-live-status-text">Live</span>
+                </span>
+              </div>
+              <div class="pk-header-actions">
+                <select class="pk-lang-select" id="pk-lang-select" title="Chọn ngôn ngữ AI đang tư vấn">
+                  <option value="th" selected>🇹🇭 Thái ↔ 🇻🇳 Việt</option>
+                  <option value="en">🇺🇸 Anh ↔ 🇻🇳 Việt</option>
+                  <option value="zh-CN">🇨🇳 Trung ↔ 🇻🇳 Việt</option>
+                  <option value="ko">🇰🇷 Hàn ↔ 🇻🇳 Việt</option>
+                  <option value="ja">🇯🇵 Nhật ↔ 🇻🇳 Việt</option>
+                  <option value="km">🇰🇭 Khmer ↔ 🇻🇳 Việt</option>
+                  <option value="lo">🇱🇦 Lào ↔ 🇻🇳 Việt</option>
+                  <option value="id">🇮🇩 Indo ↔ 🇻🇳 Việt</option>
+                </select>
+                <button type="button" class="pk-icon-btn" id="btn-pk-layout-mode" title="Chuyển chế độ Tập trung / Song song với khung chat gốc">◫</button>
+                <button type="button" class="pk-icon-btn" id="btn-pk-sync-now" title="Quét & dịch tin nhắn mới ngay">🔄</button>
+                <button type="button" class="pk-icon-btn" id="btn-pk-close" title="Đóng khung dịch song ngữ">✕</button>
+              </div>
+            </div>
+
+            <div class="pk-feed" id="pk-messages-feed">
+              <div class="pk-empty-state">
+                <div style="font-size: 24px; margin-bottom: 6px;">🌐</div>
+                <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Khung Dịch Song Ngữ Kiểu Pancake</div>
+                <div>Mọi tin nhắn trong bong bóng chat sẽ tự động đồng bộ và <b>hiển thị bản dịch tiếng Việt ngay bên dưới từng tin nhắn</b>. Bạn cũng có thể gõ tiếng Việt ở ô dưới để tự dịch sang tiếng Thái và gửi thẳng vào chat!</div>
+              </div>
+            </div>
+
+            <div class="pk-composer">
+              <div class="pk-preview-box" id="pk-preview-box"></div>
+              <div class="pk-composer-row">
+                <textarea class="pk-composer-input" id="pk-composer-input" rows="1" placeholder="Nhập tiếng Việt → nhấn Enter để tự dịch sang tiếng Thái & gửi..."></textarea>
+              </div>
+              <div class="pk-composer-actions">
+                <div style="display: flex; gap: 4px; align-items: center;">
+                  <button type="button" class="pk-sub-btn" id="btn-pk-send-reset" title="Gửi lệnh /reset vào khung chat">🔄 /reset</button>
+                  <button type="button" class="pk-sub-btn" id="btn-pk-preview-trans" title="Xem trước bản dịch tiếng Thái trước khi gửi">👁️ Xem dịch</button>
+                  <button type="button" class="pk-sub-btn" id="btn-pk-send-raw" title="Gửi nguyên văn không dịch">Gửi gốc</button>
+                </div>
+                <button type="button" class="pk-send-btn" id="btn-pk-translate-send" title="Tự động dịch sang ngôn ngữ đích và gửi vào khung chat">
+                  <span>🌐 Dịch &amp; Gửi</span>
+                </button>
+              </div>
+            </div>
+          </section>
 
           <!-- SETUP EMBED CARD (Chỉ hiện khi tài khoản chưa có mã nhúng / Page ID) -->
           <div class="embed-setup-card" id="embed-setup-card" style="display: none;">
@@ -2103,6 +2159,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=8.1"></script>
+  <script src="/app.js?v=8.2"></script>
 </body>
 </html>

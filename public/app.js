@@ -11756,4 +11756,412 @@
   // Initial sync for File 3 & QA UI
   updateQaContextReadiness();
 
+  // =========================================================================
+  // PANCAKE-STYLE BILINGUAL LIVE CHAT & TRANSLATOR (TH <-> VI, MULTI-LANG)
+  // =========================================================================
+  (function initPancakeTranslator() {
+    const btnToggle = document.getElementById('btn-toggle-pancake-translator');
+    const stageCanvas = document.getElementById('stage-canvas-area');
+    const panel = document.getElementById('pancake-translator-panel');
+    const feedEl = document.getElementById('pk-messages-feed');
+    const langSelect = document.getElementById('pk-lang-select');
+    const btnLayout = document.getElementById('btn-pk-layout-mode');
+    const btnSyncNow = document.getElementById('btn-pk-sync-now');
+    const btnClose = document.getElementById('btn-pk-close');
+    const statusText = document.getElementById('pk-live-status-text');
+    const composerInput = document.getElementById('pk-composer-input');
+    const previewBox = document.getElementById('pk-preview-box');
+    const btnSendReset = document.getElementById('btn-pk-send-reset');
+    const btnPreviewTrans = document.getElementById('btn-pk-preview-trans');
+    const btnSendRaw = document.getElementById('btn-pk-send-raw');
+    const btnTranslateSend = document.getElementById('btn-pk-translate-send');
+
+    if (!btnToggle || !stageCanvas || !panel || !feedEl) return;
+
+    const LANG_LABELS = {
+      th: 'tiếng Thái',
+      en: 'tiếng Anh',
+      'zh-CN': 'tiếng Trung',
+      ko: 'tiếng Hàn',
+      ja: 'tiếng Nhật',
+      km: 'tiếng Khmer',
+      lo: 'tiếng Lào',
+      id: 'tiếng Indo'
+    };
+
+    const pkTransCache = new Map();
+    const pkState = {
+      isOpen: false,
+      layoutMode: window.innerWidth >= 1460 ? 'split' : 'focus',
+      targetLang: localStorage.getItem('bbh_pk_lang') || 'th',
+      messages: [],
+      pollTimer: null,
+      isSyncing: false,
+      lastRenderHash: ''
+    };
+
+    if (langSelect) {
+      langSelect.value = pkState.targetLang;
+    }
+
+    function updatePlaceholder() {
+      const langName = LANG_LABELS[pkState.targetLang] || 'ngoại ngữ';
+      if (composerInput) {
+        composerInput.placeholder = `Nhập tiếng Việt → nhấn Enter để tự dịch sang ${langName} & gửi...`;
+      }
+    }
+    updatePlaceholder();
+
+    function applyLayoutClass() {
+      stageCanvas.classList.toggle('pk-open', pkState.isOpen);
+      stageCanvas.classList.toggle('pk-mode-split', pkState.isOpen && pkState.layoutMode === 'split');
+      stageCanvas.classList.toggle('pk-mode-focus', pkState.isOpen && pkState.layoutMode === 'focus');
+      btnToggle.classList.toggle('pk-active', pkState.isOpen);
+      if (btnLayout) {
+        btnLayout.textContent = pkState.layoutMode === 'split' ? '💬' : '◫';
+        btnLayout.title = pkState.layoutMode === 'split'
+          ? 'Đang xem Song song — bấm để chuyển sang chế độ Tập trung (gọn cho màn hình nhỏ)'
+          : 'Đang xem Tập trung — bấm để hiện Song song cùng khung chat gốc';
+      }
+    }
+
+    function formatMsgTime(ts) {
+      if (!ts) return '';
+      try {
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function shouldSkipTranslate(text) {
+      const t = String(text || '').trim();
+      if (!t || t === '/reset') return true;
+      if (/^[\d\s.,!?+\-*/:;()\[\]{}@#$%^&=_~]+$/.test(t)) return true;
+      return false;
+    }
+
+    function renderMessages(forceScroll = false) {
+      const msgs = pkState.messages;
+      if (!msgs || msgs.length === 0) {
+        const pageId = state.user?.page_id || state.config?.page_id || '';
+        const cid = getActiveBbhClientId(pageId);
+        if (!pageId || !cid) {
+          feedEl.innerHTML = `
+            <div class="pk-empty-state">
+              <div style="font-size: 24px; margin-bottom: 6px;">💬</div>
+              <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Chờ nhận diện phiên chat</div>
+              <div>Hãy gửi 1 tin nhắn đầu tiên (hoặc nhập tiếng Việt ngay ở ô bên dưới rồi bấm <b>🌐 Dịch &amp; Gửi</b>) để khung dịch bắt đầu đồng bộ tin nhắn song ngữ tự động.</div>
+            </div>`;
+        } else {
+          feedEl.innerHTML = `
+            <div class="pk-empty-state">
+              <div style="font-size: 24px; margin-bottom: 6px;">🌐</div>
+              <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Đã kết nối khung chat</div>
+              <div>Chưa có tin nhắn nào trong phiên hiện tại. Gõ tiếng Việt ở ô bên dưới để tự dịch sang <b>${escapeHtml(LANG_LABELS[pkState.targetLang] || 'tiếng Thái')}</b> và test AI ngay!</div>
+            </div>`;
+        }
+        return;
+      }
+
+      const wasNearBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 85;
+      const htmlParts = [];
+
+      for (const m of msgs) {
+        const isClient = m.role === 'client';
+        const rawText = String(m.text || '').trim();
+        if (!rawText) continue;
+        const timeStr = formatMsgTime(m.timestamp || m.ts);
+        const cacheKey = `vi::${rawText}`;
+        const translated = pkTransCache.get(cacheKey);
+        const skip = shouldSkipTranslate(rawText);
+
+        let transHtml = '';
+        if (!skip) {
+          if (translated && translated.trim() && translated.trim().toLowerCase() !== rawText.toLowerCase()) {
+            transHtml = `
+              <div class="pk-trans-block">
+                <span class="pk-trans-tag">VI</span>
+                <span class="pk-trans-text">${escapeHtml(translated)}</span>
+              </div>`;
+          } else if (translated === undefined) {
+            transHtml = `
+              <div class="pk-trans-block">
+                <span class="pk-trans-tag">VI</span>
+                <span class="pk-trans-text pk-trans-loading">Đang dịch sang tiếng Việt...</span>
+              </div>`;
+          }
+        }
+
+        htmlParts.push(`
+          <div class="pk-msg-row ${isClient ? 'client' : 'bot'}">
+            <div class="pk-msg-sender">
+              <span>${isClient ? '👤 Bạn (Khách)' : '🤖 AI Tư Vấn'}</span>
+              ${timeStr ? `<span style="font-weight: 500; opacity: 0.75;">${timeStr}</span>` : ''}
+            </div>
+            <div class="pk-bubble">
+              <div class="pk-orig-text">${escapeHtml(rawText)}</div>
+              ${transHtml}
+            </div>
+          </div>`);
+      }
+
+      const nextHtml = htmlParts.join('');
+      if (nextHtml !== pkState.lastRenderHash) {
+        pkState.lastRenderHash = nextHtml;
+        feedEl.innerHTML = nextHtml;
+        if (forceScroll || wasNearBottom) {
+          feedEl.scrollTop = feedEl.scrollHeight;
+        }
+      }
+    }
+
+    async function translateBatchToVi(texts) {
+      const uniqueMissing = [];
+      const seen = new Set();
+      for (const raw of texts) {
+        const t = String(raw || '').trim();
+        if (!t || shouldSkipTranslate(t)) continue;
+        const key = `vi::${t}`;
+        if (!pkTransCache.has(key) && !seen.has(t)) {
+          seen.add(t);
+          uniqueMissing.push(t);
+        }
+      }
+      if (uniqueMissing.length === 0) return false;
+
+      // Batch in chunks of 25
+      for (let i = 0; i < uniqueMissing.length; i += 25) {
+        const chunk = uniqueMissing.slice(i, i + 25);
+        try {
+          const resp = await api('/api/translate', 'POST', {
+            texts: chunk,
+            from: 'auto',
+            to: 'vi'
+          });
+          if (resp && resp.ok && Array.isArray(resp.results)) {
+            chunk.forEach((orig, idx) => {
+              const r = resp.results[idx];
+              const tr = r && r.translated ? String(r.translated).trim() : '';
+              pkTransCache.set(`vi::${orig}`, tr || orig);
+            });
+          }
+        } catch (err) {
+          console.warn('[PANCAKE_TRANSLATE] Batch error:', err.message);
+        }
+      }
+      return true;
+    }
+
+    async function pkSyncMessages(forceScroll = false) {
+      if (!pkState.isOpen || pkState.isSyncing) return;
+      const pageId = state.user?.page_id || state.config?.page_id || '';
+      const cid = getActiveBbhClientId(pageId);
+      if (!pageId || !cid) {
+        if (statusText) statusText.textContent = 'Chờ chat';
+        pkState.messages = [];
+        renderMessages(false);
+        return;
+      }
+
+      pkState.isSyncing = true;
+      try {
+        const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=60`, 'GET');
+        if (res && res.ok && Array.isArray(res.messages)) {
+          const prevLen = pkState.messages.length;
+          const cleanMsgs = res.messages.filter((m) => m && String(m.text || '').trim());
+          pkState.messages = cleanMsgs;
+          if (statusText) statusText.textContent = `${cleanMsgs.length} tin`;
+          renderMessages(forceScroll || cleanMsgs.length > prevLen);
+
+          const hadNewTranslations = await translateBatchToVi(cleanMsgs.map((m) => m.text));
+          if (hadNewTranslations) {
+            renderMessages(forceScroll || cleanMsgs.length > prevLen);
+          }
+        }
+      } catch (err) {
+        if (statusText) statusText.textContent = 'Tạm gián đoạn';
+      } finally {
+        pkState.isSyncing = false;
+      }
+    }
+
+    function startPolling() {
+      stopPolling();
+      pkState.pollTimer = setInterval(() => {
+        if (pkState.isOpen && !document.hidden) {
+          pkSyncMessages(false);
+        }
+      }, 2600);
+    }
+
+    function stopPolling() {
+      if (pkState.pollTimer) {
+        clearInterval(pkState.pollTimer);
+        pkState.pollTimer = null;
+      }
+    }
+
+    function setOpen(nextOpen) {
+      pkState.isOpen = Boolean(nextOpen);
+      applyLayoutClass();
+      if (pkState.isOpen) {
+        if (!state.chatIsOpen) toggleChatbox(true);
+        pkState.lastRenderHash = '';
+        pkSyncMessages(true);
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    }
+
+    function sendTextIntoBbhChat(text) {
+      const iframe = getBbhIframe();
+      if (!iframe || !iframe.contentWindow) {
+        showToast('Khung chat chưa sẵn sàng. Hãy đợi vài giây rồi thử lại.', 'error');
+        return false;
+      }
+      if (!state.chatIsOpen) toggleChatbox(true);
+      iframe.contentWindow.postMessage({
+        type: 'AI.SEND_TEXT_FROM_WEBSITE',
+        payload: { text }
+      }, '*');
+      return true;
+    }
+
+    async function handleTranslateAndSend(rawOnly = false) {
+      if (!composerInput) return;
+      const viText = composerInput.value.trim();
+      if (!viText) return;
+
+      if (rawOnly || viText === '/reset') {
+        if (sendTextIntoBbhChat(viText)) {
+          composerInput.value = '';
+          if (previewBox) {
+            previewBox.classList.remove('visible');
+            previewBox.innerHTML = '';
+          }
+          setTimeout(() => pkSyncMessages(true), 700);
+          setTimeout(() => pkSyncMessages(true), 2400);
+        }
+        return;
+      }
+
+      if (btnTranslateSend) btnTranslateSend.disabled = true;
+      try {
+        const resp = await api('/api/translate', 'POST', {
+          text: viText,
+          from: 'vi',
+          to: pkState.targetLang
+        });
+        const targetText = (resp && resp.ok && resp.translated) ? resp.translated.trim() : '';
+        if (!targetText) {
+          throw new Error(resp?.error || 'Không dịch được tin nhắn');
+        }
+
+        // Pre-cache exact Vietnamese meaning for instant Pancake display
+        pkTransCache.set(`vi::${targetText}`, viText);
+
+        if (sendTextIntoBbhChat(targetText)) {
+          composerInput.value = '';
+          if (previewBox) {
+            previewBox.classList.remove('visible');
+            previewBox.innerHTML = '';
+          }
+          setTimeout(() => pkSyncMessages(true), 750);
+          setTimeout(() => pkSyncMessages(true), 2500);
+          setTimeout(() => pkSyncMessages(true), 5000);
+        }
+      } catch (err) {
+        showToast('Lỗi dịch tin nhắn: ' + err.message, 'error');
+      } finally {
+        if (btnTranslateSend) btnTranslateSend.disabled = false;
+      }
+    }
+
+    async function handlePreviewTranslate() {
+      if (!composerInput || !previewBox) return;
+      const viText = composerInput.value.trim();
+      if (!viText) {
+        previewBox.classList.remove('visible');
+        previewBox.innerHTML = '';
+        return;
+      }
+      previewBox.classList.add('visible');
+      previewBox.innerHTML = `<span style="color:var(--text-muted);font-style:italic;">Đang dịch sang ${escapeHtml(LANG_LABELS[pkState.targetLang] || 'tiếng Thái')}...</span>`;
+      try {
+        const resp = await api('/api/translate', 'POST', {
+          text: viText,
+          from: 'vi',
+          to: pkState.targetLang
+        });
+        const targetText = (resp && resp.ok && resp.translated) ? resp.translated.trim() : '';
+        if (targetText) {
+          previewBox.innerHTML = `<div style="font-size:10px;font-weight:700;color:#2563EB;margin-bottom:2px;">🌐 Bản dịch (${escapeHtml(LANG_LABELS[pkState.targetLang] || pkState.targetLang)}):</div><div>${escapeHtml(targetText)}</div>`;
+        } else {
+          previewBox.innerHTML = `<span style="color:var(--danger);">Không dịch được, vui lòng thử lại.</span>`;
+        }
+      } catch (err) {
+        previewBox.innerHTML = `<span style="color:var(--danger);">Lỗi dịch: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    btnToggle.addEventListener('click', () => setOpen(!pkState.isOpen));
+    if (btnClose) btnClose.addEventListener('click', () => setOpen(false));
+    if (btnSyncNow) {
+      btnSyncNow.addEventListener('click', () => {
+        pkState.lastRenderHash = '';
+        pkSyncMessages(true);
+      });
+    }
+    if (btnLayout) {
+      btnLayout.addEventListener('click', () => {
+        pkState.layoutMode = pkState.layoutMode === 'split' ? 'focus' : 'split';
+        applyLayoutClass();
+      });
+    }
+    if (langSelect) {
+      langSelect.addEventListener('change', () => {
+        pkState.targetLang = langSelect.value || 'th';
+        localStorage.setItem('bbh_pk_lang', pkState.targetLang);
+        updatePlaceholder();
+        if (previewBox && previewBox.classList.contains('visible')) {
+          handlePreviewTranslate();
+        }
+      });
+    }
+    if (btnTranslateSend) btnTranslateSend.addEventListener('click', () => handleTranslateAndSend(false));
+    if (btnSendRaw) btnSendRaw.addEventListener('click', () => handleTranslateAndSend(true));
+    if (btnPreviewTrans) btnPreviewTrans.addEventListener('click', handlePreviewTranslate);
+    if (btnSendReset) {
+      btnSendReset.addEventListener('click', () => {
+        sendResetCommand(false);
+        setTimeout(() => pkSyncMessages(true), 900);
+        setTimeout(() => pkSyncMessages(true), 2800);
+      });
+    }
+    if (composerInput) {
+      composerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleTranslateAndSend(false);
+        }
+      });
+    }
+
+    // Auto-refresh when switching active chatbot
+    const embedSelect = document.getElementById('stage-embed-select');
+    if (embedSelect) {
+      embedSelect.addEventListener('change', () => {
+        if (pkState.isOpen) {
+          pkState.messages = [];
+          pkState.lastRenderHash = '';
+          setTimeout(() => pkSyncMessages(true), 1200);
+        }
+      });
+    }
+  })();
+
 })();
