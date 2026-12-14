@@ -11790,6 +11790,7 @@
     };
 
     const pkTransCache = new Map();
+    const pkFailCooldown = new Map();
     const pkState = {
       isOpen: false,
       layoutMode: window.innerWidth >= 1460 ? 'split' : 'focus',
@@ -11843,6 +11844,74 @@
       return false;
     }
 
+    function isLikelyVietnamese(text) {
+      const t = String(text || '').trim();
+      if (!t) return false;
+      const hasForeignScript = /[\u0E00-\u0E7F\u3040-\u30FF\uAC00-\uD7AF\u4E00-\u9FFF\u1780-\u17FF\u0E80-\u0EFF]/.test(t);
+      if (hasForeignScript) return false;
+      return /[ăâđêôơưĂÂĐÊÔƠƯáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/.test(t);
+    }
+
+    async function fetchDirectBrowserTranslate(text, fromLang, toLang) {
+      const clipped = String(text || '').trim().slice(0, 3500);
+      if (!clipped) return null;
+
+      // Engine 1: Google Translate gtx directly from browser (uses user residential IP, CORS *)
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(fromLang)}&tl=${encodeURIComponent(toLang)}&dt=t&q=${encodeURIComponent(clipped)}`;
+        const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+        if (timer) clearTimeout(timer);
+        if (resp.ok) {
+          const parsed = await resp.json();
+          if (Array.isArray(parsed?.[0])) {
+            const tr = parsed[0].map((seg) => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('').trim();
+            if (tr) return { translated: tr, detected: typeof parsed?.[2] === 'string' ? parsed[2] : fromLang };
+          }
+        }
+      } catch (e) {}
+
+      // Engine 2: Google Chrome extension translate endpoint directly from browser (CORS *)
+      try {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+        const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(fromLang)}&tl=${encodeURIComponent(toLang)}&q=${encodeURIComponent(clipped)}`;
+        const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+        if (timer) clearTimeout(timer);
+        if (resp.ok) {
+          const parsed = await resp.json();
+          if (Array.isArray(parsed)) {
+            const first = parsed[0];
+            if (Array.isArray(first) && first[0]) {
+              return { translated: String(first[0]).trim(), detected: typeof first[1] === 'string' ? first[1] : fromLang };
+            }
+            if (typeof first === 'string' && first.trim()) {
+              return { translated: first.trim(), detected: fromLang };
+            }
+          }
+        }
+      } catch (e) {}
+
+      return null;
+    }
+
+    async function smartTranslateText(text, fromLang, toLang) {
+      const direct = await fetchDirectBrowserTranslate(text, fromLang, toLang);
+      if (direct && direct.translated) return direct;
+
+      // Engine 3: Server multi-engine fallback (gtx / clients5 / MyMemory)
+      const resp = await api('/api/translate', 'POST', {
+        text,
+        from: fromLang,
+        to: toLang
+      });
+      if (resp && resp.ok && resp.translated) {
+        return { translated: String(resp.translated).trim(), detected: resp.detected || fromLang };
+      }
+      throw new Error(resp?.error || 'Không dịch được nội dung');
+    }
+
     function renderMessages(forceScroll = false) {
       const msgs = pkState.messages;
       if (!msgs || msgs.length === 0) {
@@ -11876,7 +11945,7 @@
         const timeStr = formatMsgTime(m.timestamp || m.ts);
         const cacheKey = `vi::${rawText}`;
         const translated = pkTransCache.get(cacheKey);
-        const skip = shouldSkipTranslate(rawText);
+        const skip = shouldSkipTranslate(rawText) || isLikelyVietnamese(rawText);
 
         let transHtml = '';
         if (!skip) {
@@ -11887,10 +11956,11 @@
                 <span class="pk-trans-text">${escapeHtml(translated)}</span>
               </div>`;
           } else if (translated === undefined) {
+            const failedPreviously = pkFailCooldown.has(cacheKey);
             transHtml = `
               <div class="pk-trans-block">
-                <span class="pk-trans-tag">VI</span>
-                <span class="pk-trans-text pk-trans-loading">Đang dịch sang tiếng Việt...</span>
+                <span class="pk-trans-tag">${failedPreviously ? '!' : 'VI'}</span>
+                <span class="pk-trans-text pk-trans-loading">${failedPreviously ? 'Tạm chưa dịch được — bấm ↻ ở góc trên để thử lại' : 'Đang dịch sang tiếng Việt...'}</span>
               </div>`;
           }
         }
@@ -11918,23 +11988,43 @@
       }
     }
 
-    async function translateBatchToVi(texts) {
+    async function translateBatchToVi(texts, ignoreCooldown = false) {
+      const now = Date.now();
       const uniqueMissing = [];
       const seen = new Set();
       for (const raw of texts) {
         const t = String(raw || '').trim();
-        if (!t || shouldSkipTranslate(t)) continue;
+        if (!t || shouldSkipTranslate(t) || isLikelyVietnamese(t)) continue;
         const key = `vi::${t}`;
-        if (!pkTransCache.has(key) && !seen.has(t)) {
+        const cooldownUntil = pkFailCooldown.get(key) || 0;
+        if (!pkTransCache.has(key) && !seen.has(t) && (ignoreCooldown || now > cooldownUntil)) {
           seen.add(t);
           uniqueMissing.push(t);
         }
       }
       if (uniqueMissing.length === 0) return false;
 
-      // Batch in chunks of 25
-      for (let i = 0; i < uniqueMissing.length; i += 25) {
-        const chunk = uniqueMissing.slice(i, i + 25);
+      let updatedAny = false;
+      const serverFallbackQueue = [];
+
+      // 1. Direct browser translation first in parallel chunks of 6 (0ms extra hop, never blocked by Vercel IP)
+      for (let i = 0; i < uniqueMissing.length; i += 6) {
+        const chunk = uniqueMissing.slice(i, i + 6);
+        await Promise.all(chunk.map(async (orig) => {
+          const direct = await fetchDirectBrowserTranslate(orig, 'auto', 'vi');
+          if (direct && direct.translated) {
+            pkTransCache.set(`vi::${orig}`, direct.translated);
+            pkFailCooldown.delete(`vi::${orig}`);
+            updatedAny = true;
+          } else {
+            serverFallbackQueue.push(orig);
+          }
+        }));
+      }
+
+      // 2. Fallback to backend /api/translate (gtx / clients5 / MyMemory) for any item browser couldn't reach
+      for (let i = 0; i < serverFallbackQueue.length; i += 25) {
+        const chunk = serverFallbackQueue.slice(i, i + 25);
         try {
           const resp = await api('/api/translate', 'POST', {
             texts: chunk,
@@ -11944,18 +12034,27 @@
           if (resp && resp.ok && Array.isArray(resp.results)) {
             chunk.forEach((orig, idx) => {
               const r = resp.results[idx];
-              const tr = r && r.translated ? String(r.translated).trim() : '';
-              pkTransCache.set(`vi::${orig}`, tr || orig);
+              const tr = r && r.translated && !r.error ? String(r.translated).trim() : '';
+              if (tr) {
+                pkTransCache.set(`vi::${orig}`, tr);
+                pkFailCooldown.delete(`vi::${orig}`);
+                updatedAny = true;
+              } else {
+                pkFailCooldown.set(`vi::${orig}`, Date.now() + 12000);
+                updatedAny = true;
+              }
             });
           }
         } catch (err) {
           console.warn('[PANCAKE_TRANSLATE] Batch error:', err.message);
+          chunk.forEach((orig) => pkFailCooldown.set(`vi::${orig}`, Date.now() + 12000));
+          updatedAny = true;
         }
       }
-      return true;
+      return updatedAny;
     }
 
-    async function pkSyncMessages(forceScroll = false) {
+    async function pkSyncMessages(forceScroll = false, ignoreCooldown = false) {
       if (!pkState.isOpen || pkState.isSyncing) return;
       const pageId = state.user?.page_id || state.config?.page_id || '';
       const cid = getActiveBbhClientId(pageId);
@@ -11976,7 +12075,7 @@
           if (statusText) statusText.textContent = `${cleanMsgs.length} tin`;
           renderMessages(forceScroll || cleanMsgs.length > prevLen);
 
-          const hadNewTranslations = await translateBatchToVi(cleanMsgs.map((m) => m.text));
+          const hadNewTranslations = await translateBatchToVi(cleanMsgs.map((m) => m.text), ignoreCooldown);
           if (hadNewTranslations) {
             renderMessages(forceScroll || cleanMsgs.length > prevLen);
           }
@@ -12051,14 +12150,10 @@
 
       if (btnTranslateSend) btnTranslateSend.disabled = true;
       try {
-        const resp = await api('/api/translate', 'POST', {
-          text: viText,
-          from: 'vi',
-          to: pkState.targetLang
-        });
-        const targetText = (resp && resp.ok && resp.translated) ? resp.translated.trim() : '';
+        const resp = await smartTranslateText(viText, 'vi', pkState.targetLang);
+        const targetText = (resp && resp.translated) ? resp.translated.trim() : '';
         if (!targetText) {
-          throw new Error(resp?.error || 'Không dịch được tin nhắn');
+          throw new Error('Không dịch được tin nhắn');
         }
 
         // Pre-cache exact Vietnamese meaning for instant Pancake display
@@ -12092,12 +12187,8 @@
       previewBox.classList.add('visible');
       previewBox.innerHTML = `<span style="color:var(--text-muted);font-style:italic;">Đang dịch sang ${escapeHtml(LANG_LABELS[pkState.targetLang] || 'tiếng Thái')}...</span>`;
       try {
-        const resp = await api('/api/translate', 'POST', {
-          text: viText,
-          from: 'vi',
-          to: pkState.targetLang
-        });
-        const targetText = (resp && resp.ok && resp.translated) ? resp.translated.trim() : '';
+        const resp = await smartTranslateText(viText, 'vi', pkState.targetLang);
+        const targetText = (resp && resp.translated) ? resp.translated.trim() : '';
         if (targetText) {
           previewBox.innerHTML = `<div style="font-size:10px;font-weight:700;color:#2563EB;margin-bottom:2px;">🌐 Bản dịch (${escapeHtml(LANG_LABELS[pkState.targetLang] || pkState.targetLang)}):</div><div>${escapeHtml(targetText)}</div>`;
         } else {
@@ -12112,8 +12203,9 @@
     if (btnClose) btnClose.addEventListener('click', () => setOpen(false));
     if (btnSyncNow) {
       btnSyncNow.addEventListener('click', () => {
+        pkFailCooldown.clear();
         pkState.lastRenderHash = '';
-        pkSyncMessages(true);
+        pkSyncMessages(true, true);
       });
     }
     if (btnLayout) {

@@ -4636,7 +4636,7 @@ async function handleRequest(req, res) {
       return sendJSON(res, 200, { ok: Boolean(clientId), client_id: clientId || '' });
     }
 
-    // Fast Pancake-style Live Translator (Thai / Multi-language <-> Vietnamese) with in-memory LRU cache
+    // Fast Pancake-style Live Translator (Thai / Multi-language <-> Vietnamese) with multi-engine fallback & LRU cache
     if (pathname === '/api/translate' && req.method === 'POST') {
       try {
         const body = await parseBody(req);
@@ -4645,6 +4645,81 @@ async function handleRequest(req, res) {
         if (!global.__TRANSLATE_CACHE) global.__TRANSLATE_CACHE = new Map();
         const tCache = global.__TRANSLATE_CACHE;
 
+        const detectScriptLang = (txt) => {
+          if (/[\u0E00-\u0E7F]/.test(txt)) return 'th';
+          if (/[\u3040-\u30FF]/.test(txt)) return 'ja';
+          if (/[\uAC00-\uD7AF]/.test(txt)) return 'ko';
+          if (/[\u4E00-\u9FFF]/.test(txt)) return 'zh-CN';
+          if (/[\u1780-\u17FF]/.test(txt)) return 'km';
+          if (/[\u0E80-\u0EFF]/.test(txt)) return 'lo';
+          if (/[ăâđêôơưĂÂĐÊÔƠƯáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/.test(txt)) return 'vi';
+          return 'en';
+        };
+
+        const fetchJsonSafe = (url, timeoutMs = 6500) => new Promise((resolve) => {
+          const reqG = https.get(url, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+              'Accept': 'application/json,text/plain,*/*'
+            },
+            timeout: timeoutMs
+          }, (resp) => {
+            const bufs = [];
+            resp.on('data', (c) => bufs.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+            resp.on('end', () => {
+              const raw = Buffer.concat(bufs).toString('utf8').trim();
+              if (resp.statusCode < 200 || resp.statusCode >= 300 || !raw || raw.startsWith('<')) {
+                return resolve({ ok: false, error: `HTTP ${resp.statusCode}` });
+              }
+              try {
+                return resolve({ ok: true, data: JSON.parse(raw) });
+              } catch (e) {
+                return resolve({ ok: false, error: 'Non-JSON response' });
+              }
+            });
+          });
+          reqG.on('error', (e) => resolve({ ok: false, error: e.message }));
+          reqG.on('timeout', () => {
+            reqG.destroy();
+            resolve({ ok: false, error: 'timeout' });
+          });
+        });
+
+        const translateViaGtx = async (text, sl, tl) => {
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(text)}`;
+          const r = await fetchJsonSafe(url);
+          if (!r.ok || !Array.isArray(r.data?.[0])) return null;
+          const translated = r.data[0].map((seg) => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('');
+          if (!translated) return null;
+          return { translated, detected: typeof r.data?.[2] === 'string' ? r.data[2] : sl };
+        };
+
+        const translateViaClients5 = async (text, sl, tl) => {
+          const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
+          const r = await fetchJsonSafe(url);
+          if (!r.ok || !Array.isArray(r.data)) return null;
+          const first = r.data[0];
+          if (Array.isArray(first) && first[0]) {
+            return { translated: String(first[0]), detected: typeof first[1] === 'string' ? first[1] : sl };
+          }
+          if (typeof first === 'string' && first.trim()) {
+            return { translated: first, detected: sl };
+          }
+          return null;
+        };
+
+        const translateViaMyMemory = async (text, sl, tl) => {
+          const resolvedSl = (!sl || sl === 'auto') ? detectScriptLang(text) : sl;
+          if (resolvedSl === tl) return { translated: text, detected: resolvedSl };
+          const clippedMm = text.slice(0, 480);
+          const pair = `${resolvedSl}|${tl}`;
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clippedMm)}&langpair=${encodeURIComponent(pair)}`;
+          const r = await fetchJsonSafe(url, 7000);
+          const tr = r.ok && r.data?.responseStatus === 200 ? String(r.data?.responseData?.translatedText || '').trim() : '';
+          if (!tr || /^MYMEMORY WARNING/i.test(tr)) return null;
+          return { translated: tr, detected: resolvedSl };
+        };
+
         const translateOne = async (rawText) => {
           const text = String(rawText || '').trim();
           if (!text) return { translated: '', detected: fromLang };
@@ -4652,48 +4727,25 @@ async function handleRequest(req, res) {
             return { translated: text, detected: fromLang, skipped: true };
           }
           const clipped = text.slice(0, 3500);
-          const cacheKey = `${fromLang}::${toLang}::${clipped}`;
+          const effectiveFrom = fromLang === 'auto' ? detectScriptLang(clipped) : fromLang;
+          const cacheKey = `${effectiveFrom}::${toLang}::${clipped}`;
           if (tCache.has(cacheKey)) {
             return tCache.get(cacheKey);
           }
 
-          const result = await new Promise((resolve) => {
-            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(fromLang)}&tl=${encodeURIComponent(toLang)}&dt=t&q=${encodeURIComponent(clipped)}`;
-            const reqG = https.get(url, {
-              headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-              timeout: 8000
-            }, (resp) => {
-              const bufs = [];
-              resp.on('data', (c) => bufs.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
-              resp.on('end', () => {
-                try {
-                  const raw = Buffer.concat(bufs).toString('utf8');
-                  const parsed = JSON.parse(raw);
-                  const translated = Array.isArray(parsed?.[0])
-                    ? parsed[0].map((seg) => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('')
-                    : '';
-                  const detected = typeof parsed?.[2] === 'string' ? parsed[2] : fromLang;
-                  resolve({ translated: translated || clipped, detected });
-                } catch (e) {
-                  resolve({ translated: '', detected: fromLang, error: e.message });
-                }
-              });
-            });
-            reqG.on('error', (e) => resolve({ translated: '', detected: fromLang, error: e.message }));
-            reqG.on('timeout', () => {
-              reqG.destroy();
-              resolve({ translated: '', detected: fromLang, error: 'timeout' });
-            });
-          });
+          let result = await translateViaGtx(clipped, fromLang, toLang);
+          if (!result) result = await translateViaClients5(clipped, fromLang, toLang);
+          if (!result) result = await translateViaMyMemory(clipped, effectiveFrom, toLang);
 
-          if (result.translated && !result.error) {
+          if (result && result.translated) {
             if (tCache.size > 1200) {
               const firstKey = tCache.keys().next().value;
               if (firstKey) tCache.delete(firstKey);
             }
             tCache.set(cacheKey, result);
+            return result;
           }
-          return result;
+          return { translated: '', detected: effectiveFrom, error: 'Máy chủ dịch tạm quá tải, vui lòng thử lại sau giây lát' };
         };
 
         if (Array.isArray(body.texts)) {
