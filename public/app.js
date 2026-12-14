@@ -11789,7 +11789,28 @@
       id: 'tiếng Indo'
     };
 
+    const PK_CACHE_STORAGE_KEY = 'bbh_pk_trans_cache_v1';
     const pkTransCache = new Map();
+    try {
+      const savedCache = JSON.parse(localStorage.getItem(PK_CACHE_STORAGE_KEY) || '[]');
+      if (Array.isArray(savedCache)) {
+        savedCache.forEach(([k, v]) => {
+          if (k && v) pkTransCache.set(k, v);
+        });
+      }
+    } catch (e) {}
+
+    function savePkTransCache() {
+      try {
+        while (pkTransCache.size > 450) {
+          const oldest = pkTransCache.keys().next().value;
+          if (!oldest) break;
+          pkTransCache.delete(oldest);
+        }
+        localStorage.setItem(PK_CACHE_STORAGE_KEY, JSON.stringify(Array.from(pkTransCache.entries())));
+      } catch (e) {}
+    }
+
     const pkFailCooldown = new Map();
     const pkState = {
       isOpen: false,
@@ -11844,6 +11865,17 @@
       return false;
     }
 
+    function detectClientScriptLang(txt) {
+      if (/[\u0E00-\u0E7F]/.test(txt)) return 'th';
+      if (/[\u3040-\u30FF]/.test(txt)) return 'ja';
+      if (/[\uAC00-\uD7AF]/.test(txt)) return 'ko';
+      if (/[\u4E00-\u9FFF]/.test(txt)) return 'zh-CN';
+      if (/[\u1780-\u17FF]/.test(txt)) return 'km';
+      if (/[\u0E80-\u0EFF]/.test(txt)) return 'lo';
+      if (/[ăâđêôơưĂÂĐÊÔƠƯáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/.test(txt)) return 'vi';
+      return 'en';
+    }
+
     function isLikelyVietnamese(text) {
       const t = String(text || '').trim();
       if (!t) return false;
@@ -11856,10 +11888,10 @@
       const clipped = String(text || '').trim().slice(0, 3500);
       if (!clipped) return null;
 
-      // Engine 1: Google Translate gtx directly from browser (uses user residential IP, CORS *)
+      // Engine 1: Google Translate gtx directly from browser (user residential IP, CORS *)
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
         const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(fromLang)}&tl=${encodeURIComponent(toLang)}&dt=t&q=${encodeURIComponent(clipped)}`;
         const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
         if (timer) clearTimeout(timer);
@@ -11875,7 +11907,7 @@
       // Engine 2: Google Chrome extension translate endpoint directly from browser (CORS *)
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
         const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(fromLang)}&tl=${encodeURIComponent(toLang)}&q=${encodeURIComponent(clipped)}`;
         const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
         if (timer) clearTimeout(timer);
@@ -11893,6 +11925,25 @@
         }
       } catch (e) {}
 
+      // Engine 3: MyMemory directly from browser (user IP + de= param = 50k chars/day, CORS *)
+      try {
+        const effFrom = (!fromLang || fromLang === 'auto') ? detectClientScriptLang(clipped) : fromLang;
+        if (effFrom !== toLang) {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clipped.slice(0, 480))}&langpair=${encodeURIComponent(`${effFrom}|${toLang}`)}&de=${encodeURIComponent('bbh.qa.translator2026@gmail.com')}`;
+          const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : {});
+          if (timer) clearTimeout(timer);
+          if (resp.ok) {
+            const parsed = await resp.json();
+            const tr = parsed?.responseStatus === 200 ? String(parsed?.responseData?.translatedText || '').trim() : '';
+            if (tr && !/^MYMEMORY WARNING/i.test(tr)) {
+              return { translated: tr, detected: effFrom };
+            }
+          }
+        }
+      } catch (e) {}
+
       return null;
     }
 
@@ -11900,7 +11951,7 @@
       const direct = await fetchDirectBrowserTranslate(text, fromLang, toLang);
       if (direct && direct.translated) return direct;
 
-      // Engine 3: Server multi-engine fallback (gtx / clients5 / MyMemory)
+      // Engine 4: Server multi-engine + AI fallback (MyMemory + Groq/Gemini/DeepSeek)
       const resp = await api('/api/translate', 'POST', {
         text,
         from: fromLang,
@@ -12004,25 +12055,29 @@
       }
       if (uniqueMissing.length === 0) return false;
 
+      // Prioritize newest messages (bottom of chat) first and cap batch per sync to prevent burst rate-limiting
+      const prioritized = uniqueMissing.reverse().slice(0, 16);
       let updatedAny = false;
+      let cacheChanged = false;
       const serverFallbackQueue = [];
 
-      // 1. Direct browser translation first in parallel chunks of 6 (0ms extra hop, never blocked by Vercel IP)
-      for (let i = 0; i < uniqueMissing.length; i += 6) {
-        const chunk = uniqueMissing.slice(i, i + 6);
+      // 1. Direct browser translation in gentle batches of 3 (avoids 429 burst & Vercel IP blocks)
+      for (let i = 0; i < prioritized.length; i += 3) {
+        const chunk = prioritized.slice(i, i + 3);
         await Promise.all(chunk.map(async (orig) => {
           const direct = await fetchDirectBrowserTranslate(orig, 'auto', 'vi');
           if (direct && direct.translated) {
             pkTransCache.set(`vi::${orig}`, direct.translated);
             pkFailCooldown.delete(`vi::${orig}`);
             updatedAny = true;
+            cacheChanged = true;
           } else {
             serverFallbackQueue.push(orig);
           }
         }));
       }
 
-      // 2. Fallback to backend /api/translate (gtx / clients5 / MyMemory) for any item browser couldn't reach
+      // 2. Fallback to backend /api/translate (gtx / clients5 / MyMemory+de / Groq-Gemini AI batch)
       for (let i = 0; i < serverFallbackQueue.length; i += 25) {
         const chunk = serverFallbackQueue.slice(i, i + 25);
         try {
@@ -12039,6 +12094,7 @@
                 pkTransCache.set(`vi::${orig}`, tr);
                 pkFailCooldown.delete(`vi::${orig}`);
                 updatedAny = true;
+                cacheChanged = true;
               } else {
                 pkFailCooldown.set(`vi::${orig}`, Date.now() + 12000);
                 updatedAny = true;
@@ -12051,6 +12107,7 @@
           updatedAny = true;
         }
       }
+      if (cacheChanged) savePkTransCache();
       return updatedAny;
     }
 
@@ -12158,6 +12215,7 @@
 
         // Pre-cache exact Vietnamese meaning for instant Pancake display
         pkTransCache.set(`vi::${targetText}`, viText);
+        savePkTransCache();
 
         if (sendTextIntoBbhChat(targetText)) {
           composerInput.value = '';

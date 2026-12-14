@@ -4636,7 +4636,7 @@ async function handleRequest(req, res) {
       return sendJSON(res, 200, { ok: Boolean(clientId), client_id: clientId || '' });
     }
 
-    // Fast Pancake-style Live Translator (Thai / Multi-language <-> Vietnamese) with multi-engine fallback & LRU cache
+    // Fast Pancake-style Live Translator (Thai / Multi-language <-> Vietnamese) with multi-engine + AI fallback & LRU cache
     if (pathname === '/api/translate' && req.method === 'POST') {
       try {
         const body = await parseBody(req);
@@ -4644,6 +4644,10 @@ async function handleRequest(req, res) {
         const toLang = String(body.to || 'vi').trim().slice(0, 12) || 'vi';
         if (!global.__TRANSLATE_CACHE) global.__TRANSLATE_CACHE = new Map();
         const tCache = global.__TRANSLATE_CACHE;
+
+        const optAuth = getAuthenticatedUser(req);
+        const hdrKey = String(req.headers['x-user-ai-key'] || '').trim().replace(/^["']|["']$/g, '');
+        const cleanHdrKey = (hdrKey && !hdrKey.startsWith('••••') && !hdrKey.includes('•')) ? hdrKey : '';
 
         const detectScriptLang = (txt) => {
           if (/[\u0E00-\u0E7F]/.test(txt)) return 'th';
@@ -4656,7 +4660,7 @@ async function handleRequest(req, res) {
           return 'en';
         };
 
-        const fetchJsonSafe = (url, timeoutMs = 6500) => new Promise((resolve) => {
+        const fetchJsonSafe = (url, timeoutMs = 5500) => new Promise((resolve) => {
           const reqG = https.get(url, {
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
@@ -4687,7 +4691,7 @@ async function handleRequest(req, res) {
 
         const translateViaGtx = async (text, sl, tl) => {
           const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(text)}`;
-          const r = await fetchJsonSafe(url);
+          const r = await fetchJsonSafe(url, 4000);
           if (!r.ok || !Array.isArray(r.data?.[0])) return null;
           const translated = r.data[0].map((seg) => (Array.isArray(seg) && seg[0] ? String(seg[0]) : '')).join('');
           if (!translated) return null;
@@ -4696,7 +4700,7 @@ async function handleRequest(req, res) {
 
         const translateViaClients5 = async (text, sl, tl) => {
           const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
-          const r = await fetchJsonSafe(url);
+          const r = await fetchJsonSafe(url, 4000);
           if (!r.ok || !Array.isArray(r.data)) return null;
           const first = r.data[0];
           if (Array.isArray(first) && first[0]) {
@@ -4713,53 +4717,157 @@ async function handleRequest(req, res) {
           if (resolvedSl === tl) return { translated: text, detected: resolvedSl };
           const clippedMm = text.slice(0, 480);
           const pair = `${resolvedSl}|${tl}`;
-          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clippedMm)}&langpair=${encodeURIComponent(pair)}`;
-          const r = await fetchJsonSafe(url, 7000);
+          const deEmail = 'bbh.qa.translator2026@gmail.com';
+          const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clippedMm)}&langpair=${encodeURIComponent(pair)}&de=${encodeURIComponent(deEmail)}`;
+          const r = await fetchJsonSafe(url, 5500);
           const tr = r.ok && r.data?.responseStatus === 200 ? String(r.data?.responseData?.translatedText || '').trim() : '';
-          if (!tr || /^MYMEMORY WARNING/i.test(tr)) return null;
+          if (!tr || /^MYMEMORY WARNING/i.test(tr) || /PLEASE SELECT TWO DISTINCT/i.test(tr)) return null;
           return { translated: tr, detected: resolvedSl };
         };
 
-        const translateOne = async (rawText) => {
-          const text = String(rawText || '').trim();
-          if (!text) return { translated: '', detected: fromLang };
-          if (text === '/reset' || /^[\d\s.,!?+\-*/:;()\[\]{}@#$%^&=_~]+$/.test(text)) {
-            return { translated: text, detected: fromLang, skipped: true };
-          }
-          const clipped = text.slice(0, 3500);
-          const effectiveFrom = fromLang === 'auto' ? detectScriptLang(clipped) : fromLang;
-          const cacheKey = `${effectiveFrom}::${toLang}::${clipped}`;
-          if (tCache.has(cacheKey)) {
-            return tCache.get(cacheKey);
-          }
+        const translateBatchViaAI = async (items, sl, tl) => {
+          if (!Array.isArray(items) || items.length === 0) return null;
+          const u = optAuth?.user || null;
+          const geminiKey = (cleanHdrKey.startsWith('AIzaSy') ? cleanHdrKey : '') || u?.gemini_api_key || (u?.ai_api_key?.startsWith('AIzaSy') ? u.ai_api_key : '') || db.config?.gemini_api_key || process.env.GEMINI_API_KEY || '';
+          const groqKey = (cleanHdrKey.startsWith('gsk_') ? cleanHdrKey : '') || u?.groq_api_key || (u?.ai_api_key?.startsWith('gsk_') ? u.ai_api_key : '') || db.config?.groq_api_key || process.env.GROQ_API_KEY || '';
+          const deepseekKey = (cleanHdrKey.startsWith('sk-') ? cleanHdrKey : '') || u?.deepseek_api_key || (u?.ai_api_key?.startsWith('sk-') ? u.ai_api_key : '') || db.config?.deepseek_api_key || process.env.DEEPSEEK_API_KEY || '';
 
+          const messages = [
+            {
+              role: 'system',
+              content: `You are a fast, accurate translator. Translate each string in "items" from "${sl}" to "${tl}" naturally (e-commerce customer chat tone), keeping emojis, numbers, prices, and line breaks intact. Return strictly valid JSON: {"translations":["translated_0", ...]}`
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({ from: sl, to: tl, items })
+            }
+          ];
+
+          const attempts = [];
+          if (groqKey) attempts.push(() => callGroqAPI(messages, 0.2, groqKey, 'llama-3.3-70b-versatile'));
+          if (geminiKey) attempts.push(() => callGeminiAPI(messages, 0.2, geminiKey, 'gemini-2.5-flash'));
+          if (deepseekKey) attempts.push(() => callDeepSeekAPI(messages, 0.2, deepseekKey, 'deepseek-chat'));
+
+          for (const runAttempt of attempts) {
+            try {
+              const out = await runAttempt();
+              const arr = Array.isArray(out?.translations) ? out.translations : (Array.isArray(out) ? out : null);
+              if (arr && arr.length === items.length) {
+                return arr.map((v) => String(v || '').trim());
+              }
+            } catch (e) {
+              // Try next configured AI provider
+            }
+          }
+          return null;
+        };
+
+        const cacheSave = (key, val) => {
+          if (tCache.size > 1500) {
+            const firstKey = tCache.keys().next().value;
+            if (firstKey) tCache.delete(firstKey);
+          }
+          tCache.set(key, val);
+        };
+
+        const tryFreeTranslate = async (clipped, effectiveFrom) => {
           let result = await translateViaGtx(clipped, fromLang, toLang);
           if (!result) result = await translateViaClients5(clipped, fromLang, toLang);
           if (!result) result = await translateViaMyMemory(clipped, effectiveFrom, toLang);
-
-          if (result && result.translated) {
-            if (tCache.size > 1200) {
-              const firstKey = tCache.keys().next().value;
-              if (firstKey) tCache.delete(firstKey);
-            }
-            tCache.set(cacheKey, result);
-            return result;
-          }
-          return { translated: '', detected: effectiveFrom, error: 'Máy chủ dịch tạm quá tải, vui lòng thử lại sau giây lát' };
+          return result;
         };
 
         if (Array.isArray(body.texts)) {
           const slice = body.texts.slice(0, 35);
-          const results = await Promise.all(slice.map((t) => translateOne(t)));
+          const results = new Array(slice.length);
+          const needAiIndices = [];
+          const needAiItems = [];
+
+          await Promise.all(slice.map(async (rawText, idx) => {
+            const text = String(rawText || '').trim();
+            if (!text) {
+              results[idx] = { translated: '', detected: fromLang };
+              return;
+            }
+            if (text === '/reset' || /^[\d\s.,!?+\-*/:;()\[\]{}@#$%^&=_~]+$/.test(text)) {
+              results[idx] = { translated: text, detected: fromLang, skipped: true };
+              return;
+            }
+            const clipped = text.slice(0, 3500);
+            const effectiveFrom = fromLang === 'auto' ? detectScriptLang(clipped) : fromLang;
+            if (effectiveFrom === toLang) {
+              results[idx] = { translated: clipped, detected: effectiveFrom, skipped: true };
+              return;
+            }
+            const cacheKey = `${effectiveFrom}::${toLang}::${clipped}`;
+            if (tCache.has(cacheKey)) {
+              results[idx] = tCache.get(cacheKey);
+              return;
+            }
+
+            const freeRes = await tryFreeTranslate(clipped, effectiveFrom);
+            if (freeRes && freeRes.translated) {
+              cacheSave(cacheKey, freeRes);
+              results[idx] = freeRes;
+            } else {
+              needAiIndices.push({ idx, clipped, effectiveFrom, cacheKey });
+              needAiItems.push(clipped);
+            }
+          }));
+
+          if (needAiItems.length > 0) {
+            const aiTrans = await translateBatchViaAI(needAiItems, fromLang, toLang);
+            needAiIndices.forEach((meta, i) => {
+              const tr = aiTrans && aiTrans[i] ? aiTrans[i] : '';
+              if (tr) {
+                const resObj = { translated: tr, detected: meta.effectiveFrom, engine: 'ai' };
+                cacheSave(meta.cacheKey, resObj);
+                results[meta.idx] = resObj;
+              } else {
+                results[meta.idx] = {
+                  translated: '',
+                  detected: meta.effectiveFrom,
+                  error: 'Máy chủ dịch tạm quá tải, vui lòng thử lại hoặc gắn Groq/Gemini Key'
+                };
+              }
+            });
+          }
+
           return sendJSON(res, 200, { ok: true, results });
         }
 
-        const single = await translateOne(body.text || '');
+        const singleText = String(body.text || '').trim();
+        if (!singleText) {
+          return sendJSON(res, 200, { ok: true, translated: '', detected: fromLang, error: '' });
+        }
+        if (singleText === '/reset' || /^[\d\s.,!?+\-*/:;()\[\]{}@#$%^&=_~]+$/.test(singleText)) {
+          return sendJSON(res, 200, { ok: true, translated: singleText, detected: fromLang, skipped: true });
+        }
+        const clippedSingle = singleText.slice(0, 3500);
+        const effFrom = fromLang === 'auto' ? detectScriptLang(clippedSingle) : fromLang;
+        const singleKey = `${effFrom}::${toLang}::${clippedSingle}`;
+        let single = tCache.get(singleKey) || await tryFreeTranslate(clippedSingle, effFrom);
+        if (!single || !single.translated) {
+          const aiTrans = await translateBatchViaAI([clippedSingle], effFrom, toLang);
+          if (aiTrans && aiTrans[0]) {
+            single = { translated: aiTrans[0], detected: effFrom, engine: 'ai' };
+          }
+        }
+        if (single && single.translated) {
+          cacheSave(singleKey, single);
+          return sendJSON(res, 200, {
+            ok: true,
+            translated: single.translated,
+            detected: single.detected || effFrom,
+            error: ''
+          });
+        }
+
         return sendJSON(res, 200, {
-          ok: Boolean(single.translated || !body.text),
-          translated: single.translated || '',
-          detected: single.detected || fromLang,
-          error: single.error || ''
+          ok: false,
+          translated: '',
+          detected: effFrom,
+          error: 'Máy chủ dịch tạm quá tải, vui lòng thử lại sau giây lát'
         });
       } catch (err) {
         return sendJSON(res, 500, { ok: false, message: 'Lỗi dịch thuật: ' + err.message });
