@@ -3757,3 +3757,112 @@ body.mode-zen .side-panel {
   border-color: rgba(37, 99, 235, 0.45);
   background: rgba(37, 99, 235, 0.05);
 }
+
+/* ================================================================
+   IMAGE ATTACHMENT TESTING IN LISTS (CHECKLIST 22, MULTI-FLOW, MANUAL, PANCAKE)
+   ================================================================ */
+.test-img-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+
+.test-img-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px dashed rgba(13, 148, 136, 0.45);
+  background: rgba(13, 148, 136, 0.06);
+  color: var(--teal);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.test-img-btn:hover {
+  background: rgba(13, 148, 136, 0.13);
+  border-color: var(--teal);
+}
+
+.test-img-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 3px;
+  border-radius: 7px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  max-width: 100%;
+}
+
+.test-img-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  cursor: zoom-in;
+}
+
+.test-img-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-primary);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.test-img-remove {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.test-img-remove:hover {
+  background: rgba(220, 38, 38, 0.12);
+  color: #DC2626;
+}
+
+.manual-img-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+}
+
+.pk-msg-images {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+
+.pk-msg-img {
+  max-width: 210px;
+  max-height: 210px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  cursor: zoom-in;
+}

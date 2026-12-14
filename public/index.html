@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Thiện BBH — AI Testing Studio & QA Workbench</title>
   <link rel="icon" type="image/png" href="/logo.png">
-  <link rel="stylesheet" href="/styles.css?v=5.9">
+  <link rel="stylesheet" href="/styles.css?v=6.0">
   <!-- SheetJS (deferred so it never blocks initial page render) -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -449,24 +449,27 @@
 
               <!-- Row 2: Smart Action Bar (Quiet Neutral) -->
               <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-generate-qa-from-files" style="flex: 1.3; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Phân tích File 1 & 2 để tự động dựng các câu hỏi Q&A tự nhiên đúng ngành nghề">
-                  <span>✨ Dựng từ 2 File (AI)</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-generate-qa-from-files" style="flex: 1.2; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Phân tích File 1 & 2 để tự động dựng các câu hỏi Q&A tự nhiên đúng ngành nghề">
+                  <span>✨ Dựng từ 2 File</span>
                 </button>
                 <button type="button" class="btn btn-secondary btn-xs" id="btn-load-sample-questions" style="flex: 0.7; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px;" title="Nạp danh sách 8 câu hỏi tình huống mẫu">
                   <span>Nạp mẫu</span>
                 </button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-manual-attach-image" style="flex: 0.9; justify-content: center; font-weight: 600; padding: 5px 8px; font-size: 11px; color: var(--teal); border-color: rgba(13, 148, 136, 0.35);" title="Chọn hình ảnh để chèn vào danh sách test (test AI hiểu ảnh & ngữ cảnh)">
+                  <span>🖼️ Thêm ảnh</span>
+                </button>
               </div>
+              <input type="file" id="manual-image-picker" accept="image/*" style="display: none;">
 
               <textarea class="textarea" id="manual-questions-input" placeholder="Dán hoặc nhập danh sách câu hỏi kiểm thử tại đây...
-Mỗi dòng là 1 câu hỏi (không giới hạn số lượng câu hỏi).
+Mỗi dòng là 1 lượt gửi (có thể bấm '🖼️ Thêm ảnh' để chèn [IMG:...] kèm câu hỏi).
 
 Ví dụ:
 Báo giá chi tiết gói phòng bán chạy nhất bên bạn và có ưu đãi gì không?
-Bên bạn có cho mang theo một bé cún Poodle nhỏ không?
-Resort bên mình có sân golf và trực thăng đưa đón không?
-Nhận phòng sớm lúc 8h sáng thì có phòng luôn không và tính phí sao?" style="min-height: 140px; font-size: 11.5px; line-height: 1.5;"></textarea>
+[IMG:https://...] Mẫu này bên mình còn size M không ạ?" style="min-height: 140px; font-size: 11.5px; line-height: 1.5;"></textarea>
 
-              <div class="subtle-tip">💡 Hệ thống sẽ gửi tuần tự từng dòng câu hỏi vào bong bóng chat.</div>
+              <div id="manual-attached-images-bar" class="manual-img-strip" style="display: none;"></div>
+              <div class="subtle-tip">💡 Hỗ trợ gửi văn bản &amp; hình ảnh (<code>[IMG:...]</code> hoặc link ảnh) tuần tự vào khung chat.</div>
             </div>
 
             <!-- CHẾ ĐỘ 1B (KHI BẬT ĐA LUỒNG): CHECKLIST NHIỀU TRƯỜNG HỢP + /RESET + GHI CHÚ HẬU KIỂM -->
@@ -781,6 +784,8 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
             </div>
 
             <!-- 5-Group 22-Scenario Checklist List -->
+            <input type="file" id="cl22-shared-image-input" accept="image/*" style="display: none;">
+            <input type="file" id="mf-shared-image-input" accept="image/*" style="display: none;">
             <div id="cl22-list-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
           </div>
         </div>
@@ -869,8 +874,10 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
               <div class="pk-composer-actions">
                 <div style="display: flex; gap: 4px; align-items: center;">
                   <button type="button" class="pk-sub-btn" id="btn-pk-send-reset" title="Gửi lệnh /reset vào khung chat">🔄 /reset</button>
+                  <button type="button" class="pk-sub-btn" id="btn-pk-send-image" title="Gửi hình ảnh vào khung chat để test AI nhận diện ảnh">🖼️ Ảnh</button>
                   <button type="button" class="pk-sub-btn" id="btn-pk-preview-trans" title="Xem trước bản dịch tiếng Thái trước khi gửi">👁️ Xem dịch</button>
                   <button type="button" class="pk-sub-btn" id="btn-pk-send-raw" title="Gửi nguyên văn không dịch">Gửi gốc</button>
+                  <input type="file" id="pk-image-picker" accept="image/*" style="display: none;">
                 </div>
                 <button type="button" class="pk-send-btn" id="btn-pk-translate-send" title="Tự động dịch sang ngôn ngữ đích và gửi vào khung chat">
                   <span>🌐 Dịch &amp; Gửi</span>
@@ -2159,6 +2166,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=8.4"></script>
+  <script src="/app.js?v=8.5"></script>
 </body>
 </html>

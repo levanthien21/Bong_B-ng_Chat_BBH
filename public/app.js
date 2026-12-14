@@ -2042,6 +2042,158 @@
   }
 
   // ==========================================================================
+  // SHARED IMAGE ATTACHMENT & VISION TEST HELPERS (ALL TEST LISTS + PANCAKE)
+  // ==========================================================================
+  const MANUAL_IMAGES_STORAGE_KEY = 'bbh_manual_images_v1';
+  let manualAttachedImages = {};
+  try {
+    const savedImgs = JSON.parse(localStorage.getItem(MANUAL_IMAGES_STORAGE_KEY) || '{}');
+    if (savedImgs && typeof savedImgs === 'object') manualAttachedImages = savedImgs;
+  } catch (e) {}
+
+  function saveManualAttachedImages() {
+    try {
+      localStorage.setItem(MANUAL_IMAGES_STORAGE_KEY, JSON.stringify(manualAttachedImages));
+    } catch (e) {
+      showToast('Bộ nhớ trình duyệt gần đầy, hãy xóa bớt ảnh cũ nếu cần.', 'warning');
+    }
+  }
+
+  function compressImageFileToDataUrl(file, maxDim = 920, maxBytes = 650000) {
+    return new Promise((resolve, reject) => {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        return reject(new Error('Vui lòng chọn file hình ảnh (JPG, PNG, WEBP).'));
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không đọc được file ảnh.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('File ảnh bị lỗi hoặc không hợp lệ.'));
+        img.onload = () => {
+          let w = img.naturalWidth || img.width || 1;
+          let h = img.naturalHeight || img.height || 1;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.max(1, Math.round(w * ratio));
+            h = Math.max(1, Math.round(h * ratio));
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          let quality = 0.84;
+          let dataUrl = canvas.toDataURL('image/jpeg', quality);
+          while (dataUrl.length * 0.75 > maxBytes && quality > 0.35) {
+            quality -= 0.12;
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+          }
+          resolve({
+            dataUrl,
+            name: file.name || 'image.jpg',
+            width: w,
+            height: h
+          });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function resolveLiveClientIdWithWait(pageId, maxWaitMs = 3500) {
+    let cid = typeof getActiveBbhClientId === 'function' ? getActiveBbhClientId(pageId) : (state.clientId || '');
+    if (cid) return cid;
+    if (!state.chatIsOpen) toggleChatbox(true);
+    const deadline = Date.now() + maxWaitMs;
+    while (!cid && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 300));
+      cid = typeof getActiveBbhClientId === 'function' ? getActiveBbhClientId(pageId) : (state.clientId || '');
+    }
+    return cid;
+  }
+
+  async function sendImageToBbhChat({ pageId = '', clientId = '', imageDataUrl = '', imageUrl = '', filename = 'test-image.jpg' } = {}) {
+    const pid = String(pageId || state.user?.page_id || state.config?.page_id || '').trim();
+    if (!pid) {
+      showToast('Chưa chọn Chatbot (thiếu Page ID) để gửi ảnh.', 'error');
+      return false;
+    }
+    if (!state.chatIsOpen) toggleChatbox(true);
+    const cid = String(clientId || await resolveLiveClientIdWithWait(pid, 3500) || '').trim();
+    if (!cid) {
+      showToast('Khung chat chưa khởi tạo xong Client ID. Hãy đợi 1–2 giây hoặc mở khung chat trước khi gửi ảnh.', 'warning');
+      return false;
+    }
+
+    const res = await api('/api/bbh/send-image', 'POST', {
+      page_id: pid,
+      client_id: cid,
+      image_data_url: imageDataUrl,
+      image_url: imageUrl,
+      filename
+    });
+    if (!res || !res.ok) {
+      throw new Error((res && res.message) || 'Không gửi được ảnh vào khung chat');
+    }
+    showToast(`🖼️ Đã gửi ảnh "${filename || 'ảnh test'}" vào khung chat AI!`, 'success');
+    return true;
+  }
+
+  function parseQuestionWithImage(rawLine) {
+    const raw = String(rawLine || '').trim();
+    if (!raw) return { text: '', imageDataUrl: '', imageUrl: '', imageName: '' };
+
+    // Match [IMG:img_xxx] optional caption OR [IMG:https://...] optional caption
+    const tokenMatch = raw.match(/^\[IMG:([^\]]+)\]\s*(.*)$/i);
+    if (tokenMatch) {
+      const ref = tokenMatch[1].trim();
+      const caption = tokenMatch[2].trim();
+      if (/^https?:\/\//i.test(ref)) {
+        return { text: caption, imageDataUrl: '', imageUrl: ref, imageName: 'url-image.jpg' };
+      }
+      const stored = manualAttachedImages[ref];
+      if (stored && stored.dataUrl) {
+        return { text: caption, imageDataUrl: stored.dataUrl, imageUrl: '', imageName: stored.name || `${ref}.jpg` };
+      }
+      return { text: caption || raw, imageDataUrl: '', imageUrl: '', imageName: '' };
+    }
+
+    // Match direct image URL line (+ optional caption after space)
+    const directUrlMatch = raw.match(/^(https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?)(?:\s+(.*))?$/i);
+    if (directUrlMatch) {
+      return {
+        text: (directUrlMatch[2] || '').trim(),
+        imageDataUrl: '',
+        imageUrl: directUrlMatch[1].trim(),
+        imageName: 'url-image.jpg'
+      };
+    }
+
+    return { text: raw, imageDataUrl: '', imageUrl: '', imageName: '' };
+  }
+
+  async function sendTestMessageOrImage({ text = '', imageDataUrl = '', imageUrl = '', filename = 'test-image.jpg', pageId = '', clientId = '' } = {}) {
+    const cleanText = String(text || '').trim();
+    const hasImg = Boolean(imageDataUrl || imageUrl);
+    if (hasImg) {
+      await sendImageToBbhChat({ pageId, clientId, imageDataUrl, imageUrl, filename });
+      if (cleanText) {
+        await new Promise(r => setTimeout(r, 750));
+      }
+    }
+    if (cleanText) {
+      sendPromptToChat(cleanText);
+    } else if (hasImg && el.activePromptDisplay) {
+      el.activePromptDisplay.textContent = `[Đã gửi hình ảnh: ${filename || 'ảnh test'}]`;
+    }
+    return hasImg || Boolean(cleanText);
+  }
+
+  // ==========================================================================
   // DUAL-FILE TRAINING & DEEPSEEK MODAL
   // ==========================================================================
 
@@ -4205,6 +4357,8 @@
       else if (status === 'fail') statusLabel = '❌ LỖI';
 
       const qCount = Array.isArray(c.questions) ? c.questions.length : 0;
+      const hasCaseImg = Boolean(c.imageDataUrl || c.imageUrl);
+      const imgSrc = c.imageDataUrl || c.imageUrl || '';
       const displayNote = c.resultNote || c.goalNote || '';
       const isExpanded = Boolean(c.expanded);
 
@@ -4212,6 +4366,7 @@
         <div class="mf-case-header">
           <input type="checkbox" class="mf-case-check" data-idx="${idx}" ${c.enabled !== false ? 'checked' : ''} style="accent-color: var(--teal); cursor: pointer;" title="Tích chọn để đưa trường hợp này vào lượt chạy">
           <input type="text" class="mf-case-title-input" data-idx="${idx}" value="${escapeHtml(c.title || `Trường hợp #${idx + 1}`)}" title="Bấm để sửa tên trường hợp / tình huống">
+          ${hasCaseImg ? `<span title="Có đính kèm hình ảnh test ngữ cảnh" style="font-size:11px;flex-shrink:0;">🖼️</span>` : ''}
           <span class="mf-status-tag ${status}">${statusLabel}</span>
           <div style="display:flex;align-items:center;gap:2px;">
             <button type="button" class="btn btn-secondary btn-xs btn-mf-run-single" data-idx="${idx}" title="Chạy test riêng trường hợp này ngay" style="padding:1px 5px;font-size:10px;color:var(--teal);">▶️</button>
@@ -4220,7 +4375,7 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--text-muted);padding-left:20px;">
-          <span>💬 <b>${qCount}</b> câu hỏi ➔ <code>/reset</code></span>
+          <span>💬 <b>${qCount}</b> câu hỏi${hasCaseImg ? ' + 🖼️ Ảnh' : ''} ➔ <code>/reset</code></span>
           ${c.testedAt ? `<span>🕒 Đã test ${new Date(c.testedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>` : '<span>Chưa chạy</span>'}
         </div>
         ${displayNote ? `
@@ -4229,8 +4384,18 @@
           </div>
         ` : ''}
         <div class="mf-case-body ${isExpanded ? '' : 'collapsed'}">
-          <div style="font-size:10px;font-weight:700;color:var(--text-secondary);">Danh sách câu hỏi của trường hợp này (mỗi dòng 1 câu):</div>
+          <div style="font-size:10px;font-weight:700;color:var(--text-secondary);">Danh sách câu hỏi của trường hợp này (mỗi dòng 1 câu, hỗ trợ <code>[IMG:...]</code>):</div>
           <textarea class="textarea mf-case-questions-input" data-idx="${idx}" style="min-height:62px;font-size:11px;line-height:1.4;" placeholder="Nhập các câu hỏi cho trường hợp này...">${escapeHtml((c.questions || []).join('\n'))}</textarea>
+          <div class="test-img-attach-row">
+            <button type="button" class="test-img-btn btn-mf-attach-img" data-idx="${idx}" title="Đính kèm hình ảnh gửi kèm câu đầu tiên để test AI hiểu ảnh & ngữ cảnh">🖼️ ${hasCaseImg ? 'Đổi ảnh' : 'Đính kèm ảnh test ngữ cảnh'}</button>
+            ${hasCaseImg ? `
+              <div class="test-img-preview-chip">
+                <img src="${escapeHtml(imgSrc)}" class="test-img-thumb" alt="Ảnh test">
+                <span class="test-img-name" title="${escapeHtml(c.imageName || 'ảnh test')}">${escapeHtml(c.imageName || 'ảnh test')}</span>
+                <button type="button" class="test-img-remove btn-mf-remove-img" data-idx="${idx}" title="Gỡ ảnh đính kèm">✕</button>
+              </div>
+            ` : ''}
+          </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
             <span style="font-size:10px;font-weight:700;color:var(--teal);">📝 Đánh giá & Ghi chú hậu kiểm:</span>
             <select class="select select-xs mf-case-verdict-select" data-idx="${idx}" style="font-size:10px;padding:1px 5px;width:auto;">
@@ -4319,9 +4484,137 @@
         });
       }
 
+      const attachImgBtn = card.querySelector('.btn-mf-attach-img');
+      if (attachImgBtn) {
+        attachImgBtn.addEventListener('click', () => {
+          const mfPicker = document.getElementById('mf-shared-image-input');
+          if (!mfPicker) return;
+          mfPicker.dataset.targetCaseIdx = String(idx);
+          mfPicker.value = '';
+          mfPicker.click();
+        });
+      }
+
+      const removeImgBtn = card.querySelector('.btn-mf-remove-img');
+      if (removeImgBtn) {
+        removeImgBtn.addEventListener('click', () => {
+          delete c.imageDataUrl;
+          delete c.imageUrl;
+          delete c.imageName;
+          saveMultiFlowChecklist();
+          renderMultiFlowCases();
+        });
+      }
+
       el.mfCasesList.appendChild(card);
     });
   }
+
+  // Shared image picker for Checklist Trường Hợp (Multi-Flow)
+  (function initMfImagePicker() {
+    const mfPicker = document.getElementById('mf-shared-image-input');
+    if (mfPicker) {
+      mfPicker.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        const idx = parseInt(mfPicker.dataset.targetCaseIdx || '-1', 10);
+        if (!file || idx < 0 || !state.multiFlow.cases[idx]) return;
+        try {
+          const compressed = await compressImageFileToDataUrl(file);
+          state.multiFlow.cases[idx].imageDataUrl = compressed.dataUrl;
+          state.multiFlow.cases[idx].imageName = compressed.name;
+          state.multiFlow.cases[idx].expanded = true;
+          saveMultiFlowChecklist();
+          renderMultiFlowCases();
+          showToast(`🖼️ Đã đính kèm ảnh "${compressed.name}" vào "${state.multiFlow.cases[idx].title}"`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Không đọc được file ảnh', 'error');
+        } finally {
+          mfPicker.value = '';
+        }
+      });
+    }
+
+    // Simple Manual List image picker ([IMG:img_xxx])
+    const btnManualImg = document.getElementById('btn-manual-attach-image');
+    const manualPicker = document.getElementById('manual-image-picker');
+    const manualStrip = document.getElementById('manual-attached-images-bar');
+
+    window.renderManualAttachedImagesBar = function renderManualAttachedImagesBar() {
+      if (!manualStrip || !el.manualQuestionsInput) return;
+      const text = el.manualQuestionsInput.value || '';
+      const refs = [];
+      const seen = new Set();
+      const re = /\[IMG:([^\]]+)\]/gi;
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        const ref = m[1].trim();
+        if (ref && !seen.has(ref) && (manualAttachedImages[ref] || /^https?:\/\//i.test(ref))) {
+          seen.add(ref);
+          refs.push(ref);
+        }
+      }
+      if (refs.length === 0) {
+        manualStrip.style.display = 'none';
+        manualStrip.innerHTML = '';
+        return;
+      }
+      manualStrip.style.display = 'flex';
+      manualStrip.innerHTML = refs.map((ref) => {
+        const info = manualAttachedImages[ref];
+        const src = info ? info.dataUrl : ref;
+        const name = info ? info.name : 'Ảnh URL';
+        return `
+          <div class="test-img-preview-chip">
+            <img src="${escapeHtml(src)}" class="test-img-thumb" alt="Ảnh test">
+            <span class="test-img-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
+            <button type="button" class="test-img-remove btn-manual-remove-img" data-ref="${escapeHtml(ref)}" title="Xóa ảnh này khỏi danh sách">✕</button>
+          </div>`;
+      }).join('');
+
+      manualStrip.querySelectorAll('.btn-manual-remove-img').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const ref = btn.getAttribute('data-ref');
+          if (!ref) return;
+          delete manualAttachedImages[ref];
+          saveManualAttachedImages();
+          const lines = (el.manualQuestionsInput.value || '').split('\n').map(l => l.replace(new RegExp(`\\[IMG:${ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]\\s*`, 'gi'), '').trim()).filter(Boolean);
+          el.manualQuestionsInput.value = lines.join('\n');
+          renderManualAttachedImagesBar();
+        });
+      });
+    };
+
+    if (btnManualImg && manualPicker) {
+      btnManualImg.addEventListener('click', () => {
+        manualPicker.value = '';
+        manualPicker.click();
+      });
+      manualPicker.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !el.manualQuestionsInput) return;
+        try {
+          const compressed = await compressImageFileToDataUrl(file);
+          const id = 'img_' + Date.now().toString(36).slice(-5);
+          manualAttachedImages[id] = { dataUrl: compressed.dataUrl, name: compressed.name };
+          saveManualAttachedImages();
+          const cur = el.manualQuestionsInput.value.trim();
+          const line = `[IMG:${id}] Mẫu này bên mình còn hàng không ạ?`;
+          el.manualQuestionsInput.value = cur ? `${cur}\n${line}` : line;
+          el.manualQuestionsInput.dispatchEvent(new Event('input', { bubbles: true }));
+          renderManualAttachedImagesBar();
+          showToast(`🖼️ Đã chèn ảnh "${compressed.name}" vào danh sách câu hỏi!`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Không chèn được ảnh', 'error');
+        } finally {
+          manualPicker.value = '';
+        }
+      });
+    }
+    if (el.manualQuestionsInput) {
+      el.manualQuestionsInput.addEventListener('input', () => window.renderManualAttachedImagesBar());
+      setTimeout(() => window.renderManualAttachedImagesBar(), 300);
+    }
+  })();
 
   function casesToRawText(cases) {
     return (cases || []).map((c, idx) => {
@@ -4840,7 +5133,16 @@
     if (el.activeScenarioTag) el.activeScenarioTag.textContent = caseItem.title;
 
     if (el.evalResponseInput) el.evalResponseInput.value = '';
-    sendPromptToChat(qText);
+    const parsedStep = parseQuestionWithImage(qText);
+    const stepImgData = parsedStep.imageDataUrl || (activeQIdx === 0 ? (caseItem.imageDataUrl || '') : '');
+    const stepImgUrl = parsedStep.imageUrl || (activeQIdx === 0 ? (caseItem.imageUrl || '') : '');
+    const stepImgName = parsedStep.imageName || caseItem.imageName || 'test-image.jpg';
+    sendTestMessageOrImage({
+      text: parsedStep.text,
+      imageDataUrl: stepImgData,
+      imageUrl: stepImgUrl,
+      filename: stepImgName
+    }).catch((err) => showToast('Lỗi gửi ảnh/tin nhắn: ' + err.message, 'error'));
     switchRightTab('eval');
 
     if (state.manualRunner.timerId) clearTimeout(state.manualRunner.timerId);
@@ -5172,7 +5474,13 @@
       el.manualProgressBar.style.width = `${pct}%`;
     }
 
-    sendPromptToChat(qText);
+    const parsedQ = parseQuestionWithImage(qText);
+    sendTestMessageOrImage({
+      text: parsedQ.text,
+      imageDataUrl: parsedQ.imageDataUrl,
+      imageUrl: parsedQ.imageUrl,
+      filename: parsedQ.imageName
+    }).catch((err) => showToast('Lỗi gửi ảnh/tin nhắn: ' + err.message, 'error'));
     switchRightTab('eval');
 
     if (state.manualRunner.timerId) clearTimeout(state.manualRunner.timerId);
@@ -11163,13 +11471,16 @@
             status: (saved[i] && ['pending', 'pass', 'fail'].includes(saved[i].status)) ? saved[i].status : 'pending',
             botReply: (saved[i] && saved[i].botReply) ? String(saved[i].botReply) : '',
             reason: (saved[i] && saved[i].reason) ? String(saved[i].reason) : '',
-            guestName: (saved[i] && saved[i].guestName) ? String(saved[i].guestName) : ''
+            guestName: (saved[i] && saved[i].guestName) ? String(saved[i].guestName) : '',
+            imageDataUrl: (saved[i] && saved[i].imageDataUrl) ? String(saved[i].imageDataUrl) : '',
+            imageUrl: (saved[i] && saved[i].imageUrl) ? String(saved[i].imageUrl) : '',
+            imageName: (saved[i] && saved[i].imageName) ? String(saved[i].imageName) : ''
           }));
           return;
         }
       }
     } catch (_) {}
-    cl22State.items = CL22_DEFAULT_ITEMS.map(d => ({ ...d, status: 'pending', botReply: '', reason: '', guestName: '' }));
+    cl22State.items = CL22_DEFAULT_ITEMS.map(d => ({ ...d, status: 'pending', botReply: '', reason: '', guestName: '', imageDataUrl: '', imageUrl: '', imageName: '' }));
   }
 
   function cl22SaveState() {
@@ -11180,7 +11491,10 @@
         status: it.status === 'running' ? 'pending' : it.status,
         botReply: it.botReply || '',
         reason: it.reason || '',
-        guestName: it.guestName || ''
+        guestName: it.guestName || '',
+        imageDataUrl: it.imageDataUrl || '',
+        imageUrl: it.imageUrl || '',
+        imageName: it.imageName || ''
       }))));
     } catch (_) {}
   }
@@ -11223,6 +11537,8 @@
         const statusCls = item.status === 'pass' ? 'is-pass' : (item.status === 'fail' ? 'is-fail' : (item.status === 'running' ? 'is-running' : ''));
         const dotCls = item.status === 'pass' ? 'pass' : (item.status === 'fail' ? 'fail' : (item.status === 'running' ? 'warn' : 'muted'));
         const statusLabel = item.status === 'pass' ? 'Đạt' : (item.status === 'fail' ? 'Lỗi' : (item.status === 'running' ? 'Đang test...' : 'Chờ'));
+        const hasImg = Boolean(item.imageDataUrl || item.imageUrl);
+        const imgSrc = item.imageDataUrl || item.imageUrl || '';
         html += `
           <div class="cl22-card ${statusCls}" data-cl22-id="${item.id}">
             <div class="cl22-card-top">
@@ -11235,7 +11551,19 @@
                 ${item.status === 'running' ? '⏳' : '▶ Test'}
               </button>
             </div>
-            <input type="text" class="cl22-q-input" data-cl22-q="${item.id}" value="${escapeHtml(item.question)}" placeholder="Nhập câu hỏi kiểm thử...">
+            <input type="text" class="cl22-q-input" data-cl22-q="${item.id}" value="${escapeHtml(item.question)}" placeholder="Nhập câu hỏi kiểm thử (hoặc đính kèm ảnh bên dưới)...">
+            <div class="test-img-attach-row">
+              <button type="button" class="test-img-btn cl22-attach-img-btn" data-cl22-img="${item.id}" ${cl22State.running ? 'disabled' : ''} title="Đính kèm hình ảnh để test xem AI có hiểu ảnh & ngữ cảnh không">
+                🖼️ ${hasImg ? 'Đổi ảnh' : 'Gửi kèm ảnh'}
+              </button>
+              ${hasImg ? `
+                <div class="test-img-preview-chip">
+                  <img src="${escapeHtml(imgSrc)}" class="test-img-thumb" alt="Ảnh test">
+                  <span class="test-img-name" title="${escapeHtml(item.imageName || 'ảnh test')}">${escapeHtml(item.imageName || 'ảnh test')}</span>
+                  <button type="button" class="test-img-remove cl22-remove-img-btn" data-cl22-rmimg="${item.id}" ${cl22State.running ? 'disabled' : ''} title="Gỡ ảnh đính kèm">✕</button>
+                </div>
+              ` : ''}
+            </div>
             <div class="cl22-goal">Mục tiêu: ${escapeHtml(item.goal)}</div>
             ${(item.botReply || item.reason) ? `
               <div class="cl22-result-box">
@@ -11275,6 +11603,53 @@
         cl22RunCases([id]);
       });
     });
+
+    cl22El.listContainer.querySelectorAll('.cl22-attach-img-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-cl22-img'));
+        const sharedInput = document.getElementById('cl22-shared-image-input');
+        if (!sharedInput) return;
+        sharedInput.dataset.targetItemId = String(id);
+        sharedInput.value = '';
+        sharedInput.click();
+      });
+    });
+
+    cl22El.listContainer.querySelectorAll('.cl22-remove-img-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-cl22-rmimg'));
+        const found = cl22State.items.find(x => x.id === id);
+        if (found) {
+          found.imageDataUrl = '';
+          found.imageUrl = '';
+          found.imageName = '';
+          cl22SaveState();
+          cl22Render();
+        }
+      });
+    });
+  }
+
+  const cl22SharedImgInput = document.getElementById('cl22-shared-image-input');
+  if (cl22SharedImgInput) {
+    cl22SharedImgInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const itemId = Number(cl22SharedImgInput.dataset.targetItemId || '0');
+      const found = cl22State.items.find(x => x.id === itemId);
+      if (!file || !found) return;
+      try {
+        const compressed = await compressImageFileToDataUrl(file);
+        found.imageDataUrl = compressed.dataUrl;
+        found.imageName = compressed.name;
+        cl22SaveState();
+        cl22Render();
+        showToast(`🖼️ Đã đính kèm ảnh "${compressed.name}" vào tình huống #${String(found.id).padStart(2, '0')}!`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Không đọc được file ảnh', 'error');
+      } finally {
+        cl22SharedImgInput.value = '';
+      }
+    });
   }
 
   async function cl22RunSingle(item, opts = {}) {
@@ -11304,8 +11679,26 @@
 
     const baselineBotIds = await captureBotMessageBaselineIds(pageId);
     const sentAt = Date.now();
-    if (cl22El.progressText) cl22El.progressText.textContent = `${guestLabel ? `[${guestLabel}] ` : ''}#${item.id}: Đang gửi & chờ bot trả lời...`;
-    sendPromptToChat(item.question);
+    const hasAttachedImg = Boolean(item.imageDataUrl || item.imageUrl);
+    if (cl22El.progressText) cl22El.progressText.textContent = `${guestLabel ? `[${guestLabel}] ` : ''}#${item.id}: Đang gửi ${hasAttachedImg ? 'hình ảnh & câu hỏi ' : ''}& chờ bot trả lời...`;
+
+    const parsedItemQ = parseQuestionWithImage(item.question || '');
+    const useImgData = item.imageDataUrl || parsedItemQ.imageDataUrl || '';
+    const useImgUrl = item.imageUrl || parsedItemQ.imageUrl || '';
+    const useImgName = item.imageName || parsedItemQ.imageName || 'test-image.jpg';
+    try {
+      await sendTestMessageOrImage({
+        text: parsedItemQ.text,
+        imageDataUrl: useImgData,
+        imageUrl: useImgUrl,
+        filename: useImgName,
+        pageId,
+        clientId: getActiveBbhClientId(pageId)
+      });
+    } catch (imgErr) {
+      showToast(`⚠️ Lỗi gửi ảnh tình huống #${item.id}: ${imgErr.message}`, 'warning');
+      if (parsedItemQ.text) sendPromptToChat(parsedItemQ.text);
+    }
 
     const waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait, baselineBotIds);
     const replies = waitRes.replies || [];
@@ -11319,8 +11712,9 @@
           mode: 'checklist_22',
           group: item.group,
           case_title: `#${item.id} ${item.title}`,
-          question: item.question,
-          expected_behavior: item.goal
+          question: `${hasAttachedImg ? '[Khách đã gửi kèm hình ảnh sản phẩm/mẫu] ' : ''}${parsedItemQ.text || item.question}`,
+          expected_behavior: `${item.goal}${hasAttachedImg ? ' (AI phải hiểu đúng hình ảnh khách vừa gửi trong ngữ cảnh hội thoại)' : ''}`,
+          has_image: Boolean(useImgData || useImgUrl)
         },
         botReplies: replies,
         conversationTurns: Array.isArray(opts.conversationHistory) && opts.conversationHistory.length > 0
@@ -11772,6 +12166,8 @@
     const composerInput = document.getElementById('pk-composer-input');
     const previewBox = document.getElementById('pk-preview-box');
     const btnSendReset = document.getElementById('btn-pk-send-reset');
+    const btnSendImage = document.getElementById('btn-pk-send-image');
+    const pkImagePicker = document.getElementById('pk-image-picker');
     const btnPreviewTrans = document.getElementById('btn-pk-preview-trans');
     const btnSendRaw = document.getElementById('btn-pk-send-raw');
     const btnTranslateSend = document.getElementById('btn-pk-translate-send');
@@ -11991,12 +12387,21 @@
 
       for (const m of msgs) {
         const isClient = m.role === 'client';
-        const rawText = String(m.text || '').trim();
-        if (!rawText) continue;
+        const imgUrls = Array.isArray(m.image_urls) ? m.image_urls.filter(Boolean) : [];
+        let rawText = String(m.text || '').trim();
+        if (imgUrls.length > 0) {
+          rawText = rawText.replace(/\[Đính kèm:\s*image\s+https?:\/\/[^\]]+\]/gi, '').trim();
+        }
+        if (!rawText && imgUrls.length === 0) continue;
         const timeStr = formatMsgTime(m.timestamp || m.ts);
         const cacheKey = `vi::${rawText}`;
         const translated = pkTransCache.get(cacheKey);
-        const skip = shouldSkipTranslate(rawText) || isLikelyVietnamese(rawText);
+        const skip = !rawText || shouldSkipTranslate(rawText) || isLikelyVietnamese(rawText);
+
+        let imgsHtml = '';
+        if (imgUrls.length > 0) {
+          imgsHtml = `<div class="pk-msg-images">${imgUrls.map(u => `<img src="${escapeHtml(u)}" class="pk-msg-img" alt="Hình ảnh" onclick="window.open('${escapeHtml(u)}','_blank')">`).join('')}</div>`;
+        }
 
         let transHtml = '';
         if (!skip) {
@@ -12023,7 +12428,8 @@
               ${timeStr ? `<span style="font-weight: 500; opacity: 0.75;">${timeStr}</span>` : ''}
             </div>
             <div class="pk-bubble">
-              <div class="pk-orig-text">${escapeHtml(rawText)}</div>
+              ${imgsHtml}
+              ${rawText ? `<div class="pk-orig-text">${escapeHtml(rawText)}</div>` : ''}
               ${transHtml}
             </div>
           </div>`);
@@ -12290,6 +12696,32 @@
         sendResetCommand(false);
         setTimeout(() => pkSyncMessages(true), 900);
         setTimeout(() => pkSyncMessages(true), 2800);
+      });
+    }
+    if (btnSendImage && pkImagePicker) {
+      btnSendImage.addEventListener('click', () => {
+        pkImagePicker.value = '';
+        pkImagePicker.click();
+      });
+      pkImagePicker.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        btnSendImage.disabled = true;
+        try {
+          const compressed = await compressImageFileToDataUrl(file);
+          await sendImageToBbhChat({
+            imageDataUrl: compressed.dataUrl,
+            filename: compressed.name
+          });
+          setTimeout(() => pkSyncMessages(true), 900);
+          setTimeout(() => pkSyncMessages(true), 3200);
+          setTimeout(() => pkSyncMessages(true), 6000);
+        } catch (err) {
+          showToast('Lỗi gửi ảnh: ' + err.message, 'error');
+        } finally {
+          btnSendImage.disabled = false;
+          pkImagePicker.value = '';
+        }
       });
     }
     if (composerInput) {

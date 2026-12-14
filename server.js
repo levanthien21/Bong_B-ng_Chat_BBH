@@ -1920,12 +1920,27 @@ async function fetchBbhEmbedMessages(pageId, clientId, sinceTs = 0, limit = 50, 
         const text = extractRichBbhMessageText(m);
         const mType = String(m.message_type || m.sender_type || m.from || '').toLowerCase();
         const isClient = mType === 'client' || mType === 'user' || mType === 'customer' || m.is_client === true || (m.sender_id && String(m.sender_id) === String(clientId));
+        const imgUrls = [];
+        if (Array.isArray(m.message_attachments)) {
+          m.message_attachments.forEach(att => {
+            if (att && att.type === 'image' && att.payload && att.payload.url && /^https?:\/\//i.test(att.payload.url)) {
+              imgUrls.push(String(att.payload.url).trim());
+            }
+          });
+        }
+        if (imgUrls.length === 0 && Array.isArray(m.attachment_meta)) {
+          m.attachment_meta.forEach(meta => {
+            const u = meta?.thumbnails?.['300']?.url || meta?.url || '';
+            if (u && /^https?:\/\//i.test(u)) imgUrls.push(String(u).trim());
+          });
+        }
         return {
           id: String(m._id || m.message_mid || m.id || ('msg_' + ts + '_' + idx + '_' + text.slice(0, 12))),
           role: isClient ? 'client' : 'bot',
           message_type: m.message_type || '',
           text,
-          has_attachments: Array.isArray(m.message_attachments) && m.message_attachments.length > 0,
+          image_urls: imgUrls,
+          has_attachments: (Array.isArray(m.message_attachments) && m.message_attachments.length > 0) || imgUrls.length > 0,
           timestamp: ts,
           created_at: m.createdAt || m.created_at || m.time || new Date().toISOString()
         };
@@ -4634,6 +4649,92 @@ async function handleRequest(req, res) {
       const name = String(parsedUrl.searchParams.get('name') || 'QA Tester AI').trim();
       const clientId = await initBbhEmbedClient(pageId, name);
       return sendJSON(res, 200, { ok: Boolean(clientId), client_id: clientId || '' });
+    }
+
+    // Send an image directly into an active Botbanhang embed conversation (for Vision / Context QA testing)
+    if (pathname === '/api/bbh/send-image' && req.method === 'POST') {
+      try {
+        const body = await parseBody(req);
+        const pageId = String(body.page_id || '').trim();
+        const clientId = String(body.client_id || '').trim();
+        const imageDataUrl = String(body.image_data_url || '').trim();
+        const imageUrl = String(body.image_url || '').trim();
+        const rawFilename = String(body.filename || 'test-image.jpg').trim().replace(/[^a-zA-Z0-9._-]/g, '_') || 'test-image.jpg';
+
+        if (!pageId || !clientId) {
+          return sendJSON(res, 400, { ok: false, message: 'Thiếu page_id hoặc client_id phiên chat đang mở.' });
+        }
+
+        let imgBuffer = null;
+        let mimeType = 'image/jpeg';
+
+        if (imageDataUrl.startsWith('data:')) {
+          const m = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+          if (!m) {
+            return sendJSON(res, 400, { ok: false, message: 'Định dạng ảnh base64 không hợp lệ.' });
+          }
+          mimeType = m[1].toLowerCase();
+          imgBuffer = Buffer.from(m[2], 'base64');
+        } else if (/^https?:\/\//i.test(imageUrl)) {
+          const dlRes = await fetch(imageUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+            signal: AbortSignal.timeout(12000)
+          });
+          if (!dlRes.ok) {
+            return sendJSON(res, 400, { ok: false, message: `Không tải được ảnh từ URL (HTTP ${dlRes.status}).` });
+          }
+          const ct = String(dlRes.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('image/')) mimeType = ct.split(';')[0].trim();
+          const ab = await dlRes.arrayBuffer();
+          imgBuffer = Buffer.from(ab);
+        } else {
+          return sendJSON(res, 400, { ok: false, message: 'Chưa cung cấp ảnh (file hoặc URL ảnh hợp lệ).' });
+        }
+
+        if (!imgBuffer || imgBuffer.length === 0) {
+          return sendJSON(res, 400, { ok: false, message: 'Dữ liệu ảnh trống.' });
+        }
+        if (imgBuffer.length > 3.5 * 1024 * 1024) {
+          return sendJSON(res, 400, { ok: false, message: 'Ảnh vượt quá giới hạn dung lượng (3.5MB).' });
+        }
+
+        const ext = mimeType.includes('png') ? 'png' : (mimeType.includes('webp') ? 'webp' : 'jpg');
+        const safeName = /\.(png|jpe?g|webp|gif)$/i.test(rawFilename) ? rawFilename : `${rawFilename}.${ext}`;
+
+        const fd = new FormData();
+        fd.append('file', new Blob([imgBuffer], { type: mimeType }), safeName);
+        fd.append('page_id', pageId);
+        fd.append('client_id', clientId);
+
+        const bbhRes = await fetch('https://chatbox-public-v2.botbanhang.vn/embed/message/send_message', {
+          method: 'POST',
+          headers: {
+            'Origin': 'https://chatbox-embed-ui.botbanhang.vn',
+            'Referer': 'https://chatbox-embed-ui.botbanhang.vn/'
+          },
+          body: fd,
+          signal: AbortSignal.timeout(15000)
+        });
+        const bbhText = await bbhRes.text();
+        let bbhJson = null;
+        try { bbhJson = JSON.parse(bbhText); } catch (e) {}
+
+        if (!bbhRes.ok || (bbhJson && bbhJson.code && bbhJson.code !== 200)) {
+          return sendJSON(res, 502, {
+            ok: false,
+            message: (bbhJson && (bbhJson.message || bbhJson.error)) || `Botbanhang trả về HTTP ${bbhRes.status}`,
+            raw: bbhText.slice(0, 200)
+          });
+        }
+
+        return sendJSON(res, 200, {
+          ok: true,
+          message_id: bbhJson?.data || '',
+          bytes: imgBuffer.length
+        });
+      } catch (err) {
+        return sendJSON(res, 500, { ok: false, message: 'Lỗi gửi ảnh vào chatbox: ' + err.message });
+      }
     }
 
     // Fast Pancake-style Live Translator (Thai / Multi-language <-> Vietnamese) with multi-engine + AI fallback & LRU cache
