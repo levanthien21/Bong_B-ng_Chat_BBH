@@ -5328,3 +5328,173 @@ html:not(.dark) .left-tabs-nav {
 html:not(.dark) #BBH-EMBED-CONTAINER {
   box-shadow: 0 22px 50px -12px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(148, 163, 184, 0.55);
 }
+
+/* Palette Toggle Dot */
+.palette-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #D97757 0%, #F5C27B 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  flex-shrink: 0;
+}
+
+html.theme-warm:not(.dark) .palette-dot {
+  background: linear-gradient(135deg, #0F172A 0%, #3B5BDB 100%);
+  border-color: rgba(15, 23, 42, 0.35);
+}
+
+/* ================================================================
+   WARM CREAM & TERRACOTTA THEME (GIAO DIỆN VÀNG ẤM BẢN CŨ THIỆN BBH)
+   ================================================================ */
+html.theme-warm:not(.dark) {
+  --bg-canvas: #F5F2E9;
+  --bg-surface: #FAF8F2;
+  --bg-panel: #F2EFE6;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #EAE5D9;
+  --bg-hover: #E3DDD0;
+  --bg-elevated: #FFFFFF;
+
+  --text-primary: #1A1816;
+  --text-secondary: #57534E;
+  --text-muted: #847E75;
+  --text-on-accent: #FFFFFF;
+
+  --accent: #D97757;
+  --accent-hover: #C26142;
+  --accent-soft: rgba(217, 119, 87, 0.14);
+  --accent-border: rgba(217, 119, 87, 0.4);
+  --accent-ink: #A3482B;
+  --accent-gradient: linear-gradient(135deg, #D97757 0%, #E88F73 100%);
+  --accent-glow: 0 4px 14px rgba(217, 119, 87, 0.26);
+
+  --dark-cta: #D97757;
+  --on-dark-cta: #FFFFFF;
+
+  --success: #0D9488;
+  --success-soft: rgba(13, 148, 136, 0.13);
+  --success-ink: #0F766E;
+  --indigo: #D97757;
+  --indigo-soft: rgba(217, 119, 87, 0.14);
+  --teal: #0D9488;
+  --teal-soft: rgba(13, 148, 136, 0.13);
+
+  --border-subtle: #E2DCCE;
+  --border-strong: #CCC4B3;
+  --dot-color: #D6CFC0;
+  --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.05);
+  --shadow-md: 0 10px 28px -6px rgba(28, 25, 23, 0.1), 0 2px 6px rgba(28, 25, 23, 0.04);
+  --shadow-lg: 0 24px 56px -12px rgba(28, 25, 23, 0.16), 0 4px 12px rgba(28, 25, 23, 0.06);
+}
+
+html.theme-warm:not(.dark) .top-header {
+  background: linear-gradient(90deg, #F4EFE3 0%, #EFE9DA 100%) !important;
+  border-bottom: 1px solid #DCD4C3 !important;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.06) !important;
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .brand-title {
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .page-id-badge,
+html.theme-warm:not(.dark) .top-header .brand-subtitle-row {
+  color: #78716C !important;
+}
+
+html.theme-warm:not(.dark) .top-header .emil-header-btn,
+html.theme-warm:not(.dark) .top-header .emil-header-icon-btn {
+  background: #FFFFFF !important;
+  border-color: #DCD4C3 !important;
+  color: #292524 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .emil-header-btn:hover,
+html.theme-warm:not(.dark) .top-header .emil-header-icon-btn:hover {
+  background: #FAF6EC !important;
+  border-color: #D97757 !important;
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .emil-header-btn.emil-header-cta,
+html.theme-warm:not(.dark) .top-header .emil-header-btn.emil-header-cta:hover {
+  background: linear-gradient(135deg, #D97757 0%, #C86444 100%) !important;
+  border-color: #C26142 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(217, 119, 87, 0.32) !important;
+}
+
+html.theme-warm:not(.dark) .top-header .model-status-chip .emil-model-chip {
+  color: #292524 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .emil-header-divider {
+  background: #DCD4C3 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .user-pill,
+html.theme-warm:not(.dark) .top-header .emil-user-pill {
+  background: #FFFFFF !important;
+  border-color: #DCD4C3 !important;
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .user-name {
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .top-header .user-avatar {
+  background: #D97757 !important;
+  color: #FFFFFF !important;
+}
+
+html.theme-warm:not(.dark) .stage-embed-bar,
+html.theme-warm:not(.dark) .side-panel .panel-header,
+html.theme-warm:not(.dark) .panel-header,
+html.theme-warm:not(.dark) .metric-strip-bar {
+  background: #FAF7EF !important;
+  border-color: #E2DCCE !important;
+}
+
+html.theme-warm:not(.dark) .side-panel {
+  background: #F4F0E5 !important;
+  border-color: #E2DCCE !important;
+}
+
+html.theme-warm:not(.dark) .right-tabs-nav,
+html.theme-warm:not(.dark) .left-tabs-nav {
+  background: #EFEAE0 !important;
+  border-color: #E2DCCE !important;
+}
+
+html.theme-warm:not(.dark) .clean-card,
+html.theme-warm:not(.dark) .side-panel .clean-card,
+html.theme-warm:not(.dark) .cl22v-group,
+html.theme-warm:not(.dark) .cl22v-bg {
+  background: #FFFFFF !important;
+  border-color: #E2DCCE !important;
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.05) !important;
+}
+
+html.theme-warm:not(.dark) .input,
+html.theme-warm:not(.dark) .textarea,
+html.theme-warm:not(.dark) .select,
+html.theme-warm:not(.dark) .cl22v-input {
+  background: #FCFBF7 !important;
+  border-color: #DCD4C3 !important;
+  color: #1A1816 !important;
+}
+
+html.theme-warm:not(.dark) .input:focus,
+html.theme-warm:not(.dark) .textarea:focus,
+html.theme-warm:not(.dark) .select:focus,
+html.theme-warm:not(.dark) .cl22v-input:focus {
+  background: #FFFFFF !important;
+  border-color: #D97757 !important;
+}
+
+html.theme-warm:not(.dark) #BBH-EMBED-CONTAINER {
+  box-shadow: 0 22px 50px -12px rgba(28, 25, 23, 0.18), 0 0 0 1px #D6CFC0 !important;
+}

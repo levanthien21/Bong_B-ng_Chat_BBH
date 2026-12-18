@@ -14751,16 +14751,34 @@
     seg.id = 'theme-seg';
     seg.setAttribute('role', 'radiogroup');
     seg.setAttribute('aria-label', 'Giao diện');
-    seg.innerHTML = '<button type="button" class="seg-btn" role="radio" data-theme-v="light">Sáng</button><button type="button" class="seg-btn" role="radio" data-theme-v="dark">Tối</button><button type="button" class="seg-btn" role="radio" data-theme-v="system">Theo hệ thống</button>';
+    seg.innerHTML = '<button type="button" class="seg-btn" role="radio" data-theme-v="warm">Vàng ấm</button><button type="button" class="seg-btn" role="radio" data-theme-v="light">Navy</button><button type="button" class="seg-btn" role="radio" data-theme-v="dark">Tối</button><button type="button" class="seg-btn" role="radio" data-theme-v="system">Hệ thống</button>';
     const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const syncPaletteBtn = () => {
+      const lbl = document.getElementById('palette-toggle-label');
+      const btn = document.getElementById('btn-palette-toggle');
+      const isWarm = document.documentElement.classList.contains('theme-warm') && !document.documentElement.classList.contains('dark');
+      if (lbl) lbl.textContent = isWarm ? 'Navy' : 'Vàng ấm';
+      if (btn) btn.title = isWarm ? 'Chuyển sang giao diện Navy' : 'Chuyển sang giao diện Vàng ấm (bản cũ)';
+    };
     const apply = (v) => {
-      const dark = v === 'dark' || (v === 'system' && mq && mq.matches);
-      document.documentElement.classList.toggle('dark', dark);
+      if (v === 'warm') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('theme-warm');
+        localStorage.setItem('bbh_theme_palette', 'warm');
+      } else {
+        const dark = v === 'dark' || (v === 'system' && mq && mq.matches);
+        document.documentElement.classList.toggle('dark', dark);
+        if (v === 'light') {
+          document.documentElement.classList.remove('theme-warm');
+          localStorage.setItem('bbh_theme_palette', 'navy');
+        }
+      }
       seg.querySelectorAll('[data-theme-v]').forEach(b => {
         const on = b.dataset.themeV === v;
         b.classList.toggle('active', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
       });
+      syncPaletteBtn();
     };
     seg.addEventListener('click', (e) => {
       const b = e.target.closest('[data-theme-v]');
@@ -14768,8 +14786,18 @@
       localStorage.setItem('bbh_theme', b.dataset.themeV);
       apply(b.dataset.themeV);
     });
+    const paletteBtn = document.getElementById('btn-palette-toggle');
+    if (paletteBtn) {
+      paletteBtn.addEventListener('click', () => {
+        const isWarmNow = document.documentElement.classList.contains('theme-warm') && !document.documentElement.classList.contains('dark');
+        const nextMode = isWarmNow ? 'light' : 'warm';
+        localStorage.setItem('bbh_theme', nextMode);
+        apply(nextMode);
+      });
+    }
     if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (localStorage.getItem('bbh_theme') === 'system') apply('system'); });
-    apply(localStorage.getItem('bbh_theme') || 'light');
+    const initTheme = localStorage.getItem('bbh_theme') || (localStorage.getItem('bbh_theme_palette') === 'warm' ? 'warm' : 'light');
+    apply(initTheme);
     return seg;
   }
   const displayMenu = $('display-menu');
