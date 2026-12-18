@@ -91,7 +91,7 @@
     'gemini-2.5-flash': {
       provider: 'gemini',
       name: 'Google Gemini 2.5 Flash (Khuyên dùng - Chuẩn nhất)',
-      badge: '🌟 Gemini 2.5 Flash',
+      badge: 'Gemini 2.5 Flash',
       isFree: true,
       needsKey: true,
       keyLabel: 'Google Gemini API Key:',
@@ -102,7 +102,7 @@
     'gemini-1.5-flash': {
       provider: 'gemini',
       name: 'Google Gemini Flash (Tự động chọn bản mới nhất)',
-      badge: '🌟 Gemini Flash (Free)',
+      badge: 'Gemini Flash (Free)',
       isFree: true,
       needsKey: true,
       keyLabel: 'Google Gemini API Key:',
@@ -113,29 +113,29 @@
     'local-free': {
       provider: 'local',
       name: 'Smart Local AI (Miễn phí 0đ - Không cần Key)',
-      badge: '🛡️ Local AI (0đ)',
+      badge: 'Local AI (0đ)',
       isFree: true,
       needsKey: false,
       keyLabel: 'Không cần API Key',
       keyPlaceholder: 'Chế độ Local AI không cần bất kỳ API Key nào',
-      helpText: '<b>🛡️ Chế độ AI Cục Bộ (0đ Vĩnh Viễn):</b> Tự động đọc dữ liệu 2 File để dựng câu hỏi & chấm điểm, không tốn chi phí, không cần key, không sợ nghẽn mạng hay hết quota!',
+      helpText: '<b>Chế độ AI Cục Bộ (0đ Vĩnh Viễn):</b> Tự động đọc dữ liệu 2 File để dựng câu hỏi & chấm điểm, không tốn chi phí, không cần key, không sợ nghẽn mạng hay hết quota!',
       rateLimitHint: '0đ - Không cần Key'
     },
     'ollama': {
       provider: 'ollama',
       name: 'Ollama Local LLM (0đ Tự lưu trữ - qwen2.5, llama3.2, deepseek-r1)',
-      badge: '🦙 Ollama Local (0đ)',
+      badge: 'Ollama Local (0đ)',
       isFree: true,
       needsKey: false,
       keyLabel: 'Không cần API Key (Kết nối Ollama)',
       keyPlaceholder: 'Ollama chạy trực tiếp trên máy tính hoặc máy chủ riêng (mặc định localhost:11434)',
-      helpText: '<b>🦙 Chạy AI với Ollama (0đ - Riêng tư 100%):</b> Hỗ trợ Qwen 2.5, Llama 3.2, DeepSeek-R1 chạy trực tiếp trên máy của bạn (mặc định <code>http://localhost:11434</code>) hoặc bất kỳ máy chủ Ollama nào. Không tốn phí, không giới hạn request, không phụ thuộc API bên ngoài!',
+      helpText: '<b>Chạy AI với Ollama (0đ - Riêng tư 100%):</b> Hỗ trợ Qwen 2.5, Llama 3.2, DeepSeek-R1 chạy trực tiếp trên máy của bạn (mặc định <code>http://localhost:11434</code>) hoặc bất kỳ máy chủ Ollama nào. Không tốn phí, không giới hạn request, không phụ thuộc API bên ngoài!',
       rateLimitHint: '0đ - Vô hạn Tokens'
     },
     'gemini-2.0-flash': {
       provider: 'gemini',
       name: 'Google Gemini 2.0 Flash (Free Siêu Tốc)',
-      badge: '⚡ Gemini 2.0 Flash (Free)',
+      badge: 'Gemini 2.0 Flash (Free)',
       isFree: true,
       needsKey: true,
       keyLabel: 'Google Gemini API Key:',
@@ -146,7 +146,7 @@
     'llama-3.3-70b-versatile': {
       provider: 'groq',
       name: 'Groq Llama 3.3 70B (Free Tốc độ cao)',
-      badge: '🚀 Groq Llama 3.3 70B (Free)',
+      badge: 'Groq Llama 3.3 70B (Free)',
       isFree: true,
       needsKey: true,
       keyLabel: 'Groq API Key:',
@@ -157,7 +157,7 @@
     'deepseek-chat': {
       provider: 'deepseek',
       name: 'DeepSeek-V3 (deepseek-chat)',
-      badge: '🧠 DeepSeek-V3',
+      badge: 'DeepSeek-V3',
       isFree: false,
       needsKey: true,
       keyLabel: 'DeepSeek API Key:',
@@ -168,7 +168,7 @@
     'deepseek-reasoner': {
       provider: 'deepseek',
       name: 'DeepSeek-R1 (deepseek-reasoner)',
-      badge: '🧩 DeepSeek-R1',
+      badge: 'DeepSeek-R1',
       isFree: false,
       needsKey: true,
       keyLabel: 'DeepSeek API Key:',
@@ -195,6 +195,7 @@
     formResetPwd: document.getElementById('form-reset-pwd'),
     resetEmail: document.getElementById('reset-email'),
     resetNewPassword: document.getElementById('reset-new-password'),
+    resetCurrentPassword: document.getElementById('reset-current-password'),
     btnToggleResetPwd: document.getElementById('btn-toggle-reset-pwd'),
     btnToggleRegPwd: document.getElementById('btn-toggle-reg-pwd'),
     linkBackToLogin: document.getElementById('link-back-to-login'),
@@ -553,19 +554,58 @@
   // UTILITIES & TOASTS
   // ==========================================================================
 
-  function showToast(message, type = 'info') {
+  const TOAST_ICONS = {
+    success: '<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+    warning: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    error: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>'
+  };
+  // showToast(message, type, { desc, action: { label, onClick }, duration })
+  function showToast(message, type = 'info', opts = {}) {
+    if (!el.toastHost) return;
+    const kind = TOAST_ICONS[type] ? type : 'info';
     const toast = document.createElement('div');
-    toast.className = 'toast-item';
-    const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
-    toast.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+    toast.className = `toast-item toast-${kind}`;
+    toast.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    toast.innerHTML = `
+      <svg class="toast-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOAST_ICONS[kind]}</svg>
+      <div class="toast-body">
+        <div class="toast-title">${escapeHtml(message)}</div>
+        ${opts.desc ? `<div class="toast-desc">${escapeHtml(opts.desc)}</div>` : ''}
+        ${opts.action ? `<button type="button" class="toast-action">${escapeHtml(opts.action.label)}</button>` : ''}
+      </div>
+      <button type="button" class="toast-close" aria-label="Đóng thông báo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>`;
+    let timer = null;
+    const dismiss = () => {
+      clearTimeout(timer);
+      toast.classList.add('is-leaving');
+      setTimeout(() => toast.remove(), 200);
+    };
+    toast.querySelector('.toast-close').addEventListener('click', dismiss);
+    if (opts.action) toast.querySelector('.toast-action').addEventListener('click', () => { try { opts.action.onClick(); } finally { dismiss(); } });
     el.toastHost.appendChild(toast);
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateY(-10px)';
-      toast.style.transition = 'all 0.25s ease';
-      setTimeout(() => toast.remove(), 250);
-    }, 3500);
+    const items = el.toastHost.querySelectorAll('.toast-item:not(.is-leaving)');
+    if (items.length > 3) items[0].remove();
+    const duration = opts.duration || (opts.action ? 7000 : (kind === 'error' ? 6000 : 3500));
+    timer = setTimeout(dismiss, duration);
+    toast.addEventListener('mouseenter', () => clearTimeout(timer));
+    toast.addEventListener('mouseleave', () => { timer = setTimeout(dismiss, 2000); });
   }
+  window.__toast = (...args) => showToast(...args);
+
+  // Tài khoản: đọc user hiện tại & đổi mật khẩu khi đang đăng nhập
+  window.__bbhGetUser = () => state.user;
+  window.__bbhChangePassword = async (currentPassword, newPassword) => {
+    const email = state.user && state.user.email;
+    if (!email) throw new Error('Chưa đăng nhập.');
+    const data = await api('/api/auth/reset-password', 'POST', { email, currentPassword, newPassword });
+    state.token = data.token;
+    state.user = data.user;
+    localStorage.setItem('bbh_auth_token', data.token);
+    if (data.voucher && data.user) saveAccountToVault(data.user, data.voucher);
+    applyAuthState();
+    return data;
+  };
 
   function escapeHtml(str) {
     if (!str) return '';
@@ -617,7 +657,9 @@
     const res = await fetch(path, opts);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.message || `Lỗi máy chủ (${res.status})`);
+      const err = new Error(data.message || `Lỗi máy chủ (${res.status})`);
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
@@ -636,7 +678,7 @@
       const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('bbh_theme', isDark ? 'dark' : 'light');
       updateThemeIcon();
-      showToast(isDark ? 'Giao diện Tối (Claude Dark)' : 'Giao diện Sáng (Claude Light)');
+      showToast(isDark ? 'Giao diện Tối' : 'Giao diện Sáng');
     });
   }
 
@@ -685,11 +727,11 @@
 
   function restoreSavedCredentials() {
     const savedEmail = localStorage.getItem('bbh_saved_email');
-    const savedPass = localStorage.getItem('bbh_saved_password');
+    // Không bao giờ lưu mật khẩu trên trình duyệt; xoá mật khẩu do bản cũ đã lưu (nếu có)
+    localStorage.removeItem('bbh_saved_password');
     const rememberMe = localStorage.getItem('bbh_remember_me') !== 'false';
     if (el.loginRememberMe) el.loginRememberMe.checked = rememberMe;
     if (savedEmail && el.loginIdentifier) el.loginIdentifier.value = savedEmail;
-    if (savedPass && el.loginPassword) el.loginPassword.value = savedPass;
     if (!savedEmail && el.loginIdentifier && !el.loginIdentifier.value) {
       el.loginIdentifier.value = 'thienlv.bbh@gmail.com';
     }
@@ -700,7 +742,7 @@
     btn.addEventListener('click', () => {
       const isPwd = input.type === 'password';
       input.type = isPwd ? 'text' : 'password';
-      btn.textContent = isPwd ? '🙈' : '👁️';
+      btn.innerHTML = isPwd ? '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>' : '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>';
     });
   }
 
@@ -930,6 +972,111 @@
     return k || '__default__';
   }
 
+  // ============================================================================
+  // ĐỒNG BỘ DỮ LIỆU LÀM VIỆC THEO TÀI KHOẢN (đổi máy / đổi trình duyệt vẫn còn)
+  // Mỗi khóa localStorage được ghi kèm mốc thời gian; bản mới hơn (máy hay máy chủ) thắng.
+  // ============================================================================
+  const WS_TS_PREFIX = 'bbh_ws_ts::';
+  const wsTimers = {};
+  let wsGlobalPulledFor = '';
+
+  function wsServerKey(localKey) {
+    const safe = (v) => String(v || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 100);
+    if (localKey === 'bbh_prompt_builder_vault_v1') return 'pb';
+    if (localKey === 'bbh_manual_questions') return 'mq';
+    if (localKey === 'bbh_test_user_clients') return 'tuc';
+    const mq = localKey.match(/^bbh_manual_questions_(.+)$/);
+    if (mq) return 'mq:' + safe(mq[1]);
+    const g = localKey.match(/^bbh_checklist22_v2_(.+)_guests$/);
+    if (g) return 'cl22g:' + safe(g[1]);
+    const c = localKey.match(/^bbh_checklist22_v2_(.+)$/);
+    if (c) return 'cl22:' + safe(c[1]);
+    return '';
+  }
+
+  function wsTouch(localKey) {
+    const sk = wsServerKey(localKey);
+    if (!sk || !state.user) return;
+    const ts = new Date().toISOString();
+    try { localStorage.setItem(WS_TS_PREFIX + localKey, ts); } catch (_) {}
+    clearTimeout(wsTimers[localKey]);
+    wsTimers[localKey] = setTimeout(async () => {
+      const raw = localStorage.getItem(localKey);
+      let data = raw;
+      try { data = raw === null ? null : JSON.parse(raw); } catch (_) { data = raw; }
+      try {
+        await api(`/api/user/workspace/${encodeURIComponent(sk)}`, 'PUT', { data, updated_at: localStorage.getItem(WS_TS_PREFIX + localKey) || ts });
+      } catch (err) {
+        // 409 = máy khác vừa lưu bản mới hơn → lần tải sau sẽ lấy bản đó
+        if (!/409|mới hơn|stale/i.test(err.message || '')) console.warn('[workspace] Không lưu được lên máy chủ:', sk, err.message);
+      }
+    }, 1500);
+  }
+
+  // Lấy bản trên máy chủ nếu mới hơn bản trong trình duyệt. Trả về true nếu đã thay dữ liệu máy.
+  async function wsPull(localKey) {
+    const sk = wsServerKey(localKey);
+    if (!sk || !state.user) return false;
+    try {
+      const res = await api(`/api/user/workspace/${encodeURIComponent(sk)}`, 'GET');
+      const localRaw = localStorage.getItem(localKey);
+      const localTs = new Date(localStorage.getItem(WS_TS_PREFIX + localKey) || 0).getTime();
+      if (!res || res.data === null || res.data === undefined) {
+        // Máy chủ chưa có: đẩy bản trong trình duyệt lên (dữ liệu cũ trước khi có đồng bộ)
+        if (localRaw !== null && localRaw !== '') {
+          if (!localStorage.getItem(WS_TS_PREFIX + localKey)) localStorage.setItem(WS_TS_PREFIX + localKey, new Date(0).toISOString());
+          wsTouchKeepTs(localKey);
+        }
+        return false;
+      }
+      const serverTs = new Date(res.updated_at || 0).getTime();
+      if (localRaw === null || serverTs > localTs) {
+        const val = typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
+        if (val !== localRaw) {
+          localStorage.setItem(localKey, val);
+          localStorage.setItem(WS_TS_PREFIX + localKey, res.updated_at || new Date().toISOString());
+          return true;
+        }
+      } else if (localTs > serverTs) {
+        wsTouchKeepTs(localKey);
+      }
+    } catch (err) {
+      console.warn('[workspace] Không tải được từ máy chủ:', sk, err.message);
+    }
+    return false;
+  }
+
+  function wsTouchKeepTs(localKey) {
+    const ts = localStorage.getItem(WS_TS_PREFIX + localKey);
+    wsTouch(localKey);
+    if (ts) localStorage.setItem(WS_TS_PREFIX + localKey, ts === new Date(0).toISOString() ? new Date(1000).toISOString() : ts);
+  }
+
+  async function wsPullChecklist() {
+    if (typeof cl22GetStorageKey !== 'function') return;
+    const key = cl22GetStorageKey();
+    const [a, b] = await Promise.all([wsPull(key), wsPull(key + '_guests')]);
+    if ((a || b) && key === cl22GetStorageKey() && !cl22State.running) {
+      cl22LoadState(); cl22LoadGuests(); cl22Render();
+    }
+  }
+
+  async function wsPullGlobal() {
+    const uid = state.user && (state.user.id || state.user.email);
+    if (!uid || wsGlobalPulledFor === uid) return;
+    wsGlobalPulledFor = uid;
+    // Checklist của các chatbot khác lưu trong trình duyệt này: đồng bộ luôn (không cần mở từng chatbot)
+    try {
+      const activeKey = typeof cl22GetStorageKey === 'function' ? cl22GetStorageKey() : '';
+      const others = Object.keys(localStorage).filter(k => /^bbh_checklist22_v2_/.test(k) && k !== activeKey && k !== activeKey + '_guests');
+      for (const k of others) await wsPull(k);
+    } catch (_) {}
+    if (await wsPull('bbh_prompt_builder_vault_v1')) {
+      try { pbLoadVault(); } catch (_) {}
+    }
+    await wsPull('bbh_test_user_clients');
+  }
+
   function applyActiveBotTrainingFiles(pk, pr, qa) {
     state.productKnowledge = (pk && typeof pk === 'object')
       ? pk
@@ -953,9 +1100,15 @@
     if (typeof renderFile3UploadedBadges === 'function') renderFile3UploadedBadges();
     if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
     if (typeof cl22LoadState === 'function' && typeof cl22Render === 'function') {
-      cl22LoadState();
+      cl22LoadState(); cl22LoadGuests();
       cl22Render();
+      wsPullChecklist().then(() => cl22CheckServerJobs());
+      if (!cl22ScheduleCache) cl22LoadSchedule(); else cl22RenderBgPanel();
     }
+    // Dữ liệu Tự soạn đi theo từng page: câu hỏi + khách test
+    if (typeof loadManualQuestionsForBot === 'function') loadManualQuestionsForBot();
+    if (typeof tuFilterForPage === 'function' && state.allTestUsers) tuFilterForPage();
+    wsPullGlobal();
   }
 
   function saveHistoryToLocalVault(email) {
@@ -1063,6 +1216,7 @@
           el.resetEmail.value = el.loginIdentifier.value.trim() || 'thienlv.bbh@gmail.com';
         }
         if (el.resetNewPassword) el.resetNewPassword.value = '';
+        if (el.resetCurrentPassword) el.resetCurrentPassword.value = '';
         if (el.resetPwdFeedback) el.resetPwdFeedback.style.display = 'none';
       }
     });
@@ -1082,15 +1236,15 @@
       e.preventDefault();
       const email = el.resetEmail.value.trim();
       const newPassword = el.resetNewPassword.value.trim();
+      const currentPassword = el.resetCurrentPassword ? el.resetCurrentPassword.value.trim() : '';
       if (el.resetPwdFeedback) el.resetPwdFeedback.style.display = 'none';
 
       try {
-        const data = await api('/api/auth/reset-password', 'POST', { email, newPassword });
+        const data = await api('/api/auth/reset-password', 'POST', { email, currentPassword, newPassword });
         state.token = data.token;
         state.user = data.user;
         localStorage.setItem('bbh_auth_token', data.token);
         localStorage.setItem('bbh_saved_email', email);
-        localStorage.setItem('bbh_saved_password', newPassword);
         localStorage.setItem('bbh_remember_me', 'true');
         if (data.voucher && data.user) saveAccountToVault(data.user, data.voucher);
         if (data.user && Array.isArray(data.user.embed_list)) {
@@ -1104,7 +1258,7 @@
           el.resetPwdFeedback.style.display = 'block';
           el.resetPwdFeedback.style.background = 'var(--danger-soft)';
           el.resetPwdFeedback.style.color = 'var(--danger)';
-          el.resetPwdFeedback.innerHTML = `⚠️ <b>Lỗi:</b> ${escapeHtml(err.message)}`;
+          el.resetPwdFeedback.innerHTML = `<b>Lỗi:</b> ${escapeHtml(err.message)}`;
         }
         showToast(err.message, 'error');
       }
@@ -1139,10 +1293,9 @@
         saveEmbedsToLocalVault(data.user.email, data.user.embed_list, data.user.active_embed_id);
       }
 
-      // Save password and identifier if remember me is enabled
+      // "Ghi nhớ" chỉ nhớ email; phiên đăng nhập được giữ bằng token, không lưu mật khẩu
       if (rememberMe) {
         localStorage.setItem('bbh_saved_email', identifier);
-        localStorage.setItem('bbh_saved_password', password);
         localStorage.setItem('bbh_remember_me', 'true');
       } else {
         localStorage.removeItem('bbh_saved_email');
@@ -1158,7 +1311,7 @@
         el.loginFeedback.style.display = 'block';
         el.loginFeedback.style.background = 'var(--danger-soft)';
         el.loginFeedback.style.color = 'var(--danger)';
-        el.loginFeedback.innerHTML = `⚠️ <b>Lỗi đăng nhập:</b> ${escapeHtml(err.message)}`;
+        el.loginFeedback.innerHTML = `<b>Lỗi đăng nhập:</b> ${escapeHtml(err.message)}`;
       }
       showToast(err.message, 'error');
     }
@@ -1185,9 +1338,8 @@
         saveEmbedsToLocalVault(data.user.email, data.user.embed_list, data.user.active_embed_id);
       }
 
-      // Auto save credentials on register
+      // Chỉ nhớ email, không lưu mật khẩu
       localStorage.setItem('bbh_saved_email', email);
-      localStorage.setItem('bbh_saved_password', password);
       localStorage.setItem('bbh_remember_me', 'true');
 
       showToast(data.message, 'success');
@@ -1198,14 +1350,14 @@
         el.registerFeedback.style.display = 'block';
         el.registerFeedback.style.background = 'var(--danger-soft)';
         el.registerFeedback.style.color = 'var(--danger)';
-        el.registerFeedback.innerHTML = `⚠️ <b>Lỗi đăng ký:</b> ${escapeHtml(err.message)}`;
+        el.registerFeedback.innerHTML = `<b>Lỗi đăng ký:</b> ${escapeHtml(err.message)}`;
       }
       showToast(err.message, 'error');
     }
   });
 
   el.btnLogout.addEventListener('click', async () => {
-    if (confirm('Đăng xuất khỏi hệ thống?')) {
+    if (await window.uiConfirm('Đăng xuất khỏi hệ thống?')) {
       try {
         await api('/api/auth/logout', 'POST').catch(() => {});
       } finally {
@@ -1219,6 +1371,7 @@
   });
 
   function applyAuthState() {
+    document.documentElement.classList.remove('auth-pending');
     if (!state.user) {
       el.body.classList.add('auth-locked');
       el.authOverlay.classList.remove('hidden');
@@ -1268,15 +1421,13 @@
     );
 
     if (el.deepseekBadgeStatus) {
+      const chip = el.deepseekBadgeStatus.closest('.model-status-chip');
+      if (chip) chip.dataset.state = hasKey ? 'ready' : 'missing';
       if (hasKey) {
-        el.deepseekBadgeStatus.textContent = `🟢 ${meta.badge}`;
-        el.deepseekBadgeStatus.style.background = meta.isFree ? 'rgba(13, 148, 136, 0.35)' : 'rgba(217, 119, 87, 0.35)';
-        el.deepseekBadgeStatus.style.color = meta.isFree ? 'var(--teal)' : 'var(--accent)';
+        el.deepseekBadgeStatus.textContent = meta.needsKey === false ? `${meta.badge}` : `${meta.badge} · đã gắn key`;
         el.deepseekBadgeStatus.title = `Model đang dùng: ${meta.name}. Bấm để xem hoặc đổi cấu hình`;
       } else {
-        el.deepseekBadgeStatus.textContent = '⚪ Cần gắn Key AI';
-        el.deepseekBadgeStatus.style.background = 'rgba(255, 255, 255, 0.2)';
-        el.deepseekBadgeStatus.style.color = 'var(--text-secondary)';
+        el.deepseekBadgeStatus.textContent = 'Chưa gắn key AI';
         el.deepseekBadgeStatus.title = `Bấm để cấu hình ${meta.name} hoặc chuyển sang Smart Local AI 0đ`;
       }
     }
@@ -1294,12 +1445,12 @@
     }
 
     if (el.agentKeyStatusIndicator) {
-      el.agentKeyStatusIndicator.textContent = hasKey ? '🟢 Sẵn sàng' : '⚠️ Chưa có Key';
+      el.agentKeyStatusIndicator.textContent = hasKey ? 'Sẵn sàng' : 'Chưa có Key';
       el.agentKeyStatusIndicator.style.color = hasKey ? 'var(--teal)' : 'var(--accent)';
     }
 
     if (el.agentDsStatusLabel) {
-      el.agentDsStatusLabel.textContent = hasKey ? `🟢 ${meta.badge}: Sẵn sàng` : `⚠️ ${meta.badge}: Cần gắn Key`;
+      el.agentDsStatusLabel.textContent = hasKey ? `${meta.badge}: Sẵn sàng` : `${meta.badge}: Cần gắn Key`;
     }
 
     const perms = state.user.permissions || {};
@@ -1396,14 +1547,14 @@
       if (count === 0) {
         const opt = document.createElement('option');
         opt.value = '';
-        opt.textContent = '-- Chưa có Chatbot nào --';
+        opt.textContent = 'Chưa có chatbot nào được gắn';
         el.stageEmbedSelect.appendChild(opt);
       } else {
         list.forEach(bot => {
           const opt = document.createElement('option');
           opt.value = bot.id;
           const isCurrent = bot.id === activeId || (bot.is_active && !activeId);
-          opt.textContent = `${isCurrent ? '🤖 ' : '• '}${bot.name} (${bot.page_id || 'ID?'})`;
+          opt.textContent = `${isCurrent ? '' : '• '}${bot.name} (${bot.page_id || 'ID?'})`;
           if (isCurrent) opt.selected = true;
           el.stageEmbedSelect.appendChild(opt);
         });
@@ -1416,39 +1567,66 @@
     if (el.stageActivePageId) el.stageActivePageId.textContent = currentPid || 'Chưa nạp';
     if (el.headerPageIdBadge) el.headerPageIdBadge.textContent = currentPid ? `ID: ${currentPid}` : 'Chưa nạp';
 
-    // 3. Render Modal Cards List
+    // 3. Bảng trong cửa sổ "Quản lý chatbot"
+    const footCount = document.getElementById('mc-foot-count');
+    if (footCount) footCount.textContent = count;
     if (el.embedListContainer) {
       el.embedListContainer.innerHTML = '';
+      const tableWrap = el.embedListContainer.closest('table');
       if (count === 0) {
         if (el.embedEmptyNotice) el.embedEmptyNotice.style.display = 'block';
+        if (tableWrap) tableWrap.style.display = 'none';
       } else {
         if (el.embedEmptyNotice) el.embedEmptyNotice.style.display = 'none';
+        if (tableWrap) tableWrap.style.display = '';
         list.forEach(bot => {
-          const isActive = bot.id === activeId || bot.is_active;
-          const card = document.createElement('div');
-          card.className = `embed-item-card ${isActive ? 'is-active' : ''}`;
-          card.innerHTML = `
-            <div class="embed-item-meta">
-              <div class="embed-item-title">
-                <span>🤖 ${escapeHtml(bot.name)}</span>
-                ${isActive ? '<span class="badge badge-teal" style="font-size:10px;">🟢 Đang test</span>' : ''}
-              </div>
-              <div class="embed-item-pageid">
-                Page ID: <b>${escapeHtml(bot.page_id || 'Chưa rõ')}</b>
-                <span style="opacity: 0.6; font-size: 10px; margin-left: 6px;">${new Date(bot.created_at || Date.now()).toLocaleDateString('vi-VN')}</span>
-              </div>
-            </div>
-            <div class="embed-item-actions">
-              <button type="button" class="btn btn-secondary btn-xs btn-share-client-embed" data-page-id="${escapeHtml(bot.page_id || '')}" data-name="${escapeHtml(bot.name || '')}" title="Sao chép link chat riêng gửi khách hàng test" style="color:var(--teal);">🔗 Link khách</button>
-              ${!isActive ? `<button type="button" class="btn btn-secondary btn-xs btn-activate-embed" data-id="${bot.id}">⚡ Kích hoạt</button>` : ''}
-              <button type="button" class="btn btn-secondary btn-xs btn-edit-embed" data-id="${bot.id}">✏️ Sửa</button>
-              <button type="button" class="btn btn-secondary btn-xs btn-delete-embed" data-id="${bot.id}" style="color:var(--danger);" title="Xóa chatbot này">🗑️</button>
-            </div>
-          `;
-          el.embedListContainer.appendChild(card);
+          const isActive = bot.id === activeId || (bot.is_active && !activeId);
+          const tr = document.createElement('tr');
+          if (isActive) tr.className = 'is-active';
+          tr.innerHTML = `
+            <td class="mc-td-name">${escapeHtml(cleanBotName(bot))}</td>
+            <td class="mc-mono">${escapeHtml(bot.page_id || '—')}</td>
+            <td class="mc-mono mc-muted">${new Date(bot.created_at || Date.now()).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
+            <td>${isActive ? '<span class="mc-status-on">Đang dùng</span>' : '<span class="mc-status-off">Dự phòng</span>'}</td>
+            <td class="mc-col-menu"><button type="button" class="mc-row-menu-btn" data-id="${escapeHtml(bot.id)}" aria-label="Menu dòng" title="Dùng · Sửa · Xoá"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></td>`;
+          el.embedListContainer.appendChild(tr);
         });
       }
     }
+
+    // 4. Dropdown chọn page ở thanh giữa
+    renderBotDropdown(list, activeBot && count ? activeBot.id : '');
+  }
+
+  // Tên hiển thị: bỏ phần "(PageID)" bị lặp trong tên
+  function cleanBotName(bot) {
+    const n = String((bot && bot.name) || '').trim();
+    const pid = String((bot && bot.page_id) || '');
+    const cleaned = pid ? n.replace(new RegExp(`\\s*\\(${pid}\\)`, 'g'), '').trim() : n;
+    return cleaned || n || 'Chatbot';
+  }
+
+  function renderBotDropdown(list, activeId) {
+    const nameEl = document.getElementById('bot-dd-name');
+    const pidEl = document.getElementById('bot-dd-pid');
+    const listEl = document.getElementById('bot-dd-list');
+    const dot = document.getElementById('embed-status-dot');
+    const active = list.find(b => b.id === activeId);
+    if (nameEl) nameEl.textContent = active ? cleanBotName(active) : (list.length ? 'Chọn chatbot' : 'Chưa có chatbot');
+    if (pidEl) pidEl.textContent = active && active.page_id ? active.page_id : '';
+    if (dot) dot.classList.toggle('is-off', !active);
+    if (!listEl) return;
+    if (!list.length) {
+      listEl.innerHTML = '<div class="bot-dd-empty">Chưa có chatbot nào. Bấm "Thêm chatbot" để bắt đầu.</div>';
+      return;
+    }
+    listEl.innerHTML = list.map(b => {
+      const on = b.id === activeId;
+      return `<button type="button" role="option" aria-selected="${on}" class="bot-dd-item${on ? ' is-active' : ''}" data-id="${escapeHtml(b.id)}" data-search="${escapeHtml((cleanBotName(b) + ' ' + (b.page_id || '')).toLowerCase())}">
+        <span class="bot-dd-item-text"><span class="bot-dd-item-name">${escapeHtml(cleanBotName(b))}</span><span class="bot-dd-item-pid">${escapeHtml(b.page_id || 'Chưa rõ Page ID')}</span></span>
+        ${on ? '<svg class="ic bot-dd-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+      </button>`;
+    }).join('');
   }
 
   async function switchActiveChatbot(botId) {
@@ -1486,7 +1664,7 @@
       if (!targetLocal) mountUserChatbox(state.user.page_id);
       applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
       saveHistoryToLocalVault();
-      showToast(`🤖 Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}"!`, 'success');
+      showToast(`Đã chuyển sang chatbot "${data.active_bot?.name || 'mới'}"!`, 'success');
     } catch (err) {
       showToast('Lỗi chuyển chatbot: ' + err.message, 'error');
     }
@@ -1516,7 +1694,7 @@
         applyActiveBotTrainingFiles(data.productKnowledge, data.promptRules, data.qaDataset);
         saveHistoryToLocalVault();
       }
-      showToast(`✅ Đã thêm chatbot "${data.embed?.name}" thành công! (Kho 3 file riêng biệt đã sẵn sàng)`, 'success');
+      showToast(`Đã thêm chatbot "${data.embed?.name}" thành công! (Kho 3 file riêng biệt đã sẵn sàng)`, 'success');
       return data.embed;
     } catch (err) {
       showToast('Lỗi thêm chatbot: ' + err.message, 'error');
@@ -1543,7 +1721,7 @@
       if (state.user.active_embed_id === id) {
         mountUserChatbox(state.user.page_id);
       }
-      showToast(`✅ Đã cập nhật chatbot "${data.embed?.name || name}"!`, 'success');
+      showToast(`Đã cập nhật chatbot "${data.embed?.name || name}"!`, 'success');
     } catch (err) {
       showToast('Lỗi cập nhật chatbot: ' + err.message, 'error');
       throw err;
@@ -1553,7 +1731,7 @@
   async function deleteChatbot(id) {
     const bot = (state.user.embed_list || []).find(b => b.id === id);
     const botName = bot ? bot.name : 'này';
-    if (!confirm(`Bạn có chắc muốn xóa chatbot "${botName}" khỏi danh sách?`)) return;
+    if (!await window.uiConfirm(`Bạn có chắc muốn xóa chatbot "${botName}" khỏi danh sách?`)) return;
     try {
       const data = await api(`/api/user/embeds/${id}`, 'DELETE');
       if (data.token) {
@@ -1577,6 +1755,19 @@
     }
   }
 
+  function resetEmbedForm() {
+    if (el.editEmbedId) el.editEmbedId.value = '';
+    if (el.addEmbedName) el.addEmbedName.value = '';
+    if (el.addEmbedCode) el.addEmbedCode.value = '';
+    const save = document.getElementById('btn-mc-save');
+    const cancel = document.getElementById('btn-mc-cancel-edit');
+    const lbl = document.getElementById('mc-name-label');
+    if (save) save.textContent = 'Lưu';
+    if (cancel) cancel.hidden = true;
+    if (lbl) lbl.textContent = 'Tên chatbot';
+    if (el.formAddEmbed) el.formAddEmbed.classList.remove('is-editing');
+  }
+
   function openManageEmbedsModal(defaultTab = 'tab-list-embeds') {
     if (el.modalManageEmbeds) {
       el.modalManageEmbeds.classList.add('open');
@@ -1586,45 +1777,38 @@
   }
 
   function closeManageEmbedsModal() {
+    closeRowMenu();
     if (el.modalManageEmbeds) {
       el.modalManageEmbeds.classList.remove('open');
       el.body.classList.remove('modal-open');
     }
   }
 
+  // Thiết kế mới: 1 cửa sổ duy nhất (form thêm nhanh + bảng). "tab-add-embed" = focus vào form.
   function switchEmbedTab(tabName) {
-    if (!el.embedModalTabs) return;
-    el.embedModalTabs.querySelectorAll('.seg-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.embedTab === tabName);
-    });
-
-    if (el.viewListEmbeds) el.viewListEmbeds.style.display = tabName === 'tab-list-embeds' ? 'block' : 'none';
-    if (el.viewAddEmbed) el.viewAddEmbed.style.display = tabName === 'tab-add-embed' ? 'block' : 'none';
-    if (el.viewEditEmbed) el.viewEditEmbed.style.display = 'none';
+    resetEmbedForm();
+    if (tabName === 'tab-add-embed' && el.addEmbedName) setTimeout(() => el.addEmbedName.focus(), 60);
   }
 
   function openEditForBot(botId) {
     const bot = (state.user.embed_list || []).find(b => b.id === botId);
     if (!bot) return;
-
-    if (el.modalManageEmbeds) {
+    if (el.modalManageEmbeds && !el.modalManageEmbeds.classList.contains('open')) {
       el.modalManageEmbeds.classList.add('open');
       el.body.classList.add('modal-open');
     }
-    if (el.embedModalTabs) {
-      el.embedModalTabs.querySelectorAll('.seg-btn').forEach(btn => btn.classList.remove('active'));
-    }
-
-    if (el.viewListEmbeds) el.viewListEmbeds.style.display = 'none';
-    if (el.viewAddEmbed) el.viewAddEmbed.style.display = 'none';
-    if (el.viewEditEmbed) el.viewEditEmbed.style.display = 'block';
-
+    resetEmbedForm();
     if (el.editEmbedId) el.editEmbedId.value = bot.id;
-    if (el.editEmbedName) {
-      el.editEmbedName.value = bot.name || '';
-      el.editEmbedName.focus();
-    }
-    if (el.editEmbedCode) el.editEmbedCode.value = bot.embed_code || bot.page_id || '';
+    if (el.addEmbedName) el.addEmbedName.value = cleanBotName(bot);
+    if (el.addEmbedCode) el.addEmbedCode.value = bot.embed_code || bot.page_id || '';
+    const save = document.getElementById('btn-mc-save');
+    const cancel = document.getElementById('btn-mc-cancel-edit');
+    const lbl = document.getElementById('mc-name-label');
+    if (save) save.textContent = 'Cập nhật';
+    if (cancel) cancel.hidden = false;
+    if (lbl) lbl.textContent = 'Sửa tên chatbot';
+    if (el.formAddEmbed) el.formAddEmbed.classList.add('is-editing');
+    if (el.addEmbedName) setTimeout(() => el.addEmbedName.focus(), 60);
   }
 
   function openEditForActiveBot() {
@@ -1636,6 +1820,91 @@
       openManageEmbedsModal('tab-add-embed');
     }
   }
+
+  // ---- Menu dòng trong bảng: Dùng · Sửa · Link khách · Xoá ----
+  let rowMenuEl = null;
+  function closeRowMenu() { if (rowMenuEl) { rowMenuEl.remove(); rowMenuEl = null; } }
+  function openRowMenu(btn) {
+    closeRowMenu();
+    const id = btn.dataset.id;
+    const bot = (state.user.embed_list || []).find(b => b.id === id);
+    if (!bot) return;
+    const isActive = bot.id === state.user.active_embed_id || bot.is_active;
+    rowMenuEl = document.createElement('div');
+    rowMenuEl.className = 'mc-row-menu';
+    rowMenuEl.setAttribute('role', 'menu');
+    rowMenuEl.innerHTML = `
+      ${isActive ? '' : '<button type="button" role="menuitem" data-act="use">Dùng</button>'}
+      <button type="button" role="menuitem" data-act="edit">Sửa</button>
+      <button type="button" role="menuitem" data-act="share">Sao chép link gửi khách</button>
+      <div class="mc-row-menu-sep"></div>
+      <button type="button" role="menuitem" data-act="del" class="is-danger">Xoá</button>`;
+    document.body.appendChild(rowMenuEl);
+    const r = btn.getBoundingClientRect();
+    const w = rowMenuEl.offsetWidth, h = rowMenuEl.offsetHeight;
+    rowMenuEl.style.left = `${Math.max(8, r.right - w)}px`;
+    rowMenuEl.style.top = `${(r.bottom + 4 + h > window.innerHeight) ? r.top - h - 4 : r.bottom + 4}px`;
+    rowMenuEl.addEventListener('click', (ev) => {
+      const b = ev.target.closest('button[data-act]'); if (!b) return;
+      const act = b.dataset.act; closeRowMenu();
+      if (act === 'use') switchActiveChatbot(id);
+      else if (act === 'edit') openEditForBot(id);
+      else if (act === 'del') deleteChatbot(id);
+      else if (act === 'share') {
+        if (!bot.page_id) { showToast('Chatbot này chưa có Page ID hợp lệ.', 'error'); return; }
+        copyTextToClipboard(buildClientTestUrl(bot.page_id, bot.name), `Đã sao chép link test cho khách (${cleanBotName(bot)})!`);
+      }
+    });
+  }
+  document.addEventListener('click', (ev) => {
+    if (rowMenuEl && !ev.target.closest('.mc-row-menu') && !ev.target.closest('.mc-row-menu-btn')) closeRowMenu();
+  });
+
+  // ---- Dropdown chọn page (thay select gốc) ----
+  (function setupBotDropdown() {
+    const wrap = document.getElementById('bot-dd');
+    const trig = document.getElementById('bot-dd-trigger');
+    const pop = document.getElementById('bot-dd-pop');
+    const search = document.getElementById('bot-dd-search');
+    const listEl = document.getElementById('bot-dd-list');
+    if (!wrap || !trig || !pop) return;
+    const setOpen = (on) => {
+      pop.hidden = !on;
+      trig.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (on) {
+        if (search) { search.value = ''; filter(''); }
+        const n = (state.user && state.user.embed_list || []).length;
+        if (search) search.parentElement.hidden = n < 6;
+        const cur = listEl && listEl.querySelector('.bot-dd-item.is-active');
+        (cur || (listEl && listEl.querySelector('.bot-dd-item')) || trig).focus();
+      }
+    };
+    const filter = (q) => {
+      q = q.trim().toLowerCase();
+      listEl.querySelectorAll('.bot-dd-item').forEach(it => { it.hidden = !!q && !it.dataset.search.includes(q); });
+    };
+    trig.addEventListener('click', () => setOpen(pop.hidden));
+    if (search) search.addEventListener('input', () => filter(search.value));
+    listEl.addEventListener('click', (ev) => {
+      const it = ev.target.closest('.bot-dd-item'); if (!it) return;
+      setOpen(false); trig.focus();
+      const curId = state.user && state.user.active_embed_id;
+      if (it.dataset.id !== curId) {
+        if (el.stageEmbedSelect) el.stageEmbedSelect.value = it.dataset.id;
+        switchActiveChatbot(it.dataset.id);
+      }
+    });
+    pop.addEventListener('keydown', (ev) => {
+      const items = [...listEl.querySelectorAll('.bot-dd-item:not([hidden])')];
+      const i = items.indexOf(document.activeElement);
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); (items[i + 1] || items[0])?.focus(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); (items[i - 1] || items[items.length - 1])?.focus(); }
+      else if (ev.key === 'Escape') { setOpen(false); trig.focus(); }
+    });
+    document.getElementById('bot-dd-add')?.addEventListener('click', () => { setOpen(false); openManageEmbedsModal('tab-add-embed'); });
+    document.getElementById('bot-dd-manage')?.addEventListener('click', () => { setOpen(false); openManageEmbedsModal('tab-list-embeds'); });
+    document.addEventListener('click', (ev) => { if (!pop.hidden && !wrap.contains(ev.target)) setOpen(false); });
+  })();
 
   // Event Listeners for Homepage Embed Bar & Modal
   if (el.stageEmbedSelect) {
@@ -1659,9 +1928,8 @@
   function buildClientTestUrl(pageId, botName = '') {
     const pid = String(pageId || '').trim();
     if (!pid) return '';
-    const slug = slugifyBotNameForUrl(botName).slice(0, 24);
-    const shortKey = slug ? `${slug}-${encodeURIComponent(pid)}` : encodeURIComponent(pid);
-    return `${window.location.origin}/c/${shortKey}`;
+    const slug = slugifyBotNameForUrl(botName);
+    return `${window.location.origin}/c/${slug ? `${slug}-${encodeURIComponent(pid)}` : encodeURIComponent(pid)}`;
   }
 
   const btnCopyClientShareLink = document.getElementById('btn-copy-client-share-link');
@@ -1676,7 +1944,7 @@
         return;
       }
       const shareUrl = buildClientTestUrl(pageId, botName);
-      copyTextToClipboard(shareUrl, `🔗 Đã sao chép link test cho khách (${botName || pageId})! Gửi link này để khách chat trực tiếp trên ĐT & máy tính.`);
+      copyTextToClipboard(shareUrl, `Đã sao chép link test cho khách (${botName || pageId})! Gửi link này để khách chat trực tiếp trên ĐT & máy tính.`);
     });
   }
 
@@ -1692,7 +1960,7 @@
           return;
         }
         const shareUrl = buildClientTestUrl(pid, name);
-        copyTextToClipboard(shareUrl, `🔗 Đã sao chép link test cho khách (${name || pid})!`);
+        copyTextToClipboard(shareUrl, `Đã sao chép link test cho khách (${name || pid})!`);
       }
     });
   }
@@ -1702,7 +1970,7 @@
       const pid = el.stageActivePageId ? el.stageActivePageId.textContent.trim() : '';
       if (pid && pid !== 'Chưa nạp') {
         navigator.clipboard.writeText(pid).then(() => {
-          showToast(`📋 Đã sao chép Page ID: ${pid}`, 'success');
+          showToast(`Đã sao chép Page ID: ${pid}`, 'success');
         });
       } else {
         showToast('Chưa có Page ID nào được chọn.', 'error');
@@ -1751,48 +2019,31 @@
   if (el.formAddEmbed) {
     el.formAddEmbed.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const editId = el.editEmbedId ? el.editEmbedId.value : '';
       const name = el.addEmbedName ? el.addEmbedName.value.trim() : '';
       const code = el.addEmbedCode ? el.addEmbedCode.value.trim() : '';
-      const setActive = el.addEmbedSetActive ? el.addEmbedSetActive.checked : true;
+      const save = document.getElementById('btn-mc-save');
+      if (save) save.disabled = true;
       try {
-        await addChatbot(name, code, setActive);
-        if (el.addEmbedName) el.addEmbedName.value = '';
-        if (el.addEmbedCode) el.addEmbedCode.value = '';
-        switchEmbedTab('tab-list-embeds');
-      } catch (err) {}
+        if (editId) await updateChatbot(editId, name, code);
+        else await addChatbot(name, code, true);
+        resetEmbedForm();
+      } catch (err) {
+      } finally {
+        if (save) save.disabled = false;
+      }
     });
   }
-
-  if (el.formEditEmbed) {
-    el.formEditEmbed.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const id = el.editEmbedId ? el.editEmbedId.value : '';
-      const name = el.editEmbedName ? el.editEmbedName.value.trim() : '';
-      const code = el.editEmbedCode ? el.editEmbedCode.value.trim() : '';
-      try {
-        await updateChatbot(id, name, code);
-        switchEmbedTab('tab-list-embeds');
-      } catch (err) {}
-    });
+  document.getElementById('btn-mc-cancel-edit')?.addEventListener('click', resetEmbedForm);
+  document.getElementById('btn-mc-close-foot')?.addEventListener('click', () => closeManageEmbedsModal());
+  document.getElementById('btn-mc-focus-add')?.addEventListener('click', () => switchEmbedTab('tab-add-embed'));
+  if (el.modalManageEmbeds) {
+    el.modalManageEmbeds.addEventListener('click', (ev) => { if (ev.target === el.modalManageEmbeds) closeManageEmbedsModal(); });
   }
-
   if (el.embedListContainer) {
     el.embedListContainer.addEventListener('click', (e) => {
-      const activateBtn = e.target.closest('.btn-activate-embed');
-      if (activateBtn) {
-        switchActiveChatbot(activateBtn.dataset.id);
-        return;
-      }
-      const editBtn = e.target.closest('.btn-edit-embed');
-      if (editBtn) {
-        openEditForBot(editBtn.dataset.id);
-        return;
-      }
-      const delBtn = e.target.closest('.btn-delete-embed');
-      if (delBtn) {
-        deleteChatbot(delBtn.dataset.id);
-        return;
-      }
+      const mb = e.target.closest('.mc-row-menu-btn');
+      if (mb) { e.stopPropagation(); openRowMenu(mb); }
     });
   }
 
@@ -1829,7 +2080,7 @@
       }
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
       mountUserChatbox(state.user.page_id);
-      showToast('✅ Đã lưu mã nhúng và tải lại Bong bóng chat thành công!', 'success');
+      showToast('Đã lưu mã nhúng và tải lại Bong bóng chat thành công!', 'success');
       if (el.settingsEmbedCode) el.settingsEmbedCode.value = state.user.embed_code || state.user.page_id;
       if (el.setupEmbedInput) el.setupEmbedInput.value = '';
       if (el.modalTraining) {
@@ -1925,7 +2176,12 @@
   function toggleChatbox(forceOpen = false) {
     const iframe = getBbhIframe();
     if (!iframe) {
-      showToast('Khung chat đang khởi tạo, vui lòng đợi giây lát...', 'error');
+      const hasBot = (state.user?.embed_list || []).length > 0;
+      if (!hasBot) {
+        if (!forceOpen) showToast('Chưa có chatbot để test', 'info', { desc: 'Dán mã nhúng Botbanhang ở giữa màn hình để bắt đầu.' });
+        return;
+      }
+      showToast('Khung chat đang khởi tạo, vui lòng đợi giây lát...', 'info');
       return;
     }
 
@@ -1970,7 +2226,7 @@
       }, '*');
 
       if (!silent) {
-        showToast('🔄 Đã gửi "/reset" vào hội thoại. Đợi AI phản hồi "Đã đặt lại lịch sử trò chuyện"...', 'success');
+        showToast('Đã gửi "/reset" vào hội thoại. Đợi AI phản hồi "Đã đặt lại lịch sử trò chuyện"...', 'success');
       }
     } catch (err) {
       if (!silent) showToast('Lỗi khi gửi lệnh /reset: ' + err.message, 'error');
@@ -1992,7 +2248,7 @@
         return;
       }
       navigator.clipboard.writeText(pageId).then(() => {
-        showToast(`📋 Đã sao chép Page ID: ${pageId}`, 'success');
+        showToast(`Đã sao chép Page ID: ${pageId}`, 'success');
       }).catch(() => {
         showToast(`Page ID: ${pageId}`, 'info');
       });
@@ -2147,7 +2403,6 @@
     const raw = String(rawLine || '').trim();
     if (!raw) return { text: '', imageDataUrl: '', imageUrl: '', imageName: '' };
 
-    // Match [IMG:img_xxx] optional caption OR [IMG:https://...] optional caption
     const tokenMatch = raw.match(/^\[IMG:([^\]]+)\]\s*(.*)$/i);
     if (tokenMatch) {
       const ref = tokenMatch[1].trim();
@@ -2162,7 +2417,6 @@
       return { text: caption || raw, imageDataUrl: '', imageUrl: '', imageName: '' };
     }
 
-    // Match direct image URL line (+ optional caption after space)
     const directUrlMatch = raw.match(/^(https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?)(?:\s+(.*))?$/i);
     if (directUrlMatch) {
       return {
@@ -2242,11 +2496,11 @@
     if (selectedModel === 'ollama') {
       if (el.groupOllamaConfig) el.groupOllamaConfig.style.display = 'block';
       if (el.groupApiKey) el.groupApiKey.style.display = 'none';
-      el.dsStatusText.innerHTML = `🦙 <b>Ollama Local LLM (0đ):</b> Sẵn sàng kết nối qua máy chủ Ollama trên máy tính!`;
+      el.dsStatusText.innerHTML = `<b>Ollama Local LLM (0đ):</b> Sẵn sàng kết nối qua máy chủ Ollama trên máy tính!`;
       if (el.dsKeyHint) el.dsKeyHint.textContent = '(Không cần Key - Offline 0đ)';
       if (el.btnTestSavedKey) {
         el.btnTestSavedKey.style.display = 'inline-flex';
-        el.btnTestSavedKey.textContent = '🦙 Test kết nối Ollama';
+        el.btnTestSavedKey.textContent = 'Test kết nối Ollama';
       }
       if (el.ollamaHostInput && (!el.ollamaHostInput.value || el.ollamaHostInput.value === 'http://localhost:11434')) {
         el.ollamaHostInput.value = state.user?.ollama_base_url || state.config?.ollama_base_url || 'http://localhost:11434';
@@ -2259,11 +2513,11 @@
       // Smart Local AI - 100% Free 0đ, no key needed!
       if (el.groupOllamaConfig) el.groupOllamaConfig.style.display = 'none';
       if (el.groupApiKey) el.groupApiKey.style.display = 'none';
-      el.dsStatusText.innerHTML = `🛡️ <b>Smart Local AI (0đ):</b> Sẵn sàng 100% không cần API Key, không giới hạn request!`;
+      el.dsStatusText.innerHTML = `<b>Smart Local AI (0đ):</b> Sẵn sàng 100% không cần API Key, không giới hạn request!`;
       if (el.dsKeyHint) el.dsKeyHint.textContent = '(Miễn phí 100%)';
       if (el.btnTestSavedKey) {
         el.btnTestSavedKey.style.display = 'inline-flex';
-        el.btnTestSavedKey.textContent = '🟢 Test chạy thử Local AI';
+        el.btnTestSavedKey.textContent = 'Test chạy thử Local AI';
       }
       el.dsApiKeyInput.removeAttribute('required');
     } else {
@@ -2287,15 +2541,15 @@
         const masked = localKeyForModel
           ? ('••••••••' + localKeyForModel.slice(-4))
           : ((state.config && state.config.masked_ai_key) || (state.config && state.config.deepseek_api_key) || '••••••••');
-        el.dsStatusText.innerHTML = `🟢 <b>Đã nhớ Key:</b> <code>${masked}</code> (${meta.badge})`;
+        el.dsStatusText.innerHTML = `<b>Đã nhớ Key:</b> <code>${masked}</code> (${meta.badge})`;
         if (el.dsKeyHint) el.dsKeyHint.textContent = `(Đã lưu vĩnh viễn ${masked} - tự nhớ khi tải lại trang)`;
         if (el.btnTestSavedKey) {
           el.btnTestSavedKey.style.display = 'inline-flex';
-          el.btnTestSavedKey.textContent = '🟢 Test Model này';
+          el.btnTestSavedKey.textContent = 'Test Model này';
         }
         el.dsApiKeyInput.removeAttribute('required');
       } else {
-        el.dsStatusText.innerHTML = `⚪ <b>Chưa có Key:</b> Vui lòng nhập ${meta.keyLabel} để kích hoạt`;
+        el.dsStatusText.innerHTML = `<b>Chưa có Key:</b> Vui lòng nhập ${meta.keyLabel} để kích hoạt`;
         if (el.dsKeyHint) el.dsKeyHint.textContent = '(Bắt buộc nhập)';
         if (el.btnTestSavedKey) {
           el.btnTestSavedKey.style.display = 'none';
@@ -2337,7 +2591,7 @@
   });
 
   // ==========================================================================
-  // SUPER ADMIN USER MANAGEMENT MODAL CONTROLLER (THIỆN BBH EXCLUSIVE)
+  // SUPER ADMIN USER MANAGEMENT MODAL CONTROLLER (SUPER ADMIN)
   // ==========================================================================
 
   let adminUsersList = [];
@@ -2405,7 +2659,7 @@
       adminUsersList = res.users || [];
       renderAdminUsersTable(adminUsersList);
     } catch (err) {
-      el.adminUsersTbody.innerHTML = `<tr><td colspan="6" style="padding: 20px; text-align: center; color: var(--danger);">⚠️ Lỗi tải danh sách: ${escapeHtml(err.message)}</td></tr>`;
+      el.adminUsersTbody.innerHTML = `<tr><td colspan="6" style="padding: 20px; text-align: center; color: var(--danger);">Lỗi tải danh sách: ${escapeHtml(err.message)}</td></tr>`;
       showToast(err.message, 'error');
     }
   }
@@ -2442,29 +2696,29 @@
       const initial = (u.name || u.email || 'U').charAt(0).toUpperCase();
       const lastLoginStr = u.last_login ? new Date(u.last_login).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa đăng nhập';
       const createdStr = u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : '';
-      const pageIdDisplay = u.page_id ? `<span class="mono-badge" style="color: var(--teal); background: rgba(13, 148, 136, 0.1);">${escapeHtml(u.page_id)}</span>` : `<span style="color: var(--text-muted); font-size: 10.5px;">Chưa nạp</span>`;
+      const pageIdDisplay = u.page_id ? `<span class="mono-badge" style="color: var(--teal); background: rgba(22, 163, 74, 0.1);">${escapeHtml(u.page_id)}</span>` : `<span style="color: var(--text-muted); font-size: 12px;">Chưa nạp</span>`;
 
       return `
         <tr style="border-bottom: 1px solid var(--border-subtle); transition: background 0.15s ease;" data-user-id="${escapeHtml(u.id)}">
           <td style="padding: 10px 12px;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <div style="width: 28px; height: 28px; border-radius: 50%; background: ${escapeHtml(u.avatar_color || '#D97757')}; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0;">
+              <div style="width: 28px; height: 28px; border-radius: 50%; background: ${escapeHtml(u.avatar_color || '#4F46E5')}; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0;">
                 ${escapeHtml(initial)}
               </div>
               <div>
                 <div style="font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                   <span>${escapeHtml(u.name || 'Người dùng')}</span>
-                  ${isSuper ? '<span class="auth-badge-pill" style="background: rgba(217, 119, 87, 0.2); color: var(--accent); font-size: 9px; padding: 1px 5px;">SUPER ADMIN</span>' : ''}
+                  ${isSuper ? '<span class="auth-badge-pill" style="background: rgba(79, 70, 229, 0.2); color: var(--accent); font-size: 12px; padding: 1px 5px;">SUPER ADMIN</span>' : ''}
                 </div>
-                <div style="font-size: 10.5px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
+                <div style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
               </div>
             </div>
           </td>
           <td style="padding: 10px 12px;">
             ${isSuper ? `
-              <span class="mono-badge" style="background: rgba(217, 119, 87, 0.15); color: var(--accent); font-weight: 700;">Quản trị viên</span>
+              <span class="mono-badge" style="background: rgba(79, 70, 229, 0.15); color: var(--accent); font-weight: 700;">Quản trị viên</span>
             ` : `
-              <select class="select select-sm admin-role-select" data-id="${escapeHtml(u.id)}" style="font-size: 11px; padding: 3px 6px;">
+              <select class="select select-sm admin-role-select" data-id="${escapeHtml(u.id)}" style="font-size: 12px; padding: 3px 6px;">
                 <option value="tester" ${u.role === 'tester' ? 'selected' : ''}>Tester</option>
                 <option value="leader" ${u.role === 'leader' ? 'selected' : ''}>Leader QA</option>
                 <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Viewer</option>
@@ -2474,9 +2728,9 @@
           </td>
           <td style="padding: 10px 12px;">
             ${isSuper ? `
-              <span class="mono-badge" style="background: rgba(5, 150, 105, 0.15); color: var(--success);">Hoạt động</span>
+              <span class="mono-badge" style="background: rgba(22, 163, 74, 0.15); color: var(--success);">Hoạt động</span>
             ` : `
-              <select class="select select-sm admin-status-select" data-id="${escapeHtml(u.id)}" style="font-size: 11px; padding: 3px 6px; color: ${u.status === 'active' ? 'var(--success)' : 'var(--danger)'};">
+              <select class="select select-sm admin-status-select" data-id="${escapeHtml(u.id)}" style="font-size: 12px; padding: 3px 6px; color: ${u.status === 'active' ? 'var(--success)' : 'var(--danger)'};">
                 <option value="active" ${u.status === 'active' ? 'selected' : ''}>Hoạt động</option>
                 <option value="inactive" ${u.status === 'inactive' ? 'selected' : ''}>Tạm khóa</option>
               </select>
@@ -2485,18 +2739,18 @@
           <td style="padding: 10px 12px;">
             ${pageIdDisplay}
           </td>
-          <td style="padding: 10px 12px; font-size: 10.5px; color: var(--text-secondary);">
+          <td style="padding: 10px 12px; font-size: 12px; color: var(--text-secondary);">
             <div>${lastLoginStr}</div>
-            <div style="color: var(--text-muted); font-size: 9.5px;">Tạo: ${createdStr}</div>
+            <div style="color: var(--text-muted); font-size: 12px;">Tạo: ${createdStr}</div>
           </td>
           <td style="padding: 10px 12px; text-align: right;">
             <div style="display: flex; gap: 5px; justify-content: flex-end;">
-              <button type="button" class="btn btn-secondary btn-xs btn-admin-reset-pwd" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name || u.email)}" title="Đổi mật khẩu người dùng" style="font-size: 10.5px; padding: 2px 7px;">
-                🔑 Đổi MK
+              <button type="button" class="btn btn-secondary btn-xs btn-admin-reset-pwd" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name || u.email)}" title="Đổi mật khẩu người dùng" style="font-size: 12px; padding: 2px 7px;">
+                Đổi MK
               </button>
               ${isSuper ? '' : `
-                <button type="button" class="btn btn-secondary btn-xs btn-admin-delete-user" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" title="Xóa tài khoản" style="font-size: 10.5px; padding: 2px 7px; color: var(--danger); border-color: rgba(225, 29, 72, 0.3);">
-                  🗑️ Xóa
+                <button type="button" class="btn btn-secondary btn-xs btn-admin-delete-user" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" title="Xóa tài khoản" style="font-size: 12px; padding: 2px 7px; color: var(--danger); border-color: rgba(220, 38, 38, 0.3);">
+                  Xóa
                 </button>
               `}
             </div>
@@ -2558,7 +2812,7 @@
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
         const email = btn.getAttribute('data-email');
-        if (!confirm(`Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${email}" khỏi hệ thống?`)) return;
+        if (!await window.uiConfirm(`Bạn có chắc chắn muốn XÓA VĨNH VIỄN tài khoản "${email}" khỏi hệ thống?`)) return;
         try {
           await api(`/api/users/${id}`, 'DELETE');
           showToast(`Đã xóa tài khoản "${email}".`, 'success');
@@ -2622,7 +2876,7 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast('✅ Đã tải file sao lưu CSDL thành công!', 'success');
+        showToast('Đã tải file sao lưu CSDL thành công!', 'success');
       } catch (err) {
         showToast('Lỗi xuất sao lưu: ' + err.message, 'error');
       }
@@ -2651,7 +2905,7 @@
             return;
           }
 
-          if (!confirm(`Khôi phục CSDL từ file? Thao tác này sẽ đồng bộ ${dbPayload.users.length} tài khoản vào hệ thống.`)) {
+          if (!await window.uiConfirm(`Khôi phục CSDL từ file? Thao tác này sẽ đồng bộ ${dbPayload.users.length} tài khoản vào hệ thống.`)) {
             el.inputAdminImportFile.value = '';
             return;
           }
@@ -2679,15 +2933,15 @@
     el.cloudStatusBadge.className = 'badge badge-secondary';
     el.cloudStatusBadge.style.background = 'rgba(255, 255, 255, 0.15)';
     el.cloudStatusBadge.style.color = 'var(--text-secondary)';
-    el.cloudStatusBadge.textContent = '⏳ Đang kiểm tra...';
+    el.cloudStatusBadge.textContent = 'Đang kiểm tra...';
 
     try {
       const data = await api('/api/admin/cloud-db');
       if (data.enabled) {
         el.cloudStatusBadge.className = 'badge badge-teal';
-        el.cloudStatusBadge.style.background = 'rgba(13, 148, 136, 0.2)';
+        el.cloudStatusBadge.style.background = 'rgba(22, 163, 74, 0.2)';
         el.cloudStatusBadge.style.color = 'var(--teal)';
-        el.cloudStatusBadge.textContent = '🟢 Đã kết nối Cloud DB';
+        el.cloudStatusBadge.textContent = 'Đã kết nối Cloud DB';
 
         if (el.cloudStatusDesc) {
           const syncTime = data.last_sync ? new Date(data.last_sync).toLocaleString('vi-VN') : 'Vừa kết nối';
@@ -2703,7 +2957,7 @@
         el.cloudStatusBadge.className = 'badge badge-secondary';
         el.cloudStatusBadge.style.background = 'rgba(255, 255, 255, 0.15)';
         el.cloudStatusBadge.style.color = 'var(--text-secondary)';
-        el.cloudStatusBadge.textContent = '⚪ Đang dùng CSDL Cục Bộ';
+        el.cloudStatusBadge.textContent = 'Đang dùng CSDL Cục Bộ';
 
         if (el.cloudStatusDesc) {
           el.cloudStatusDesc.textContent = 'Dữ liệu hiện đang lưu trên máy chủ /tmp. Hãy kết nối Cloud DB bên dưới để bảo toàn cho mọi khách hàng & đồng nghiệp!';
@@ -2714,7 +2968,7 @@
       el.cloudStatusBadge.className = 'badge badge-danger';
       el.cloudStatusBadge.style.background = 'var(--danger-soft)';
       el.cloudStatusBadge.style.color = 'var(--danger)';
-      el.cloudStatusBadge.textContent = '⚠️ Lỗi kiểm tra';
+      el.cloudStatusBadge.textContent = 'Lỗi kiểm tra';
       if (el.cloudStatusDesc) el.cloudStatusDesc.textContent = `Không thể truy vấn trạng thái Cloud DB: ${err.message}`;
     }
   }
@@ -2733,9 +2987,9 @@
 
       if (el.cloudFeedback) {
         el.cloudFeedback.style.display = 'block';
-        el.cloudFeedback.style.background = 'rgba(217, 119, 87, 0.12)';
+        el.cloudFeedback.style.background = 'rgba(79, 70, 229, 0.12)';
         el.cloudFeedback.style.color = 'var(--accent)';
-        el.cloudFeedback.textContent = '⏳ Đang kiểm tra kết nối tới Cloud Database và đồng bộ CSDL...';
+        el.cloudFeedback.textContent = 'Đang kiểm tra kết nối tới Cloud Database và đồng bộ CSDL...';
       }
 
       if (el.btnSaveCloudDb) el.btnSaveCloudDb.disabled = true;
@@ -2743,9 +2997,9 @@
       try {
         const res = await api('/api/admin/cloud-db', 'POST', { provider, url, token });
         if (el.cloudFeedback) {
-          el.cloudFeedback.style.background = 'rgba(13, 148, 136, 0.18)';
+          el.cloudFeedback.style.background = 'rgba(22, 163, 74, 0.18)';
           el.cloudFeedback.style.color = 'var(--teal)';
-          el.cloudFeedback.textContent = `✅ ${res.message}`;
+          el.cloudFeedback.textContent = `${res.message}`;
         }
         showToast(res.message, 'success');
         await loadCloudDBStatus();
@@ -2755,7 +3009,7 @@
         if (el.cloudFeedback) {
           el.cloudFeedback.style.background = 'var(--danger-soft)';
           el.cloudFeedback.style.color = 'var(--danger)';
-          el.cloudFeedback.textContent = `⚠️ Lỗi kết nối Cloud: ${err.message}`;
+          el.cloudFeedback.textContent = `Lỗi kết nối Cloud: ${err.message}`;
         }
         showToast('Lỗi kết nối Cloud: ' + err.message, 'error');
       } finally {
@@ -2798,7 +3052,7 @@
 
   if (el.btnDisconnectCloudDb) {
     el.btnDisconnectCloudDb.addEventListener('click', async () => {
-      if (!confirm('Bạn có chắc muốn ngắt kết nối CSDL đám mây? Hệ thống sẽ quay về chế độ lưu trữ cục bộ.')) return;
+      if (!await window.uiConfirm('Bạn có chắc muốn ngắt kết nối CSDL đám mây? Hệ thống sẽ quay về chế độ lưu trữ cục bộ.')) return;
       try {
         const res = await api('/api/admin/cloud-db', 'DELETE');
         showToast(res.message, 'info');
@@ -2820,7 +3074,7 @@
       if (!el.cloudDbToken) return;
       const isPassword = el.cloudDbToken.type === 'password';
       el.cloudDbToken.type = isPassword ? 'text' : 'password';
-      el.btnToggleCloudToken.textContent = isPassword ? '🔒' : '👁️';
+      el.btnToggleCloudToken.textContent = isPassword ? '' : '';
     });
   }
 
@@ -2924,7 +3178,7 @@
           const parsed = parseExcelBufferToPlainText(evt.target.result, file.name);
           el.file1ContentInput.value = parsed.text;
           el.file1TitleInput.value = file.name.replace(/\.[^/.]+$/, '');
-          showToast(`✅ Đã đọc sạch (không Markdown) ${parsed.sheetCount} sheet từ "${file.name}"! Bấm "Lưu File 1" để cập nhật.`, 'success');
+          showToast(`Đã đọc sạch (không Markdown) ${parsed.sheetCount} sheet từ "${file.name}"! Bấm "Lưu File 1" để cập nhật.`, 'success');
         } catch (err) {
           showToast('Lỗi khi đọc file Excel: ' + err.message, 'error');
         } finally {
@@ -2938,7 +3192,7 @@
         el.file1ContentInput.value = stripMarkdownToPlainText(evt.target.result);
         el.file1TitleInput.value = file.name.replace(/\.[^/.]+$/, '');
         el.uploadFile1Input.value = '';
-        showToast(`✅ Đã đọc & xóa sạch Markdown từ "${file.name}". Bấm "Lưu File 1" để cập nhật.`, 'success');
+        showToast(`Đã đọc & xóa sạch Markdown từ "${file.name}". Bấm "Lưu File 1" để cập nhật.`, 'success');
       };
       reader.readAsText(file);
     }
@@ -2973,8 +3227,8 @@
       el.gsheetFeedback.style.background = 'var(--accent-soft)';
       el.gsheetFeedback.style.color = 'var(--accent)';
       el.gsheetFeedback.textContent = tabName
-        ? `⏳ Đang đọc sheet "${tabName}"...`
-        : '⏳ Đang kết nối tới đúng sheet trong link...';
+        ? `Đang đọc sheet "${tabName}"...`
+        : 'Đang kết nối tới đúng sheet trong link...';
     }
 
     try {
@@ -2985,9 +3239,9 @@
         if (el.gsheetFeedback) {
           el.gsheetFeedback.style.background = 'rgba(245, 158, 11, 0.12)';
           el.gsheetFeedback.style.color = 'var(--text-primary)';
-          el.gsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">⚠️ ${escapeHtml(res.message)}</div>` +
+          el.gsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">${escapeHtml(res.message)}</div>` +
             `<div style="display:flex;flex-wrap:wrap;gap:5px;">` +
-            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs gsheet-pick-tab-btn" data-tab-name="${escapeHtml(name)}">📄 ${escapeHtml(name)}</button>`).join('') +
+            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs gsheet-pick-tab-btn" data-tab-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('') +
             `</div>`;
           el.gsheetFeedback.querySelectorAll('.gsheet-pick-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -3025,9 +3279,9 @@
 
       showToast(`${res.message} (Đã tự động lưu File 1)`, 'success');
       if (el.gsheetFeedback) {
-        el.gsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
+        el.gsheetFeedback.style.background = 'rgba(22, 163, 74, 0.15)';
         el.gsheetFeedback.style.color = 'var(--teal)';
-        el.gsheetFeedback.textContent = `✅ ${res.message} (Đã tự động lưu File 1)`;
+        el.gsheetFeedback.textContent = `${res.message} (Đã tự động lưu File 1)`;
       }
       setTimeout(() => {
         if (el.gsheetImportBar) el.gsheetImportBar.style.display = 'none';
@@ -3037,7 +3291,7 @@
       if (el.gsheetFeedback) {
         el.gsheetFeedback.style.background = 'var(--danger-soft)';
         el.gsheetFeedback.style.color = 'var(--danger)';
-        el.gsheetFeedback.textContent = `⚠️ ${err.message}`;
+        el.gsheetFeedback.textContent = `${err.message}`;
       }
     } finally {
       if (el.btnFetchGsheetConfirm) {
@@ -3063,13 +3317,13 @@
     const origBtnText = triggerBtn ? triggerBtn.textContent : '';
     if (triggerBtn) {
       triggerBtn.disabled = true;
-      triggerBtn.textContent = '⏳ Đang quét...';
+      triggerBtn.textContent = 'Đang quét...';
     }
     if (feedbackEl) {
       feedbackEl.style.display = 'block';
       feedbackEl.style.background = 'var(--accent-soft)';
       feedbackEl.style.color = 'var(--accent)';
-      feedbackEl.textContent = '⏳ Đang quét toàn bộ các Sheet & tự nhận diện Kiến thức / Q&A...';
+      feedbackEl.textContent = 'Đang quét toàn bộ các Sheet & tự nhận diện Kiến thức / Q&A...';
     }
     if (routerBoxEl) routerBoxEl.style.display = 'none';
 
@@ -3082,18 +3336,18 @@
       }
 
       if (feedbackEl) {
-        feedbackEl.style.background = 'rgba(13, 148, 136, 0.12)';
+        feedbackEl.style.background = 'rgba(22, 163, 74, 0.12)';
         feedbackEl.style.color = 'var(--teal)';
-        feedbackEl.textContent = `✅ ${res.message} Tick chọn các mục bạn muốn nạp rồi bấm "Áp dụng & Tự phân bổ":`;
+        feedbackEl.textContent = `${res.message} Tick chọn các mục bạn muốn nạp rồi bấm "Áp dụng & Tự phân bổ":`;
       }
 
       if (routerBoxEl) {
         routerBoxEl.style.display = 'block';
         routerBoxEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-subtle);">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;color:var(--text-primary);">
-              <span>📋 Danh sách hạng mục / Sheet (${tabs.length})</span>
-              <span style="font-size:10px;font-weight:500;color:var(--text-muted);">Hệ thống đã gợi ý sẵn loại File — bạn có thể chỉnh lại</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;font-weight:700;color:var(--text-primary);">
+              <span>Danh sách hạng mục / Sheet (${tabs.length})</span>
+              <span style="font-size:12px;font-weight:500;color:var(--text-muted);">Hệ thống đã gợi ý sẵn loại File — bạn có thể chỉnh lại</span>
             </div>
             <div class="gsheet-router-list" style="display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto;">
               ${tabs.map((t, idx) => `
@@ -3101,26 +3355,26 @@
                   <label style="display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;cursor:pointer;">
                     <input type="checkbox" class="gsheet-router-cb" data-idx="${idx}" ${t.suggestedTarget === 'skip' ? '' : 'checked'} style="margin-top:2px;accent-color:var(--teal);">
                     <div style="min-width:0;flex:1;">
-                      <div style="font-size:11.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                        📄 ${escapeHtml(t.name)} <span style="font-weight:500;font-size:10px;color:var(--text-muted);">(${t.rowCount} dòng)</span>
+                      <div style="font-size:12px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        ${escapeHtml(t.name)} <span style="font-weight:500;font-size:12px;color:var(--text-muted);">(${t.rowCount} dòng)</span>
                       </div>
-                      <div style="font-size:10px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                      <div style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                         ${escapeHtml(t.reason || '')}
                       </div>
                     </div>
                   </label>
-                  <select class="select select-xs gsheet-router-target" data-idx="${idx}" style="width:auto;min-width:132px;font-size:10.5px;font-weight:700;">
-                    <option value="file1" ${t.suggestedTarget === 'file1' ? 'selected' : ''}>📁 F1 · Kiến thức</option>
-                    <option value="file3" ${t.suggestedTarget === 'file3' ? 'selected' : ''}>❓ F3 · Q&amp;A</option>
-                    <option value="file2" ${t.suggestedTarget === 'file2' ? 'selected' : ''}>📋 F2 · Prompt</option>
-                    <option value="skip" ${t.suggestedTarget === 'skip' ? 'selected' : ''}>⏭️ Bỏ qua</option>
+                  <select class="select select-xs gsheet-router-target" data-idx="${idx}" style="width:auto;min-width:132px;font-size:12px;font-weight:700;">
+                    <option value="file1" ${t.suggestedTarget === 'file1' ? 'selected' : ''}>F1 · Kiến thức</option>
+                    <option value="file3" ${t.suggestedTarget === 'file3' ? 'selected' : ''}>F3 · Q&amp;A</option>
+                    <option value="file2" ${t.suggestedTarget === 'file2' ? 'selected' : ''}>F2 · Prompt</option>
+                    <option value="skip" ${t.suggestedTarget === 'skip' ? 'selected' : ''}>Bỏ qua</option>
                   </select>
                 </div>
               `).join('')}
             </div>
             <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:2px;">
               <button type="button" class="btn btn-primary btn-sm gsheet-router-apply-btn" style="background:var(--teal);border-color:var(--teal);font-weight:700;">
-                ⚡ Nạp &amp; Tự phân bổ các mục đã tick
+                Nạp &amp; Tự phân bổ các mục đã tick
               </button>
             </div>
           </div>
@@ -3160,7 +3414,7 @@
             }
 
             applyBtn.disabled = true;
-            applyBtn.textContent = '⏳ Đang tự phân bổ & lưu...';
+            applyBtn.textContent = 'Đang tự phân bổ & lưu...';
             const summary = [];
             const botKey = getActiveBotKey();
 
@@ -3210,10 +3464,10 @@
 
               saveHistoryToLocalVault();
               if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-              const msg = `✅ Đã tự phân bổ & lưu thành công: ${summary.join(' + ')}!`;
+              const msg = `Đã tự phân bổ & lưu thành công: ${summary.join(' + ')}!`;
               showToast(msg, 'success');
               if (feedbackEl) {
-                feedbackEl.style.background = 'rgba(13, 148, 136, 0.15)';
+                feedbackEl.style.background = 'rgba(22, 163, 74, 0.15)';
                 feedbackEl.style.color = 'var(--teal)';
                 feedbackEl.textContent = msg;
               }
@@ -3222,7 +3476,7 @@
               showToast('Lỗi khi phân bổ & lưu: ' + err.message, 'error');
             } finally {
               applyBtn.disabled = false;
-              applyBtn.textContent = '⚡ Nạp & Tự phân bổ các mục đã tick';
+              applyBtn.textContent = 'Nạp & Tự phân bổ các mục đã tick';
             }
           });
         }
@@ -3232,7 +3486,7 @@
       if (feedbackEl) {
         feedbackEl.style.background = 'var(--danger-soft)';
         feedbackEl.style.color = 'var(--danger)';
-        feedbackEl.textContent = `⚠️ ${err.message}`;
+        feedbackEl.textContent = `${err.message}`;
       }
     } finally {
       if (triggerBtn) {
@@ -3287,7 +3541,7 @@
       file3GsheetFeedback.style.display = 'block';
       file3GsheetFeedback.style.background = 'var(--accent-soft)';
       file3GsheetFeedback.style.color = 'var(--accent)';
-      file3GsheetFeedback.textContent = tabName ? `⏳ Đang đọc sheet Q&A "${tabName}"...` : '⏳ Đang đọc sheet Q&A theo đúng gid trong link...';
+      file3GsheetFeedback.textContent = tabName ? `Đang đọc sheet Q&A "${tabName}"...` : 'Đang đọc sheet Q&A theo đúng gid trong link...';
     }
 
     try {
@@ -3298,9 +3552,9 @@
         if (file3GsheetFeedback) {
           file3GsheetFeedback.style.background = 'rgba(245, 158, 11, 0.12)';
           file3GsheetFeedback.style.color = 'var(--text-primary)';
-          file3GsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">⚠️ ${escapeHtml(res.message)}</div>` +
+          file3GsheetFeedback.innerHTML = `<div style="margin-bottom:6px;font-weight:600;">${escapeHtml(res.message)}</div>` +
             `<div style="display:flex;flex-wrap:wrap;gap:5px;">` +
-            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs f3-gsheet-pick-btn" data-tab-name="${escapeHtml(name)}">📄 ${escapeHtml(name)}</button>`).join('') +
+            res.availableTabs.map(name => `<button type="button" class="btn btn-secondary btn-xs f3-gsheet-pick-btn" data-tab-name="${escapeHtml(name)}">${escapeHtml(name)}</button>`).join('') +
             `</div>`;
           file3GsheetFeedback.querySelectorAll('.f3-gsheet-pick-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -3338,11 +3592,11 @@
       saveHistoryToLocalVault();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
 
-      showToast(`✅ Đã nạp & lưu Q&A từ Google Sheet (${res.sheetName || 'Sheet'})!`, 'success');
+      showToast(`Đã nạp & lưu Q&A từ Google Sheet (${res.sheetName || 'Sheet'})!`, 'success');
       if (file3GsheetFeedback) {
-        file3GsheetFeedback.style.background = 'rgba(13, 148, 136, 0.15)';
+        file3GsheetFeedback.style.background = 'rgba(22, 163, 74, 0.15)';
         file3GsheetFeedback.style.color = 'var(--teal)';
-        file3GsheetFeedback.textContent = `✅ ${res.message} (Đã tự động lưu File 3)`;
+        file3GsheetFeedback.textContent = `${res.message} (Đã tự động lưu File 3)`;
       }
       setTimeout(() => {
         if (file3GsheetImportBar) file3GsheetImportBar.style.display = 'none';
@@ -3352,7 +3606,7 @@
       if (file3GsheetFeedback) {
         file3GsheetFeedback.style.background = 'var(--danger-soft)';
         file3GsheetFeedback.style.color = 'var(--danger)';
-        file3GsheetFeedback.textContent = `⚠️ ${err.message}`;
+        file3GsheetFeedback.textContent = `${err.message}`;
       }
     } finally {
       if (btnFile3FetchGsheetConfirm) {
@@ -3375,7 +3629,7 @@
     });
   }
 
-  function flashSaveButtonSuccess(formOrBtn, doneLabel = '✅ Đã lưu!') {
+  function flashSaveButtonSuccess(formOrBtn, doneLabel = 'Đã lưu!') {
     const btn = formOrBtn && formOrBtn.tagName === 'BUTTON'
       ? formOrBtn
       : (formOrBtn && formOrBtn.querySelector ? formOrBtn.querySelector('button[type="submit"]') : null);
@@ -3389,8 +3643,8 @@
   }
 
   if (el.btnClearFile1) {
-    el.btnClearFile1.addEventListener('click', () => {
-      if (!confirm('Làm trắng toàn bộ nội dung File 1 của chatbot hiện tại?')) return;
+    el.btnClearFile1.addEventListener('click', async () => {
+      if (!await window.uiConfirm('Làm trắng toàn bộ nội dung File 1 của chatbot hiện tại?')) return;
       const defaultTitle = 'File 1: Kiến thức Sản phẩm & Dịch vụ';
       const nowIso = new Date().toISOString();
       el.file1ContentInput.value = '';
@@ -3398,7 +3652,7 @@
       state.productKnowledge = { title: defaultTitle, content: '', cleared: true, updated_at: nowIso };
       saveHistoryToLocalVault();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-      showToast('✅ Đã làm trắng & lưu File 1!', 'success');
+      showToast('Đã làm trắng & lưu File 1!', 'success');
 
       api('/api/training-files/product-knowledge', 'POST', {
         title: defaultTitle,
@@ -3415,8 +3669,8 @@
   }
 
   if (el.btnClearFile2) {
-    el.btnClearFile2.addEventListener('click', () => {
-      if (!confirm('Làm trắng toàn bộ nội dung File 2 của chatbot hiện tại?')) return;
+    el.btnClearFile2.addEventListener('click', async () => {
+      if (!await window.uiConfirm('Làm trắng toàn bộ nội dung File 2 của chatbot hiện tại?')) return;
       const defaultTitle = 'File 2: Quy tắc Prompt & Rào chắn AI Chatbot';
       const nowIso = new Date().toISOString();
       el.file2ContentInput.value = '';
@@ -3424,7 +3678,7 @@
       state.promptRules = { title: defaultTitle, content: '', cleared: true, updated_at: nowIso };
       saveHistoryToLocalVault();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-      showToast('✅ Đã làm trắng & lưu File 2!', 'success');
+      showToast('Đã làm trắng & lưu File 2!', 'success');
 
       api('/api/training-files/prompt-rules', 'POST', {
         title: defaultTitle,
@@ -3449,8 +3703,8 @@
     state.productKnowledge = { title, content, cleared: !content, updated_at: nowIso };
     saveHistoryToLocalVault();
     if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-    flashSaveButtonSuccess(el.formFile1Save, '✅ Đã lưu File 1');
-    showToast(content ? '✅ Đã lưu File 1 thành công!' : '✅ Đã làm trắng & lưu File 1!', 'success');
+    flashSaveButtonSuccess(el.formFile1Save, 'Đã lưu File 1');
+    showToast(content ? 'Đã lưu File 1 thành công!' : 'Đã làm trắng & lưu File 1!', 'success');
 
     api('/api/training-files/product-knowledge', 'POST', {
       title,
@@ -3487,8 +3741,8 @@
     state.promptRules = { title, content, cleared: !content, updated_at: nowIso };
     saveHistoryToLocalVault();
     if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-    flashSaveButtonSuccess(el.formFile2Save, '✅ Đã lưu File 2');
-    showToast(content ? '✅ Đã lưu File 2 thành công!' : '✅ Đã làm trắng & lưu File 2!', 'success');
+    flashSaveButtonSuccess(el.formFile2Save, 'Đã lưu File 2');
+    showToast(content ? 'Đã lưu File 2 thành công!' : 'Đã làm trắng & lưu File 2!', 'success');
 
     api('/api/training-files/prompt-rules', 'POST', {
       title,
@@ -3504,7 +3758,7 @@
 
   // Reset Default Files (All 3 Files: Sản phẩm + Prompt + Q&A)
   el.btnResetDefaultFiles.addEventListener('click', async () => {
-    if (confirm('Khôi phục cả 3 file mẫu chuẩn (Sản phẩm, Prompt & Q&A) Bongbongchat.vn?')) {
+    if (await window.uiConfirm('Khôi phục cả 3 file mẫu chuẩn (Sản phẩm, Prompt & Q&A) Bongbongchat.vn?')) {
       try {
         const data = await api('/api/training-files/reset-default', 'POST');
         state.productKnowledge = data.productKnowledge;
@@ -3537,7 +3791,7 @@
       el.deepseekTestFeedback.style.display = 'block';
       el.deepseekTestFeedback.style.background = 'var(--bg-panel)';
       el.deepseekTestFeedback.style.color = 'var(--text-primary)';
-      el.deepseekTestFeedback.innerHTML = `⏳ Đang kiểm tra kết nối với mô hình <b>${meta.name}</b>...`;
+      el.deepseekTestFeedback.innerHTML = `Đang kiểm tra kết nối với mô hình <b>${meta.name}</b>...`;
 
       try {
         const ollama_base_url = (el.ollamaHostInput && el.ollamaHostInput.value.trim()) || 'http://localhost:11434';
@@ -3545,7 +3799,7 @@
         const res = await api('/api/deepseek/test', 'POST', { apiKey: '', model: selectedModel, ollama_base_url, ollama_model, save: false });
         el.deepseekTestFeedback.style.background = 'var(--success-soft)';
         el.deepseekTestFeedback.style.color = 'var(--success)';
-        el.deepseekTestFeedback.innerHTML = `✅ <b>Thành công!</b> ${res.message} (Mô hình: ${res.model})`;
+        el.deepseekTestFeedback.innerHTML = `<b>Thành công!</b> ${res.message} (Mô hình: ${res.model})`;
         showToast('Kết nối AI Model thành công!', 'success');
         state.config.has_ai_key = res.has_ai_key;
         state.config.has_deepseek_key = res.has_ai_key;
@@ -3556,7 +3810,7 @@
       } catch (err) {
         el.deepseekTestFeedback.style.background = 'var(--danger-soft)';
         el.deepseekTestFeedback.style.color = 'var(--danger)';
-        el.deepseekTestFeedback.innerHTML = `❌ <b>Thất bại:</b> ${err.message}`;
+        el.deepseekTestFeedback.innerHTML = `<b>Thất bại:</b> ${err.message}`;
       }
     });
   }
@@ -3566,7 +3820,7 @@
     el.btnScanOllama.addEventListener('click', async () => {
       const baseUrl = (el.ollamaHostInput && el.ollamaHostInput.value.trim()) || 'http://localhost:11434';
       if (el.ollamaScanHint) {
-        el.ollamaScanHint.textContent = `⏳ Đang quét các mô hình Ollama tại ${baseUrl}...`;
+        el.ollamaScanHint.textContent = `Đang quét các mô hình Ollama tại ${baseUrl}...`;
       }
       try {
         const res = await api('/api/ollama/tags', 'POST', { baseUrl });
@@ -3585,18 +3839,18 @@
             el.ollamaModelInput.value = res.models[0];
           }
           if (el.ollamaScanHint) {
-            el.ollamaScanHint.innerHTML = `✅ Tìm thấy <b>${res.models.length} mô hình</b>: <code>${res.models.slice(0, 4).join(', ')}${res.models.length > 4 ? '...' : ''}</code>`;
+            el.ollamaScanHint.innerHTML = `Tìm thấy <b>${res.models.length} mô hình</b>: <code>${res.models.slice(0, 4).join(', ')}${res.models.length > 4 ? '...' : ''}</code>`;
           }
           showToast(`Tìm thấy ${res.models.length} mô hình Ollama trên máy!`, 'success');
         } else {
           if (el.ollamaScanHint) {
-            el.ollamaScanHint.innerHTML = `⚠️ Đã kết nối tới Ollama tại ${baseUrl} nhưng chưa có model nào. Gõ lệnh <code>ollama pull qwen2.5</code> để tải model.`;
+            el.ollamaScanHint.innerHTML = `Đã kết nối tới Ollama tại ${baseUrl} nhưng chưa có model nào. Gõ lệnh <code>ollama pull qwen2.5</code> để tải model.`;
           }
           showToast('Ollama chưa có model nào. Hãy gõ: ollama pull qwen2.5', 'warning');
         }
       } catch (err) {
         if (el.ollamaScanHint) {
-          el.ollamaScanHint.innerHTML = `❌ Không thể kết nối tới Ollama (${baseUrl}): ${err.message}. Đảm bảo đã bật Ollama Desktop hoặc gõ <code>ollama serve</code> trên máy.`;
+          el.ollamaScanHint.innerHTML = `Không thể kết nối tới Ollama (${baseUrl}): ${err.message}. Đảm bảo đã bật Ollama Desktop hoặc gõ <code>ollama serve</code> trên máy.`;
         }
         showToast('Không kết nối được Ollama: ' + err.message, 'error');
       }
@@ -3619,7 +3873,7 @@
     el.deepseekTestFeedback.style.display = 'block';
     el.deepseekTestFeedback.style.background = 'var(--bg-panel)';
     el.deepseekTestFeedback.style.color = 'var(--text-primary)';
-    el.deepseekTestFeedback.innerHTML = `⏳ Đang gửi yêu cầu kiểm tra kết nối tới mô hình <b>${meta.name}</b>...`;
+    el.deepseekTestFeedback.innerHTML = `Đang gửi yêu cầu kiểm tra kết nối tới mô hình <b>${meta.name}</b>...`;
 
     try {
       const res = await api('/api/deepseek/test', 'POST', { apiKey, model, ollama_base_url, ollama_model, save: true });
@@ -3630,8 +3884,8 @@
       }
       el.deepseekTestFeedback.style.background = 'var(--success-soft)';
       el.deepseekTestFeedback.style.color = 'var(--success)';
-      el.deepseekTestFeedback.innerHTML = `✅ <b>Thành công &amp; Đã ghi nhớ Key!</b> ${res.message} (Mô hình: ${res.model})`;
-      showToast('✅ Kết nối AI Model thành công & đã ghi nhớ Key vĩnh viễn!', 'success');
+      el.deepseekTestFeedback.innerHTML = `<b>Thành công &amp; Đã ghi nhớ Key!</b> ${res.message} (Mô hình: ${res.model})`;
+      showToast('Kết nối AI Model thành công & đã ghi nhớ Key vĩnh viễn!', 'success');
       state.config.has_ai_key = res.has_ai_key;
       state.config.has_deepseek_key = res.has_ai_key;
       state.config.ai_model = model;
@@ -3656,7 +3910,7 @@
     } catch (err) {
       el.deepseekTestFeedback.style.background = 'var(--danger-soft)';
       el.deepseekTestFeedback.style.color = 'var(--danger)';
-      el.deepseekTestFeedback.innerHTML = `❌ <b>Thất bại:</b> ${err.message}`;
+      el.deepseekTestFeedback.innerHTML = `<b>Thất bại:</b> ${err.message}`;
     }
   });
 
@@ -3711,7 +3965,7 @@
       applyAuthState();
       updateDeepSeekModalStatus();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
-      showToast(res.message || '✅ Đã lưu & ghi nhớ cấu hình AI Key!', 'success');
+      showToast(res.message || 'Đã lưu & ghi nhớ cấu hình AI Key!', 'success');
       el.modalTraining.classList.remove('open');
       el.body.classList.remove('modal-open');
     } catch (err) {
@@ -3823,6 +4077,7 @@
     const paneQareport = document.getElementById('pane-qareport');
     [el.rtabEval, rtabQareport, el.rtabTranscript, el.rtabHistory].forEach(btn => {
       if (btn) btn.classList.toggle('active', btn.dataset.tab === tabKey);
+      if (btn) btn.setAttribute('aria-selected', btn.dataset.tab === tabKey ? 'true' : 'false');
     });
     if (el.paneEval) el.paneEval.style.display = tabKey === 'eval' ? 'block' : 'none';
     if (paneQareport) paneQareport.style.display = tabKey === 'qareport' ? 'block' : 'none';
@@ -3858,7 +4113,7 @@
 
     if (el.btnExtractPersonas) {
       el.btnExtractPersonas.disabled = true;
-      el.btnExtractPersonas.innerHTML = '<span>⏳ Đang đọc 2 File & dựng Persona...</span>';
+      el.btnExtractPersonas.innerHTML = '<span>Đang đọc 2 File & dựng Persona...</span>';
     }
 
     try {
@@ -3871,11 +4126,11 @@
       cachedExtractedPersonas = res.personas || [];
       if (el.agentDomainContainer && el.agentDomainText) {
         el.agentDomainContainer.style.display = 'block';
-        el.agentDomainText.innerHTML = `🏢 <b>Lĩnh vực:</b> ${escapeHtml(res.domain)} <span style="color:var(--text-muted); font-size:10px;">(${escapeHtml(res.engine)})</span>`;
+        el.agentDomainText.innerHTML = `<b>Lĩnh vực:</b> ${escapeHtml(res.domain)} <span style="color:var(--text-muted); font-size:12px;">(${escapeHtml(res.engine)})</span>`;
       }
 
       if (el.agentPersonaSelect && cachedExtractedPersonas.length > 0) {
-        let opts = `<option value="custom">✍️ Tùy chỉnh Persona theo ý muốn...</option>`;
+        let opts = `<option value="custom">Tùy chỉnh Persona theo ý muốn...</option>`;
         cachedExtractedPersonas.forEach(p => {
           opts += `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`;
         });
@@ -3898,7 +4153,7 @@
         }
       }
 
-      showToast(`✨ Đã nhận diện lĩnh vực "${res.domain}" & tạo ${cachedExtractedPersonas.length} Persona thành công!`, 'success');
+      showToast(`Đã nhận diện lĩnh vực "${res.domain}" & tạo ${cachedExtractedPersonas.length} Persona thành công!`, 'success');
       return res;
     } catch (err) {
       showToast('Lỗi trích xuất: ' + err.message, 'error');
@@ -3906,7 +4161,7 @@
     } finally {
       if (el.btnExtractPersonas) {
         el.btnExtractPersonas.disabled = false;
-        el.btnExtractPersonas.innerHTML = '<span>✨ Đọc 2 File Dựng Persona Ngữ Cảnh</span>';
+        el.btnExtractPersonas.innerHTML = '<span>Đọc 2 File Dựng Persona Ngữ Cảnh</span>';
       }
     }
   }
@@ -3963,18 +4218,51 @@
       .filter(l => l.length > 0);
   }
 
+  // Câu hỏi Tự soạn lưu riêng cho từng page/chatbot
+  function manualQKey() { return 'bbh_manual_questions_' + getActiveBotKey(); }
+  let manualQLoadedKey = '';
+
   function updateManualQuestionCount() {
     const list = getManualQuestionsList();
     if (el.manualQCount) el.manualQCount.textContent = `${list.length} câu`;
-    localStorage.setItem('bbh_manual_questions', el.manualQuestionsInput.value);
+    const key = manualQLoadedKey;
+    if (!key) return;
+    if (localStorage.getItem(key) !== el.manualQuestionsInput.value) {
+      localStorage.setItem(key, el.manualQuestionsInput.value);
+      wsTouch(key);
+    }
+  }
+
+  function applyManualQuestionsFromStorage() {
+    if (!el.manualQuestionsInput || !state.user) return; // chờ biết page đang mở
+    const key = manualQKey();
+    let saved = localStorage.getItem(key);
+    if (saved === null) {
+      // Chuyển dữ liệu cũ (chung mọi page) sang page đang mở lần đầu, các page khác bắt đầu từ mẫu
+      const legacy = localStorage.getItem('bbh_manual_questions');
+      if (legacy !== null && !localStorage.getItem('bbh_manual_questions_migrated')) {
+        saved = legacy;
+        localStorage.setItem('bbh_manual_questions_migrated', key);
+      }
+    }
+    manualQLoadedKey = key;
+    el.manualQuestionsInput.value = (saved !== null && saved.trim().length > 0) ? saved : SAMPLE_QUESTIONS.join('\n');
+    const list = getManualQuestionsList();
+    if (el.manualQCount) el.manualQCount.textContent = `${list.length} câu`;
+    if (saved !== null && localStorage.getItem(key) === null) { localStorage.setItem(key, saved); wsTouch(key); }
+  }
+
+  function loadManualQuestionsForBot() {
+    if (!el.manualQuestionsInput) return;
+    if (manualQLoadedKey && manualQLoadedKey !== manualQKey()) updateManualQuestionCount(); // lưu page cũ trước khi đổi
+    applyManualQuestionsFromStorage();
+    const key = manualQLoadedKey;
+    if (!key) return;
+    wsPull(key).then(changed => { if (changed && manualQLoadedKey === key) applyManualQuestionsFromStorage(); });
   }
 
   if (el.manualQuestionsInput) {
-    const savedManual = localStorage.getItem('bbh_manual_questions');
-    el.manualQuestionsInput.value = (savedManual !== null && savedManual.trim().length > 0)
-      ? savedManual
-      : SAMPLE_QUESTIONS.join('\n');
-    updateManualQuestionCount();
+    applyManualQuestionsFromStorage();
     el.manualQuestionsInput.addEventListener('input', updateManualQuestionCount);
   }
 
@@ -3987,8 +4275,8 @@
   }
 
   if (el.btnClearManualText) {
-    el.btnClearManualText.addEventListener('click', () => {
-      if (confirm('Xóa trắng danh sách câu hỏi?')) {
+    el.btnClearManualText.addEventListener('click', async () => {
+      if (await window.uiConfirm('Xóa trắng danh sách câu hỏi?')) {
         el.manualQuestionsInput.value = '';
         updateManualQuestionCount();
         showToast('Đã xóa trắng danh sách câu hỏi.');
@@ -4035,7 +4323,7 @@
     updateManualQuestionCount();
 
     if (cleanedCount > 0) {
-      showToast(`✨ Đã lọc sạch đáp án & số thứ tự cho ${cleanedCount} dòng câu hỏi!`, 'success');
+      showToast(`Đã lọc sạch đáp án & số thứ tự cho ${cleanedCount} dòng câu hỏi!`, 'success');
     } else {
       showToast('Các câu hỏi đã ở định dạng chuẩn.', 'info');
     }
@@ -4079,7 +4367,7 @@
         clockBadge.style.color = 'var(--indigo)';
         clockBadge.style.background = 'var(--bg-surface)';
         const iconSpan = clockBadge.querySelector('span:first-child');
-        if (iconSpan) iconSpan.textContent = '✋';
+        if (iconSpan) iconSpan.textContent = '';
       }
       return;
     }
@@ -4120,14 +4408,14 @@
         clockBadge.style.color = '#d97706';
         clockBadge.style.background = 'rgba(245, 158, 11, 0.1)';
         const iconSpan = clockBadge.querySelector('span:first-child');
-        if (iconSpan) iconSpan.textContent = '⏸️';
+        if (iconSpan) iconSpan.textContent = '';
       } else {
         const isUrgent = currentSec <= 5;
         clockBadge.style.borderColor = isUrgent ? '#ef4444' : 'var(--indigo)';
         clockBadge.style.color = isUrgent ? '#ef4444' : 'var(--indigo)';
         clockBadge.style.background = isUrgent ? 'rgba(239, 68, 68, 0.1)' : 'var(--bg-surface)';
         const iconSpan = clockBadge.querySelector('span:first-child');
-        if (iconSpan) iconSpan.textContent = '⏱️';
+        if (iconSpan) iconSpan.textContent = '';
       }
     }
   }
@@ -4301,7 +4589,7 @@
     if (el.toggleMultiflowMode) el.toggleMultiflowMode.checked = isOn;
     if (el.multiflowToggleCard) el.multiflowToggleCard.classList.toggle('is-enabled', isOn);
     if (el.mfModeStatusBadge) {
-      el.mfModeStatusBadge.textContent = isOn ? '🟢 Đang bật' : 'Đang tắt';
+      el.mfModeStatusBadge.textContent = isOn ? 'Đang bật' : 'Đang tắt';
       el.mfModeStatusBadge.className = `badge-pill-xs ${isOn ? 'on' : 'off'}`;
     }
     if (el.singleflowEditorCard) el.singleflowEditorCard.style.display = isOn ? 'none' : 'block';
@@ -4312,7 +4600,7 @@
     if (el.mfSendNoteChatCheckbox) el.mfSendNoteChatCheckbox.checked = Boolean(state.multiFlow.sendNoteToChat);
 
     if (!state.manualRunner.isRunning && el.btnStartManualRunner) {
-      const btnLabel = isOn ? '🚀 Chạy Checklist Đa Luồng' : 'Bắt đầu Chạy Kịch Bản';
+      const btnLabel = isOn ? 'Bắt đầu chạy checklist' : 'Bắt đầu';
       el.btnStartManualRunner.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span id="btn-start-manual-runner-text">${btnLabel}</span>`;
     }
 
@@ -4332,8 +4620,8 @@
 
     if (cases.length === 0) {
       el.mfCasesList.innerHTML = `
-        <div style="text-align:center;padding:16px 10px;font-size:11px;color:var(--text-muted);background:var(--bg-panel);border-radius:8px;border:1px dashed var(--border-subtle);">
-          Chưa có trường hợp nào trong Checklist. Bấm <b>"✨ Từ 2 File"</b>, <b>"📋 Mẫu chuẩn"</b> hoặc <b>"➕ Thêm TH"</b> để tạo.
+        <div style="text-align:center;padding:16px 10px;font-size:12px;color:var(--text-muted);background:var(--bg-panel);border-radius:8px;border:1px dashed var(--border-subtle);">
+          Chưa có trường hợp nào trong Checklist. Bấm <b>"Từ 2 File"</b>, <b>"Mẫu chuẩn"</b> hoặc <b>"Thêm TH"</b> để tạo.
         </div>
       `;
       return;
@@ -4347,14 +4635,16 @@
       else if (status === 'pass') cardStateClass = 'is-done-pass';
       else if (status === 'warning') cardStateClass = 'is-done-warn';
       else if (status === 'fail') cardStateClass = 'is-done-fail';
+      else if (status === 'noreply') cardStateClass = 'is-done-warn';
 
       card.className = `mf-case-card ${cardStateClass}`;
 
-      let statusLabel = '⏳ Chờ test';
-      if (status === 'running') statusLabel = '🔄 Đang chạy...';
-      else if (status === 'pass') statusLabel = '✅ ĐẠT';
-      else if (status === 'warning') statusLabel = '⚠️ CẦN SỬA';
-      else if (status === 'fail') statusLabel = '❌ LỖI';
+      let statusLabel = 'Chờ test';
+      if (status === 'running') statusLabel = 'Đang chạy...';
+      else if (status === 'pass') statusLabel = 'ĐẠT';
+      else if (status === 'warning') statusLabel = 'CẦN SỬA';
+      else if (status === 'fail') statusLabel = 'LỖI';
+      else if (status === 'noreply') statusLabel = 'BOT KHÔNG PHẢN HỒI';
 
       const qCount = Array.isArray(c.questions) ? c.questions.length : 0;
       const hasCaseImg = Boolean(c.imageDataUrl || c.imageUrl);
@@ -4369,23 +4659,23 @@
           ${hasCaseImg ? `<span title="Có đính kèm hình ảnh test ngữ cảnh" style="font-size:11px;flex-shrink:0;">🖼️</span>` : ''}
           <span class="mf-status-tag ${status}">${statusLabel}</span>
           <div style="display:flex;align-items:center;gap:2px;">
-            <button type="button" class="btn btn-secondary btn-xs btn-mf-run-single" data-idx="${idx}" title="Chạy test riêng trường hợp này ngay" style="padding:1px 5px;font-size:10px;color:var(--teal);">▶️</button>
-            <button type="button" class="btn btn-secondary btn-xs btn-mf-toggle-expand" data-idx="${idx}" title="Mở rộng / Thu gọn câu hỏi & ghi chú hậu kiểm" style="padding:1px 5px;font-size:10px;">${isExpanded ? '▴' : '▾'}</button>
-            <button type="button" class="btn btn-secondary btn-xs btn-mf-delete-case" data-idx="${idx}" title="Xóa trường hợp này" style="padding:1px 5px;font-size:10px;color:var(--danger);">✕</button>
+            <button type="button" class="btn btn-secondary btn-xs btn-mf-run-single" data-idx="${idx}" title="Chạy test riêng trường hợp này ngay" style="padding:1px 5px;font-size:12px;color:var(--teal);">▶</button>
+            <button type="button" class="btn btn-secondary btn-xs btn-mf-toggle-expand" data-idx="${idx}" title="Mở rộng / Thu gọn câu hỏi & ghi chú hậu kiểm" style="padding:1px 5px;font-size:12px;">${isExpanded ? '▴' : '▾'}</button>
+            <button type="button" class="btn btn-secondary btn-xs btn-mf-delete-case" data-idx="${idx}" title="Xóa trường hợp này" style="padding:1px 5px;font-size:12px;color:var(--danger);">✕</button>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--text-muted);padding-left:20px;">
-          <span>💬 <b>${qCount}</b> câu hỏi${hasCaseImg ? ' + 🖼️ Ảnh' : ''} ➔ <code>/reset</code></span>
-          ${c.testedAt ? `<span>🕒 Đã test ${new Date(c.testedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>` : '<span>Chưa chạy</span>'}
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-muted);padding-left:20px;">
+          <span><b>${qCount}</b> câu hỏi${hasCaseImg ? ' + 🖼️ Ảnh' : ''} → <code>/reset</code></span>
+          ${c.testedAt ? `<span>Đã test ${new Date(c.testedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>` : '<span>Chưa chạy</span>'}
         </div>
         ${displayNote ? `
           <div class="mf-case-note-preview" style="margin-left:18px;">
-            <b>📝 Ghi chú:</b> ${escapeHtml(displayNote)}
+            <b>Ghi chú:</b> ${escapeHtml(displayNote)}
           </div>
         ` : ''}
         <div class="mf-case-body ${isExpanded ? '' : 'collapsed'}">
-          <div style="font-size:10px;font-weight:700;color:var(--text-secondary);">Danh sách câu hỏi của trường hợp này (mỗi dòng 1 câu, hỗ trợ <code>[IMG:...]</code>):</div>
-          <textarea class="textarea mf-case-questions-input" data-idx="${idx}" style="min-height:62px;font-size:11px;line-height:1.4;" placeholder="Nhập các câu hỏi cho trường hợp này...">${escapeHtml((c.questions || []).join('\n'))}</textarea>
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Danh sách câu hỏi của trường hợp này (mỗi dòng 1 câu, hỗ trợ <code>[IMG:...]</code>):</div>
+          <textarea class="textarea mf-case-questions-input" data-idx="${idx}" style="min-height:62px;font-size:12px;line-height:1.4;" placeholder="Nhập các câu hỏi cho trường hợp này...">${escapeHtml((c.questions || []).join('\n'))}</textarea>
           <div class="test-img-attach-row">
             <button type="button" class="test-img-btn btn-mf-attach-img" data-idx="${idx}" title="Đính kèm hình ảnh gửi kèm câu đầu tiên để test AI hiểu ảnh & ngữ cảnh">🖼️ ${hasCaseImg ? 'Đổi ảnh' : 'Đính kèm ảnh test ngữ cảnh'}</button>
             ${hasCaseImg ? `
@@ -4397,15 +4687,15 @@
             ` : ''}
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-            <span style="font-size:10px;font-weight:700;color:var(--teal);">📝 Đánh giá & Ghi chú hậu kiểm:</span>
-            <select class="select select-xs mf-case-verdict-select" data-idx="${idx}" style="font-size:10px;padding:1px 5px;width:auto;">
-              <option value="pending" ${status === 'pending' ? 'selected' : ''}>⏳ Chờ test</option>
-              <option value="pass" ${status === 'pass' ? 'selected' : ''}>✅ Đạt yêu cầu</option>
-              <option value="warning" ${status === 'warning' ? 'selected' : ''}>⚠️ Cần lưu ý / sửa</option>
-              <option value="fail" ${status === 'fail' ? 'selected' : ''}>❌ Chưa đạt / lỗi</option>
+            <span style="font-size:12px;font-weight:700;color:var(--teal);">Đánh giá & Ghi chú hậu kiểm:</span>
+            <select class="select select-xs mf-case-verdict-select" data-idx="${idx}" style="font-size:12px;padding:1px 5px;width:auto;">
+              <option value="pending" ${status === 'pending' ? 'selected' : ''}>Chờ test</option>
+              <option value="pass" ${status === 'pass' ? 'selected' : ''}>Đạt yêu cầu</option>
+              <option value="warning" ${status === 'warning' ? 'selected' : ''}>Cần lưu ý / sửa</option>
+              <option value="fail" ${status === 'fail' ? 'selected' : ''}>Chưa đạt / lỗi</option>
             </select>
           </div>
-          <input type="text" class="input input-xs mf-case-note-input" data-idx="${idx}" value="${escapeHtml(c.resultNote || c.goalNote || '')}" placeholder="Nhập ghi chú đánh giá cho người hậu kiểm..." style="font-size:11px;">
+          <input type="text" class="input input-xs mf-case-note-input" data-idx="${idx}" value="${escapeHtml(c.resultNote || c.goalNote || '')}" placeholder="Nhập ghi chú đánh giá cho người hậu kiểm..." style="font-size:12px;">
         </div>
       `;
 
@@ -4443,8 +4733,8 @@
 
       const delBtn = card.querySelector('.btn-mf-delete-case');
       if (delBtn) {
-        delBtn.addEventListener('click', () => {
-          if (confirm(`Xóa "${c.title}" khỏi Checklist?`)) {
+        delBtn.addEventListener('click', async () => {
+          if (await window.uiConfirm(`Xóa "${c.title}" khỏi Checklist?`)) {
             state.multiFlow.cases.splice(idx, 1);
             saveMultiFlowChecklist();
             renderMultiFlowCases();
@@ -4510,7 +4800,7 @@
     });
   }
 
-  // Shared image picker for Checklist Trường Hợp (Multi-Flow)
+  // Shared image picker for Checklist Trường Hợp (Multi-Flow) & Manual Questions
   (function initMfImagePicker() {
     const mfPicker = document.getElementById('mf-shared-image-input');
     if (mfPicker) {
@@ -4534,7 +4824,6 @@
       });
     }
 
-    // Simple Manual List image picker ([IMG:img_xxx])
     const btnManualImg = document.getElementById('btn-manual-attach-image');
     const manualPicker = document.getElementById('manual-image-picker');
     const manualStrip = document.getElementById('manual-attached-images-bar');
@@ -4709,7 +4998,7 @@
       saveMultiFlowChecklist();
       showToast(
         state.multiFlow.enabled
-          ? '🗂️ Đã BẬT chế độ Test Đa Luồng & Checklist (Tự động /reset & Ghi chú sau mỗi trường hợp)!'
+          ? 'Đã BẬT chế độ Test Đa Luồng & Checklist (Tự động /reset & Ghi chú sau mỗi trường hợp)!'
           : 'Đã chuyển về chế độ danh sách câu hỏi đơn luồng mặc định.',
         state.multiFlow.enabled ? 'success' : 'info'
       );
@@ -4741,7 +5030,7 @@
       localStorage.setItem('bbh_mf_enabled', 'true');
       applyMultiFlowModeUI();
       saveMultiFlowChecklist();
-      showToast(`✅ Đã chuyển ${qList.length} câu hỏi thành ${qList.length} trường hợp Checklist (có /reset & ghi chú riêng)!`, 'success');
+      showToast(`Đã chuyển ${qList.length} câu hỏi thành ${qList.length} trường hợp Checklist (có /reset & ghi chú riêng)!`, 'success');
     });
   }
 
@@ -4750,7 +5039,7 @@
       state.multiFlow.cases = getDefaultMultiFlowCases();
       saveMultiFlowChecklist();
       renderMultiFlowCases();
-      showToast('📋 Đã nạp bộ Checklist 4 trường hợp kiểm thử mẫu chuẩn!', 'success');
+      showToast('Đã nạp bộ Checklist 4 trường hợp kiểm thử mẫu chuẩn!', 'success');
     });
   }
 
@@ -4773,7 +5062,7 @@
       });
       saveMultiFlowChecklist();
       renderMultiFlowCases();
-      showToast(`➕ Đã thêm Trường hợp #${nextNum}. Bạn có thể nhập câu hỏi và tiêu chí ghi chú.`, 'info');
+      showToast(`Đã thêm Trường hợp #${nextNum}. Bạn có thể nhập câu hỏi và tiêu chí ghi chú.`, 'info');
     });
   }
 
@@ -4788,7 +5077,7 @@
       });
       saveMultiFlowChecklist();
       renderMultiFlowCases();
-      showToast('🔄 Đã đặt lại trạng thái toàn bộ Checklist về "Chờ test"!', 'info');
+      showToast('Đã đặt lại trạng thái toàn bộ Checklist về "Chờ test"!', 'info');
     });
   }
 
@@ -4799,10 +5088,10 @@
       const sess = state.chatSessions.find(s => s.id === state.multiFlow.currentSessionId) || state.chatSessions.find(s => s.is_checklist || Array.isArray(s.cases));
       if (sess) {
         loadSessionIntoTranscriptFeed(sess);
-        showToast('🔍 Đã mở Sổ Hậu Kiểm Đa Luồng ở bảng bên phải!', 'success');
+        showToast('Đã mở Sổ Hậu Kiểm Đa Luồng ở bảng bên phải!', 'success');
       } else {
         renderLiveMultiFlowAuditToFeed();
-        showToast('🔍 Đang hiển thị bảng Hậu Kiểm Checklist hiện tại ở cột phải!', 'info');
+        showToast('Đang hiển thị bảng Hậu Kiểm Checklist hiện tại ở cột phải!', 'info');
       }
     });
   }
@@ -4841,7 +5130,7 @@
       if (el.mfCasesList) el.mfCasesList.style.display = 'flex';
       saveMultiFlowChecklist();
       renderMultiFlowCases();
-      showToast(`✅ Đã cập nhật ${parsed.length} trường hợp vào Checklist!`, 'success');
+      showToast(`Đã cập nhật ${parsed.length} trường hợp vào Checklist!`, 'success');
     });
   }
 
@@ -4849,7 +5138,7 @@
     el.btnMfGenerateFiles.addEventListener('click', async () => {
       el.btnMfGenerateFiles.disabled = true;
       const origHtml = el.btnMfGenerateFiles.innerHTML;
-      el.btnMfGenerateFiles.innerHTML = '<span>⏳ Đang dựng...</span>';
+      el.btnMfGenerateFiles.innerHTML = '<span>Đang dựng...</span>';
       try {
         const res = await api('/api/ai-tester/generate-questions', 'POST', {});
         const suite = res.autoTestSuite || [];
@@ -4881,7 +5170,7 @@
           state.multiFlow.cases = newCases;
           saveMultiFlowChecklist();
           renderMultiFlowCases();
-          showToast(`✨ Đã dựng thành công ${newCases.length} trường hợp Checklist từ 2 File!`, 'success');
+          showToast(`Đã dựng thành công ${newCases.length} trường hợp Checklist từ 2 File!`, 'success');
         } else {
           state.multiFlow.cases = getDefaultMultiFlowCases();
           saveMultiFlowChecklist();
@@ -4904,8 +5193,8 @@
       saveMultiFlowChecklist();
       showToast(
         e.target.value === 'pause'
-          ? '✍️ Chế độ Dừng chờ ghi chú: Sau mỗi trường hợp hệ thống sẽ /reset và chờ bạn xác nhận ghi chú trước khi qua trường hợp tiếp.'
-          : '⚡ Chế độ Tự động: Tự chấm điểm, lưu ghi chú hậu kiểm, gửi /reset và chuyển sang trường hợp tiếp theo.',
+          ? 'Chế độ Dừng chờ ghi chú: Sau mỗi trường hợp hệ thống sẽ /reset và chờ bạn xác nhận ghi chú trước khi qua trường hợp tiếp.'
+          : 'Chế độ Tự động: Tự chấm điểm, lưu ghi chú hậu kiểm, gửi /reset và chuyển sang trường hợp tiếp theo.',
         'info'
       );
     });
@@ -4977,21 +5266,21 @@
     state.manualRunner.countdownRemaining = state.manualRunner.totalWaitSec;
 
     // 4. Update UI
-    el.btnStartManualRunner.innerHTML = `<span>⏹ Dừng chạy</span>`;
+    el.btnStartManualRunner.innerHTML = `<span>Dừng chạy</span>`;
     el.btnStartManualRunner.className = 'btn btn-secondary btn-sm';
     if (el.btnRestartManualRunner) el.btnRestartManualRunner.style.display = 'inline-flex';
     el.manualRunningBox.style.display = 'flex';
     if (el.mfRunningCaseBanner) el.mfRunningCaseBanner.style.display = 'none';
     if (el.mfPauseNoteBox) el.mfPauseNoteBox.style.display = 'none';
-    if (el.btnRunnerPause) el.btnRunnerPause.textContent = '⏸️ Tạm dừng';
+    if (el.btnRunnerPause) el.btnRunnerPause.textContent = 'Tạm dừng';
 
     if (shouldResetAi) {
       // Send /reset into the chat
       sendResetCommand(true);
-      showToast('🔄 Đã gửi /reset. Đợi AI phản hồi "Đã đặt lại lịch sử trò chuyện"...', 'info');
+      showToast('Đã gửi /reset. Đợi AI phản hồi "Đã đặt lại lịch sử trò chuyện"...', 'info');
 
       // Show waiting indicator in running status box
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = '🔄 Đang làm mới lịch sử...';
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = 'Đang làm mới lịch sử...';
       if (el.manualRunningBadge) el.manualRunningBadge.textContent = 'Reset';
       if (el.manualRunningPrompt) el.manualRunningPrompt.textContent = 'Đã gửi lệnh /reset vào chat để làm mới phiên';
       updateManualCountdownDisplay(3, 3, false);
@@ -5003,10 +5292,10 @@
         resetWait -= 1;
         updateManualCountdownDisplay(resetWait, 3, false);
         if (resetWait > 0) {
-          if (el.manualRunningTitle) el.manualRunningTitle.textContent = `🔄 Chờ AI báo đặt lại lịch sử...`;
+          if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Chờ AI báo đặt lại lịch sử...`;
           state.manualRunner.timerId = setTimeout(resetTick, 1000);
         } else {
-          showToast('✅ AI đã hoàn tất làm mới lịch sử. Bắt đầu câu #1!', 'success');
+          showToast('AI đã hoàn tất làm mới lịch sử. Bắt đầu câu #1!', 'success');
           executeManualQuestion();
         }
       };
@@ -5052,13 +5341,13 @@
     state.multiFlow.isWaitingNote = false;
     state.multiFlow.currentSessionId = 'session_mf_' + Date.now();
 
-    el.btnStartManualRunner.innerHTML = `<span>⏹ Dừng chạy Checklist</span>`;
+    el.btnStartManualRunner.innerHTML = `<span>Dừng chạy Checklist</span>`;
     el.btnStartManualRunner.className = 'btn btn-secondary btn-sm';
     if (el.btnRestartManualRunner) el.btnRestartManualRunner.style.display = 'inline-flex';
     el.manualRunningBox.style.display = 'flex';
     if (el.mfRunningCaseBanner) el.mfRunningCaseBanner.style.display = 'flex';
     if (el.mfPauseNoteBox) el.mfPauseNoteBox.style.display = 'none';
-    if (el.btnRunnerPause) el.btnRunnerPause.textContent = '⏸️ Tạm dừng';
+    if (el.btnRunnerPause) el.btnRunnerPause.textContent = 'Tạm dừng';
 
     renderMultiFlowCases();
     renderLiveMultiFlowAuditToFeed();
@@ -5066,10 +5355,10 @@
     if (shouldResetAi) {
       sendResetCommand(true);
       const firstCase = cases[queue[0]];
-      showToast(`🔄 Đã gửi /reset làm mới phiên. Chuẩn bị chạy "${firstCase.title}"...`, 'info');
-      if (el.mfRunningCaseName) el.mfRunningCaseName.textContent = `🗂️ Chuẩn bị: ${firstCase.title}`;
+      showToast(`Đã gửi /reset làm mới phiên. Chuẩn bị chạy "${firstCase.title}"...`, 'info');
+      if (el.mfRunningCaseName) el.mfRunningCaseName.textContent = `Chuẩn bị: ${firstCase.title}`;
       if (el.mfRunningCaseStep) el.mfRunningCaseStep.textContent = `Luồng 1/${queue.length}`;
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = '🔄 Đang /reset làm mới hội thoại...';
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = 'Đang /reset làm mới hội thoại...';
       if (el.manualRunningBadge) el.manualRunningBadge.textContent = 'Reset';
       if (el.manualRunningPrompt) el.manualRunningPrompt.textContent = `Làm mới bộ nhớ AI trước khi test: ${firstCase.title}`;
       updateManualCountdownDisplay(3, 3, false);
@@ -5103,7 +5392,7 @@
         if (sess) loadSessionIntoTranscriptFeed(sess);
         else renderLiveMultiFlowAuditToFeed();
       });
-      showToast(`🎉 Đã hoàn thành kiểm thử toàn bộ ${runQueue.length} trường hợp trong Checklist! Kết quả & ghi chú hậu kiểm đã được lưu.`, 'success');
+      showToast(`Đã hoàn thành kiểm thử toàn bộ ${runQueue.length} trường hợp trong Checklist! Kết quả & ghi chú hậu kiểm đã được lưu.`, 'success');
       return;
     }
 
@@ -5126,13 +5415,14 @@
     state.manualRunner.totalWaitSec = waitSec;
 
     if (el.mfRunningCaseBanner) el.mfRunningCaseBanner.style.display = 'flex';
-    if (el.mfRunningCaseName) el.mfRunningCaseName.textContent = `🗂️ Luồng ${queuePos + 1}/${runQueue.length}: ${caseItem.title}`;
+    if (el.mfRunningCaseName) el.mfRunningCaseName.textContent = `Luồng ${queuePos + 1}/${runQueue.length}: ${caseItem.title}`;
     if (el.mfRunningCaseStep) el.mfRunningCaseStep.textContent = `Câu ${activeQIdx + 1}/${totalQsInCase}`;
     if (el.manualRunningBadge) el.manualRunningBadge.textContent = `TH${caseIdx + 1}.${activeQIdx + 1}`;
     if (el.manualRunningPrompt) el.manualRunningPrompt.textContent = `"${qText}"`;
     if (el.activeScenarioTag) el.activeScenarioTag.textContent = caseItem.title;
 
     if (el.evalResponseInput) el.evalResponseInput.value = '';
+    markManualSent();
     const parsedStep = parseQuestionWithImage(qText);
     const stepImgData = parsedStep.imageDataUrl || (activeQIdx === 0 ? (caseItem.imageDataUrl || '') : '');
     const stepImgUrl = parsedStep.imageUrl || (activeQIdx === 0 ? (caseItem.imageUrl || '') : '');
@@ -5149,7 +5439,7 @@
     updateManualCountdownDisplay(waitSec, waitSec, false);
 
     if (state.runner && state.runner.mode === 'manual') {
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `⏳ Đợi bot trả lời (Xong bấm "Xong ngay")...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đợi bot trả lời (xong thì bấm "Xong, câu tiếp")...`;
     } else {
       if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đang đợi phản hồi (${caseItem.title})...`;
       const tick = () => {
@@ -5175,6 +5465,30 @@
     }
   }
 
+  // Ghi mốc lúc gửi câu hỏi để sau đó đọc câu trả lời THẬT của bot (không bịa câu trả lời)
+  function markManualSent() {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    state.manualRunner.lastSent = {
+      pageId,
+      sentAt: Date.now(),
+      baseline: pageId ? captureBotMessageBaselineIds(pageId).catch(() => []) : Promise.resolve([])
+    };
+  }
+  async function resolveManualBotReply(target) {
+    // (đọc ô đã dán trước, nếu trống thì lấy tin nhắn bot mới nhất sau mốc gửi)
+    const typed = target && typeof target.value === 'string' ? target.value.trim() : '';
+    if (typed) return typed;
+    const m = state.manualRunner.lastSent;
+    if (!m || !m.pageId) return '';
+    try {
+      const baseline = await m.baseline;
+      const res = await waitForLiveBotReply(m.pageId, m.sentAt, 3, baseline);
+      return (res.replies || []).join('\n').trim();
+    } catch (e) {
+      return '';
+    }
+  }
+
   async function onMultiFlowQuestionFinished() {
     if (!state.manualRunner.isRunning) return;
     if (state.manualRunner.timerId) clearTimeout(state.manualRunner.timerId);
@@ -5185,38 +5499,48 @@
     if (!caseItem) return;
 
     const qText = caseItem.questions[activeQIdx];
-    let aiResponse = el.evalResponseInput ? el.evalResponseInput.value.trim() : '';
-    if (!aiResponse) {
-      aiResponse = `(AI đã phản hồi trong bong bóng chat lúc ${new Date().toLocaleTimeString('vi-VN')})`;
-      if (el.evalResponseInput) el.evalResponseInput.value = aiResponse;
-    }
+    if (state.manualRunner._finishing) return;
+    state.manualRunner._finishing = true;
+    if (el.manualRunningTitle) el.manualRunningTitle.textContent = 'Đang đọc câu trả lời của bot...';
+    let aiResponse = '';
+    try { aiResponse = await resolveManualBotReply(el.evalResponseInput); } finally { state.manualRunner._finishing = false; }
+    if (!state.manualRunner.isRunning) return;
+    if (aiResponse && el.evalResponseInput) el.evalResponseInput.value = aiResponse;
 
     const turnObj = {
       turn: activeQIdx + 1,
       caseIndex: caseIdx + 1,
       caseTitle: caseItem.title,
       user: qText,
-      assistant: aiResponse,
-      evaluation: { verdict: 'pass', score: 5, reason: 'Đã đối chiếu ngữ cảnh File 1 & File 2.' },
+      assistant: aiResponse || '(Bot không phản hồi)',
+      no_reply: !aiResponse,
+      evaluation: aiResponse ? { verdict: 'pending', score: 0, reason: 'Đang chấm...' } : { verdict: 'noreply', score: 0, reason: 'Không ghi nhận được câu trả lời của bot — không chấm, không tính là lỗi bot.' },
       timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     };
     if (!Array.isArray(caseItem.turns)) caseItem.turns = [];
     caseItem.turns.push(turnObj);
 
-    // Evaluate with AI Judge
-    evaluateActiveQuestion(aiResponse, qText).then(res => {
-      if (res && res.evaluation) {
-        turnObj.evaluation = res.evaluation;
+    // Chỉ chấm khi có câu trả lời thật của bot
+    if (aiResponse) {
+      turnObj._p = evaluateActiveQuestion(aiResponse, qText).then(res => {
+        if (res && res.evaluation) {
+          turnObj.evaluation = res.evaluation;
+          renderLiveMultiFlowAuditToFeed();
+        }
+      }).catch(() => {
+        turnObj.evaluation = { verdict: 'gradeerr', score: 0, reason: 'AI giám khảo chưa chấm được — không tính là lỗi bot.' };
         renderLiveMultiFlowAuditToFeed();
-      }
-    }).catch(() => {});
+      });
+    } else {
+      showToast('Bot không phản hồi', 'warning', { desc: `Câu ${activeQIdx + 1} của "${caseItem.title}" không được chấm và không tính là lỗi bot.` });
+    }
 
     // Check if there are more questions inside this same Case
     if (activeQIdx + 1 < caseItem.questions.length) {
       state.multiFlow.activeQIdx += 1;
       const nextQNum = state.multiFlow.activeQIdx + 1;
       if (el.mfRunningCaseStep) el.mfRunningCaseStep.textContent = `Chuẩn bị câu ${nextQNum}/${caseItem.questions.length}`;
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `☕ Nghỉ 3s chuẩn bị câu tiếp trong luồng...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Nghỉ 3s chuẩn bị câu tiếp trong luồng...`;
       updateManualCountdownDisplay(3, 3, false);
 
       let breakSec = 3;
@@ -5240,21 +5564,36 @@
     if (state.multiFlow.autoReset !== false) {
       sendResetCommand(true);
       caseItem.resetDone = true;
-      showToast(`🔄 Đã xong "${caseItem.title}" ➔ Đã gửi lệnh /reset làm mới hội thoại!`, 'info');
+      showToast(`Đã xong "${caseItem.title}" → Đã gửi lệnh /reset làm mới hội thoại!`, 'info');
     }
 
-    // Compute default verdict & note for this case
+    // Chờ các lượt đang chấm (tối đa 20 giây) rồi mới tính kết luận
+    const pendingEvals = (caseItem.turns || []).map(t => t._p).filter(Boolean);
+    if (pendingEvals.length) {
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đang chờ AI chấm xong "${caseItem.title}"...`;
+      await Promise.race([Promise.allSettled(pendingEvals), new Promise(r => setTimeout(r, 20000))]);
+      (caseItem.turns || []).forEach(t => { delete t._p; });
+      if (!state.manualRunner.isRunning) return;
+    }
+
+    // Kết luận mặc định chỉ dựa trên các lượt ĐÃ CHẤM THẬT (bỏ qua bot không phản hồi / lỗi chấm)
     let caseVerdict = 'pass';
     let totalScore = 0;
+    let graded = 0;
     const evalReasons = [];
+    const noReplyTurns = (caseItem.turns || []).filter(t => t.no_reply).length;
     (caseItem.turns || []).forEach(t => {
-      const v = t.evaluation?.verdict || 'pass';
+      const v = t.evaluation?.verdict;
+      if (!['pass', 'warning', 'fail'].includes(v)) return;
+      graded++;
       if (v === 'fail') caseVerdict = 'fail';
       else if (v === 'warning' && caseVerdict !== 'fail') caseVerdict = 'warning';
-      totalScore += (t.evaluation?.score || 5);
+      totalScore += (t.evaluation?.score || 0);
       if (t.evaluation?.reason) evalReasons.push(t.evaluation.reason);
     });
-    caseItem.score = caseItem.turns.length ? Math.round(totalScore / caseItem.turns.length) : 5;
+    if (graded === 0) caseVerdict = noReplyTurns > 0 ? 'noreply' : 'pending';
+    caseItem.score = graded ? Math.round(totalScore / graded) : 0;
+    if (noReplyTurns > 0) evalReasons.unshift(`Bot không phản hồi ở ${noReplyTurns}/${caseItem.turns.length} câu — không tính là lỗi bot.`);
 
     const defaultNote = caseItem.resultNote
       || (caseItem.goalNote ? `[Đã test & /reset] ${caseItem.goalNote}` : '')
@@ -5265,21 +5604,21 @@
       // Pause to let tester review/type note before advancing to next case
       state.multiFlow.isWaitingNote = true;
       if (el.mfPauseNoteBox) el.mfPauseNoteBox.style.display = 'flex';
-      if (el.mfPauseNoteTitle) el.mfPauseNoteTitle.textContent = `📝 Ghi chú hậu kiểm (${caseItem.title}):`;
+      if (el.mfPauseNoteTitle) el.mfPauseNoteTitle.textContent = `Ghi chú hậu kiểm (${caseItem.title}):`;
       if (el.mfPauseVerdictSelect) el.mfPauseVerdictSelect.value = caseVerdict;
       if (el.mfPauseNoteInput) {
         el.mfPauseNoteInput.value = defaultNote;
         el.mfPauseNoteInput.focus();
       }
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `✍️ Đã gửi /reset — Chờ lưu ghi chú hậu kiểm...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đã gửi /reset — Chờ lưu ghi chú hậu kiểm...`;
       if (el.manualRunningBadge) el.manualRunningBadge.textContent = 'Ghi chú';
       updateManualCountdownDisplay(0, 30, true);
       renderLiveMultiFlowAuditToFeed();
     } else {
       // Auto-record note after /reset cooldown (3s) and continue to next case
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `🔄 Đã /reset & Ghi chú "${caseItem.title}"...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đã /reset & Ghi chú "${caseItem.title}"...`;
       if (el.manualRunningBadge) el.manualRunningBadge.textContent = '/reset';
-      if (el.manualRunningPrompt) el.manualRunningPrompt.textContent = `📝 Ghi chú: ${defaultNote}`;
+      if (el.manualRunningPrompt) el.manualRunningPrompt.textContent = `Ghi chú: ${defaultNote}`;
       updateManualCountdownDisplay(3, 3, false);
 
       let resetWait = 3;
@@ -5300,15 +5639,15 @@
   function finalizeMultiFlowCaseAndAdvance(caseIdx, chosenVerdict, chosenNote) {
     const caseItem = state.multiFlow.cases[caseIdx];
     if (caseItem) {
-      caseItem.status = chosenVerdict || 'pass';
+      caseItem.status = chosenVerdict || 'pending';
       caseItem.resultNote = chosenNote || 'Đã test xong và gửi /reset.';
       caseItem.testedAt = new Date().toISOString();
       caseItem.resetDone = state.multiFlow.autoReset !== false;
 
       // Optional: send note marker into chatbox and then /reset so chatbox history also shows the note
       if (state.multiFlow.sendNoteToChat) {
-        const vLabel = caseItem.status === 'pass' ? 'ĐẠT' : caseItem.status === 'warning' ? 'CẦN SỬA' : 'LỖI';
-        sendPromptToChat(`📌 [GHI CHÚ ĐÃ TEST - ${caseItem.title}] Đánh giá: ${vLabel} | Ghi chú: ${caseItem.resultNote}`);
+        const vLabel = caseItem.status === 'pass' ? 'ĐẠT' : caseItem.status === 'warning' ? 'CẦN SỬA' : caseItem.status === 'fail' ? 'LỖI' : 'BOT KHÔNG PHẢN HỒI';
+        sendPromptToChat(`[GHI CHÚ ĐÃ TEST - ${caseItem.title}] Đánh giá: ${vLabel} | Ghi chú: ${caseItem.resultNote}`);
         setTimeout(() => {
           if (state.multiFlow.autoReset !== false) sendResetCommand(true);
         }, 1200);
@@ -5429,7 +5768,7 @@
     el.manualRunningBox.style.display = 'none';
     if (el.mfPauseNoteBox) el.mfPauseNoteBox.style.display = 'none';
 
-    const btnLabel = state.multiFlow.enabled ? '🚀 Chạy Checklist Đa Luồng' : 'Bắt đầu Chạy Kịch Bản';
+    const btnLabel = state.multiFlow.enabled ? 'Bắt đầu chạy checklist' : 'Bắt đầu';
     el.btnStartManualRunner.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span id="btn-start-manual-runner-text">${btnLabel}</span>`;
     el.btnStartManualRunner.className = 'btn btn-primary btn-sm';
     
@@ -5455,7 +5794,7 @@
 
     if (currentIndex >= questions.length) {
       stopManualRunner();
-      showToast('🎉 Đã hoàn thành kiểm thử toàn bộ danh sách câu hỏi!', 'success');
+      showToast('Đã hoàn thành kiểm thử toàn bộ danh sách câu hỏi!', 'success');
       return;
     }
 
@@ -5474,6 +5813,8 @@
       el.manualProgressBar.style.width = `${pct}%`;
     }
 
+    if (el.evalResponseInput) el.evalResponseInput.value = '';
+    markManualSent();
     const parsedQ = parseQuestionWithImage(qText);
     sendTestMessageOrImage({
       text: parsedQ.text,
@@ -5489,7 +5830,7 @@
     updateManualCountdownDisplay(waitSec, waitSec, false);
 
     if (state.runner && state.runner.mode === 'manual') {
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `⏳ Đợi bot trả lời (Xong bấm "Xong ngay")...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đợi bot trả lời (xong thì bấm "Xong, câu tiếp")...`;
     } else {
       if (el.manualRunningTitle) el.manualRunningTitle.textContent = isLastQ ? 'Đang đợi bot phản hồi...' : `Đang đợi phản hồi câu #${currentIndex + 1}...`;
       const tick = () => {
@@ -5548,7 +5889,7 @@
     }
   }
 
-  function onManualQuestionFinished() {
+  async function onManualQuestionFinished() {
     if (!state.manualRunner.isRunning) return;
     if (state.multiFlow.enabled) {
       if (state.multiFlow.isWaitingNote) {
@@ -5563,16 +5904,23 @@
 
     const currentIndex = state.manualRunner.currentIndex;
     const qText = state.manualRunner.questions[currentIndex];
-    let aiResponse = el.evalResponseInput ? el.evalResponseInput.value.trim() : '';
-    if (!aiResponse) {
-      aiResponse = `(AI đã phản hồi trong bong bóng chat lúc ${new Date().toLocaleTimeString('vi-VN')})`;
-      if (el.evalResponseInput) el.evalResponseInput.value = aiResponse;
-    }
+    if (state.manualRunner._finishing) return;
+    state.manualRunner._finishing = true;
+    if (el.manualRunningTitle) el.manualRunningTitle.textContent = 'Đang đọc câu trả lời của bot...';
+    let aiResponse = '';
+    try { aiResponse = await resolveManualBotReply(el.evalResponseInput); } finally { state.manualRunner._finishing = false; }
+    if (!state.manualRunner.isRunning) return;
 
-    // Run evaluation non-blocking in background so timer countdown is never delayed!
-    evaluateActiveQuestion(aiResponse, qText).catch(e => {
-      console.warn('Evaluation warning:', e);
-    });
+    if (aiResponse) {
+      if (el.evalResponseInput) el.evalResponseInput.value = aiResponse;
+      // Run evaluation non-blocking in background so timer countdown is never delayed!
+      evaluateActiveQuestion(aiResponse, qText).catch(e => {
+        console.warn('Evaluation warning:', e);
+      });
+    } else {
+      state.manualRunner.noReplyCount = (state.manualRunner.noReplyCount || 0) + 1;
+      showToast('Bot không phản hồi', 'warning', { desc: `Câu ${currentIndex + 1} không được chấm và không tính là lỗi bot.` });
+    }
 
     state.manualRunner.currentIndex += 1;
     const nextIdx = state.manualRunner.currentIndex;
@@ -5586,14 +5934,14 @@
     if (nextIdx >= totalQ) {
       stopManualRunner(false);
       saveManualQuestionsSession(state.manualRunner.questions);
-      showToast('🎉 Đã hoàn thành kiểm thử toàn bộ danh sách câu hỏi! Lịch sử đánh giá và chat đã được lưu.', 'success');
+      showToast('Đã hoàn thành kiểm thử toàn bộ danh sách câu hỏi! Lịch sử đánh giá và chat đã được lưu.', 'success');
       return;
     }
 
     if (state.manualRunner.isRunning) {
       const nextQNum = nextIdx + 1;
       if (el.manualRunningBadge) el.manualRunningBadge.textContent = `${nextQNum} / ${totalQ}`;
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `☕ Nghỉ chuẩn bị câu #${nextQNum}...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Nghỉ chuẩn bị câu #${nextQNum}...`;
       updateManualCountdownDisplay(3, 3, false);
       let breakSec = 3;
       const breakTick = () => {
@@ -5601,7 +5949,7 @@
         breakSec -= 1;
         updateManualCountdownDisplay(breakSec, 3, false);
         if (breakSec > 0) {
-          if (el.manualRunningTitle) el.manualRunningTitle.textContent = `☕ Nghỉ chuẩn bị câu #${nextQNum}...`;
+          if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Nghỉ chuẩn bị câu #${nextQNum}...`;
           state.manualRunner.timerId = setTimeout(breakTick, 1000);
         } else {
           executeManualQuestion();
@@ -5616,7 +5964,7 @@
     el.btnRunnerPause.addEventListener('click', () => {
       if (!state.manualRunner.isRunning) return;
       state.manualRunner.isPaused = !state.manualRunner.isPaused;
-      el.btnRunnerPause.textContent = state.manualRunner.isPaused ? '▶️ Tiếp tục' : '⏸️ Tạm dừng';
+      el.btnRunnerPause.textContent = state.manualRunner.isPaused ? '▶ Tiếp tục' : 'Tạm dừng';
       updateManualCountdownDisplay(state.manualRunner.countdownRemaining, state.manualRunner.totalWaitSec, state.manualRunner.isPaused);
       showToast(state.manualRunner.isPaused ? 'Đã tạm dừng đếm thời gian.' : 'Đã tiếp tục đếm.');
     });
@@ -5628,7 +5976,7 @@
       state.manualRunner.countdownRemaining += 10;
       state.manualRunner.totalWaitSec = Math.max(state.manualRunner.totalWaitSec || 30, state.manualRunner.countdownRemaining);
       updateManualCountdownDisplay(state.manualRunner.countdownRemaining, state.manualRunner.totalWaitSec, state.manualRunner.isPaused);
-      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `⏳ Đang đợi AI trả lời (${state.manualRunner.countdownRemaining}s)...`;
+      if (el.manualRunningTitle) el.manualRunningTitle.textContent = `Đang đợi AI trả lời (${state.manualRunner.countdownRemaining}s)...`;
       showToast('Đã cộng thêm +10 giây cho câu hiện tại!', 'success');
     });
   }
@@ -5679,14 +6027,14 @@
     state.agentRunner.history = [];
     state.agentRunner.lastBotResponse = '';
 
-    el.btnStartAgentRun.innerHTML = `<span>⏹ Dừng Agent</span>`;
+    el.btnStartAgentRun.innerHTML = `<span>Dừng Agent</span>`;
     el.btnStartAgentRun.className = 'btn btn-secondary btn-sm';
     el.agentRunningBox.style.display = 'flex';
 
     if (el.agentTranscriptFeed) el.agentTranscriptFeed.innerHTML = '';
     if (el.transcriptQuickReplyBar) el.transcriptQuickReplyBar.style.display = 'block';
     switchRightTab('transcript');
-    showToast(`🚀 Khởi chạy Agent đàm thoại đa lượt (${maxTurns} lượt)!`, 'info');
+    showToast(`Khởi chạy Agent đàm thoại đa lượt (${maxTurns} lượt)!`, 'info');
 
     executeAgentTurn();
   }
@@ -5696,7 +6044,7 @@
     if (state.agentRunner.timerId) clearTimeout(state.agentRunner.timerId);
     el.agentRunningBox.style.display = 'none';
     if (el.transcriptQuickReplyBar) el.transcriptQuickReplyBar.style.display = 'none';
-    el.btnStartAgentRun.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>🚀 Khởi Chạy Agent Hội Thoại</span>`;
+    el.btnStartAgentRun.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Khởi Chạy Agent Hội Thoại</span>`;
     el.btnStartAgentRun.className = 'btn btn-primary btn-sm';
     showToast('Đã dừng Agent đàm thoại.');
   }
@@ -5869,15 +6217,16 @@
       renderTranscriptCustomerTurn(state.agentRunner.turnIndex, nextMsg, turnData.thoughtProcess);
 
       // Send Customer Message into Chatbox
+      state.agentRunner.lastSent = { pageId: state.user?.page_id || state.config?.page_id || '', sentAt: Date.now(), baseline: (state.user?.page_id || state.config?.page_id) ? captureBotMessageBaselineIds(state.user?.page_id || state.config?.page_id).catch(() => []) : Promise.resolve([]) };
       sendPromptToChat(nextMsg);
       state.agentRunner.history.push({ role: 'user', content: nextMsg });
 
       // Enter waiting for bot response
       const isInteractive = el.agentInteractiveModeCheckbox ? el.agentInteractiveModeCheckbox.checked : true;
       if (isInteractive) {
-        el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: ⏸️ Đang chờ dán phản hồi của Bot...`;
-        if (el.transcriptReplyStatus) el.transcriptReplyStatus.textContent = '⏸️ Đang đợi bạn dán phản hồi Bot';
-        showToast('⏸️ Đã gửi câu hỏi! Hãy copy câu trả lời của Bot và bấm [⚡ Dán & Tiếp] để Ollama đọc hiểu.', 'info');
+        el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: Đang chờ dán phản hồi của Bot...`;
+        if (el.transcriptReplyStatus) el.transcriptReplyStatus.textContent = 'Đang đợi bạn dán phản hồi Bot';
+        showToast('Đã gửi câu hỏi! Hãy copy câu trả lời của Bot và bấm [Dán & Tiếp] để Ollama đọc hiểu.', 'info');
       } else {
         state.agentRunner.countdownRemaining = state.agentRunner.turnWait;
         el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: Đang đợi bot trả lời (${state.agentRunner.countdownRemaining}s)...`;
@@ -5897,7 +6246,7 @@
 
     } catch (err) {
       console.warn('[AGENT] Execute turn error, applying Smart Local fallback:', err);
-      showToast(`⚡ Chuyển tiếp mượt mà: Smart Local Engine đang xử lý Lượt #${state.agentRunner.turnIndex}`, 'info');
+      showToast(`Chuyển tiếp mượt mà: Smart Local Engine đang xử lý Lượt #${state.agentRunner.turnIndex}`, 'info');
 
       const fallbackData = generateBrowserSmartAgentTurn({
         turnIndex: state.agentRunner.turnIndex,
@@ -5910,13 +6259,14 @@
       const fallbackMsg = fallbackData.nextMessage;
       el.agentThoughtProcess.textContent = fallbackData.thoughtProcess;
       renderTranscriptCustomerTurn(state.agentRunner.turnIndex, fallbackMsg, fallbackData.thoughtProcess);
+      state.agentRunner.lastSent = { pageId: state.user?.page_id || state.config?.page_id || '', sentAt: Date.now(), baseline: (state.user?.page_id || state.config?.page_id) ? captureBotMessageBaselineIds(state.user?.page_id || state.config?.page_id).catch(() => []) : Promise.resolve([]) };
       sendPromptToChat(fallbackMsg);
       state.agentRunner.history.push({ role: 'user', content: fallbackMsg });
 
       const isInteractive = el.agentInteractiveModeCheckbox ? el.agentInteractiveModeCheckbox.checked : true;
       if (isInteractive) {
-        el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: ⏸️ Đang chờ dán phản hồi của Bot...`;
-        if (el.transcriptReplyStatus) el.transcriptReplyStatus.textContent = '⏸️ Đang đợi bạn dán phản hồi Bot';
+        el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: Đang chờ dán phản hồi của Bot...`;
+        if (el.transcriptReplyStatus) el.transcriptReplyStatus.textContent = 'Đang đợi bạn dán phản hồi Bot';
       } else {
         state.agentRunner.countdownRemaining = state.agentRunner.turnWait;
         el.agentRunningTurnTitle.textContent = `Lượt ${state.agentRunner.turnIndex}/${state.agentRunner.maxTurns}: Đang đợi bot trả lời (${state.agentRunner.countdownRemaining}s)...`;
@@ -5991,14 +6341,25 @@
     }
 
     if (!botReply) {
-      botReply = `(AI đã phản hồi trong bong bóng chat lúc ${new Date().toLocaleTimeString('vi-VN')})`;
+      const m = state.agentRunner.lastSent;
+      if (m && m.pageId) {
+        try {
+          const res = await waitForLiveBotReply(m.pageId, m.sentAt, 3, await m.baseline);
+          botReply = (res.replies || []).join('\n').trim();
+        } catch (e) {}
+      }
+      if (!state.agentRunner.isRunning) return;
     }
+    const noReply = !botReply;
+    if (noReply) botReply = '(Bot không phản hồi)';
 
     state.agentRunner.lastBotResponse = botReply;
     state.agentRunner.history.push({ role: 'assistant', content: botReply });
 
-    // Mini evaluation of bot reply
-    let evalObj = previousTurnData?.evaluation || { verdict: 'pass', score: 5, reason: 'AI phản hồi theo kịch bản.' };
+    // Không bịa kết quả: chỉ hiện đánh giá khi giám khảo AI thật sự chấm
+    let evalObj = noReply
+      ? { verdict: 'noreply', score: 0, reason: 'Không ghi nhận được câu trả lời của bot — không chấm, không tính là lỗi bot.' }
+      : (previousTurnData?.evaluation || { verdict: 'pending', score: 0, reason: 'Chưa được giám khảo AI chấm.' });
     renderTranscriptBotReply(state.agentRunner.turnIndex, botReply, evalObj);
 
     // Check completion strictly against maxTurns
@@ -6014,17 +6375,17 @@
       if (el.agentAutoResetCheckbox && el.agentAutoResetCheckbox.checked) {
         setTimeout(() => {
           sendResetCommand(true);
-          showToast('🎉 Hoàn thành cuộc trò chuyện! Đã tự động gửi /reset làm mới AI.', 'success');
+          showToast('Hoàn thành cuộc trò chuyện! Đã tự động gửi /reset làm mới AI.', 'success');
         }, 1200);
       } else {
-        showToast('🎉 Đã hoàn thành cuộc đàm thoại đa lượt! Toàn bộ lịch sử chat đã được lưu.', 'success');
+        showToast('Đã hoàn thành cuộc đàm thoại đa lượt! Toàn bộ lịch sử chat đã được lưu.', 'success');
       }
 
       stopAgentRunner();
       updateMetrics();
     } else {
       state.agentRunner.turnIndex += 1;
-      el.agentRunningTurnTitle.textContent = `☕ Nghỉ 3.5s trước lượt #${state.agentRunner.turnIndex}...`;
+      el.agentRunningTurnTitle.textContent = `Nghỉ 3.5s trước lượt #${state.agentRunner.turnIndex}...`;
       setTimeout(() => {
         if (state.agentRunner.isRunning) executeAgentTurn();
       }, 3500);
@@ -6052,7 +6413,7 @@
       if (inlineInput) inlineInput.value = clean;
       if (transcriptInput) transcriptInput.value = clean;
 
-      showToast('📋 Đã nhận diện phản hồi của Bot từ Clipboard!', 'success');
+      showToast('Đã nhận diện phản hồi của Bot từ Clipboard!', 'success');
 
       if (autoProceed && state.agentRunner.isRunning) {
         onAgentTurnResponseReceived();
@@ -6120,7 +6481,7 @@
     if (checklistCasesToExport) {
       const doneCount = checklistCasesToExport.filter(c => c.status === 'pass' || c.status === 'warning' || c.status === 'fail' || (c.turns && c.turns.length > 0)).length;
       logText += `============================================================\n`;
-      logText += `🗂️ BÁO CÁO HẬU KIỂM CHECKLIST ĐA LUỒNG — THIỆN BBH STUDIO\n`;
+      logText += `BÁO CÁO HẬU KIỂM CHECKLIST ĐA LUỒNG — BBH QA STUDIO\n`;
       logText += `Thời gian xuất: ${now}\n`;
       logText += `Người kiểm thử: ${state.user?.name || state.user?.email || 'Tester'}\n`;
       if (state.activeTestUser) {
@@ -6133,10 +6494,10 @@
       logText += `============================================================\n\n`;
 
       checklistCasesToExport.forEach((c, cIdx) => {
-        const statusLabel = c.status === 'pass' ? '✅ ĐẠT' : c.status === 'warning' ? '⚠️ CẦN SỬA' : c.status === 'fail' ? '❌ LỖI' : '⏳ CHƯA CHẠY';
+        const statusLabel = c.status === 'pass' ? 'ĐẠT' : c.status === 'warning' ? 'CẦN SỬA' : c.status === 'fail' ? 'LỖI' : c.status === 'noreply' ? 'BOT KHÔNG PHẢN HỒI' : 'CHƯA CHẠY';
         logText += `------------------------------------------------------------\n`;
-        logText += `📌 TRƯỜNG HỢP #${cIdx + 1}: ${c.title || 'Trường hợp kiểm thử'} [${statusLabel}]\n`;
-        if (c.goalNote) logText += `🎯 Tiêu chí kiểm tra: ${c.goalNote}\n`;
+        logText += `TRƯỜNG HỢP #${cIdx + 1}: ${c.title || 'Trường hợp kiểm thử'} [${statusLabel}]\n`;
+        if (c.goalNote) logText += `Tiêu chí kiểm tra: ${c.goalNote}\n`;
         logText += `------------------------------------------------------------\n`;
 
         const turns = Array.isArray(c.turns) && c.turns.length > 0
@@ -6152,8 +6513,8 @@
           logText += `\n`;
         });
 
-        logText += `📝 GHI CHÚ HẬU KIỂM (TH #${cIdx + 1}): ${c.resultNote || c.goalNote || 'Đã hoàn thành kiểm thử trường hợp này.'}\n`;
-        logText += `🔄 LỆNH LÀM MỚI: Đã gửi "/reset" để làm mới hội thoại trước khi sang trường hợp tiếp theo.\n\n`;
+        logText += `GHI CHÚ HẬU KIỂM (TH #${cIdx + 1}): ${c.resultNote || c.goalNote || 'Đã hoàn thành kiểm thử trường hợp này.'}\n`;
+        logText += `LỆNH LÀM MỚI: Đã gửi "/reset" để làm mới hội thoại trước khi sang trường hợp tiếp theo.\n\n`;
       });
 
       logText += `============================================================\n`;
@@ -6165,7 +6526,7 @@
       const modelName = (el.agentQuickModelSelect ? el.agentQuickModelSelect.options[el.agentQuickModelSelect.selectedIndex]?.text : state.config.ai_model) || 'AI Tester Studio';
 
       logText += `============================================================\n`;
-      logText += `📋 LOG HỘI THOẠI KIỂM THỬ AI — THIỆN BBH STUDIO\n`;
+      logText += `LOG HỘI THOẠI KIỂM THỬ AI — BBH QA STUDIO\n`;
       logText += `Thời gian xuất: ${now}\n`;
       logText += `Tình huống (Persona): ${persona}\n`;
       logText += `Tiến trình: ${totalTurns} lượt (Kế hoạch: ${state.agentRunner.maxTurns || 10} lượt)\n`;
@@ -6188,7 +6549,7 @@
       // Case 2: Latest saved chat session
       const s = selectedSess || state.chatSessions[0];
       logText += `============================================================\n`;
-      logText += `📋 LOG PHIÊN ĐÀM THOẠI ĐÃ LƯU: ${s.title || 'Phiên gần nhất'}\n`;
+      logText += `LOG PHIÊN ĐÀM THOẠI ĐÃ LƯU: ${s.title || 'Phiên gần nhất'}\n`;
       logText += `Thời gian: ${new Date(s.created_at || Date.now()).toLocaleString('vi-VN')}\n`;
       logText += `Nhân cách: ${s.persona || 'Khách hàng'}\n`;
       logText += `============================================================\n\n`;
@@ -6198,8 +6559,8 @@
         if (t.caseTitle) logText += `Trường hợp: ${t.caseTitle}\n`;
         logText += `Khách hàng (Tester): "${t.user}"\n`;
         logText += `AI Chatbot phản hồi: "${t.assistant}"\n`;
-        if (t.caseNote) logText += `📝 Ghi chú hậu kiểm: ${t.caseNote}\n`;
-        if (t.resetAfter) logText += `🔄 Lệnh: /reset (Làm mới hội thoại)\n`;
+        if (t.caseNote) logText += `Ghi chú hậu kiểm: ${t.caseNote}\n`;
+        if (t.resetAfter) logText += `Lệnh: /reset (Làm mới hội thoại)\n`;
         logText += `------------------------------------------------------------\n\n`;
       });
     } else {
@@ -6207,7 +6568,7 @@
       const cards = document.querySelectorAll('.transcript-turn');
       if (cards && cards.length > 0) {
         logText += `============================================================\n`;
-        logText += `📋 LOG HỘI THOẠI TRÊN GIAO DIỆN (${now})\n`;
+        logText += `LOG HỘI THOẠI TRÊN GIAO DIỆN (${now})\n`;
         logText += `============================================================\n\n`;
         cards.forEach((c, idx) => {
           const userEl = c.querySelector('.turn-user');
@@ -6227,7 +6588,7 @@
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(logText).then(() => {
-        showToast('📋 Đã sao chép toàn bộ log hội thoại vào Clipboard!', 'success');
+        showToast('Đã sao chép toàn bộ log hội thoại vào Clipboard!', 'success');
       }).catch(() => {
         fallbackCopyText(logText);
       });
@@ -6245,7 +6606,7 @@
     ta.select();
     try {
       document.execCommand('copy');
-      showToast('📋 Đã sao chép toàn bộ log hội thoại vào Clipboard!', 'success');
+      showToast('Đã sao chép toàn bộ log hội thoại vào Clipboard!', 'success');
     } catch (e) {
       showToast('Không thể tự động copy. Vui lòng thử lại.', 'error');
     }
@@ -6273,63 +6634,73 @@
       stopAgentRunner();
       sendResetCommand(true);
       setTimeout(() => startAgentRunner(), 450);
-      showToast('🔄 Đã làm mới AI và khởi chạy lại Agent từ lượt 1!', 'success');
+      showToast('Đã làm mới AI và khởi chạy lại Agent từ lượt 1!', 'success');
     });
   }
 
   // Transcript Feed Renderers
+  const FLOW_LABEL = { pass: 'Đạt', warning: 'Cần sửa', fail: 'Lỗi', noreply: 'Không phản hồi', pending: 'Chưa chấm', running: 'Đang chạy' };
+  const flowShort = (t, n = 44) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; };
+  function flowStepEl(num, title, status, descHtml, extraHtml = '') {
+    const st = FLOW_LABEL[status] ? status : 'pending';
+    const li = document.createElement('div');
+    li.className = `flow-step is-${st}`;
+    li.innerHTML = `
+      <span class="flow-dot" aria-hidden="true"></span>
+      <div class="flow-card">
+        <div class="flow-card-head">
+          <span class="flow-title">Bước ${num} · ${escapeHtml(title)}</span>
+          <span class="flow-badge">${FLOW_LABEL[st]}</span>
+        </div>
+        <div class="flow-desc">${descHtml || ''}</div>
+        ${extraHtml}
+      </div>`;
+    return li;
+  }
+  function setFlowStepStatus(step, status) {
+    const st = FLOW_LABEL[status] ? status : 'pending';
+    step.className = `flow-step is-${st}`;
+    const b = step.querySelector('.flow-badge');
+    if (b) b.textContent = FLOW_LABEL[st];
+  }
+
   function renderTranscriptCustomerTurn(turnNum, message, thought) {
     if (!el.agentTranscriptFeed) return;
-    const card = document.createElement('div');
-    card.className = 'transcript-turn';
-    card.innerHTML = `
-      <div class="turn-header">
-        <span>🗣️ Lượt #${turnNum} — Khách hàng (Agent)</span>
-        <span class="mono-badge">${new Date().toLocaleTimeString('vi-VN')}</span>
-      </div>
-      <div class="turn-user">${escapeHtml(message)}</div>
-      ${thought ? `<div style="font-size:10.5px;color:var(--text-muted);font-style:italic;">💡 <b>Ngữ cảnh:</b> ${escapeHtml(thought)}</div>` : ''}
-    `;
-    el.agentTranscriptFeed.appendChild(card);
-    card.scrollIntoView({ behavior: 'smooth' });
+    const empty = el.agentTranscriptFeed.querySelector('.empty-state-card');
+    if (empty) empty.remove();
+    const step = flowStepEl(turnNum, flowShort(message), 'running',
+      `<p>Khách: “${escapeHtml(message)}”</p>${thought ? `<p class="flow-sub">Ngữ cảnh: ${escapeHtml(thought)}</p>` : ''}`);
+    step.dataset.turn = String(turnNum);
+    el.agentTranscriptFeed.appendChild(step);
+    step.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function renderTranscriptBotReply(turnNum, reply, evaluation) {
     if (!el.agentTranscriptFeed) return;
-    const card = document.createElement('div');
-    card.className = 'transcript-turn';
-    const verdict = evaluation?.verdict || 'pass';
-    const verdictLabel = verdict === 'pass' ? '✅ ĐẠT' : verdict === 'warning' ? '⚠️ CẦN SỬA' : '❌ CHƯA ĐẠT';
-
-    card.innerHTML = `
-      <div class="turn-header">
-        <span>🤖 Phản hồi của AI Sandbox</span>
-        <span class="verdict-pill ${verdict}">${verdictLabel}</span>
-      </div>
-      <div class="turn-bot">${escapeHtml(reply)}</div>
-      <div class="turn-verdict">
-        <span style="color:var(--text-secondary);"><b>Giám khảo AI:</b> ${escapeHtml(evaluation?.reason || 'Phản hồi tốt.')}</span>
-        <span>${'⭐'.repeat(evaluation?.score || 5)}</span>
-      </div>
-    `;
-    el.agentTranscriptFeed.appendChild(card);
-    card.scrollIntoView({ behavior: 'smooth' });
+    const verdict = evaluation?.verdict || 'pending';
+    const steps = el.agentTranscriptFeed.querySelectorAll(`.flow-step[data-turn="${turnNum}"]`);
+    let step = steps[steps.length - 1];
+    if (!step) {
+      step = flowStepEl(turnNum, 'Bot trả lời', verdict, '');
+      step.dataset.turn = String(turnNum);
+      el.agentTranscriptFeed.appendChild(step);
+    }
+    setFlowStepStatus(step, verdict);
+    const desc = step.querySelector('.flow-desc');
+    const score = evaluation?.score ? ` <span class="flow-score">${evaluation.score}/5</span>` : '';
+    if (evaluation?.reason) desc.insertAdjacentHTML('beforeend', `<p class="flow-reason">${escapeHtml(evaluation.reason)}${score}</p>`);
+    step.querySelector('.flow-card').insertAdjacentHTML('beforeend',
+      `<details class="flow-more"><summary>Xem câu trả lời của bot</summary><p>${escapeHtml(reply)}</p></details>`);
+    step.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function renderTranscriptCompletion() {
     if (!el.agentTranscriptFeed) return;
-    const div = document.createElement('div');
-    div.className = 'empty-state-card';
-    div.style.background = 'var(--success-soft)';
-    div.style.border = '1px solid var(--success)';
-    div.innerHTML = `
-      <div style="font-size:13px;font-weight:700;color:var(--success);">🎉 Đã hoàn thành cuộc hội thoại hoàn chỉnh!</div>
-      <div style="font-size:11px;color:var(--text-secondary);margin-top:4px;">
-        Agent đã kết thúc phiên test đàm thoại. Lệnh <b>/reset</b> đã được gửi vào khung chat để làm mới AI.
-      </div>
-    `;
+    const div = document.createElement('p');
+    div.className = 'flow-note is-done';
+    div.textContent = 'Đã hoàn thành hội thoại · đã gửi /reset để làm mới bot.';
     el.agentTranscriptFeed.appendChild(div);
-    div.scrollIntoView({ behavior: 'smooth' });
+    div.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   // Space key shortcut to quickly advance
@@ -6357,7 +6728,11 @@
 
     if (el.evalVerdictBadge) {
       el.evalVerdictBadge.className = 'verdict-pill pending';
-      el.evalVerdictBadge.textContent = '⏳ Đang chấm điểm...';
+      el.evalVerdictBadge.textContent = 'Đang chấm...';
+    }
+    if (el.evalStarsDisplay) el.evalStarsDisplay.textContent = '';
+    if (el.evalReasonDisplay) {
+      el.evalReasonDisplay.innerHTML = '<div class="eval-skel" aria-hidden="true"><i></i><i></i><i></i></div><div class="eval-skel-text">AI giám khảo đang đối chiếu 2 file...</div>';
     }
 
     try {
@@ -6373,32 +6748,52 @@
 
       if (el.evalVerdictBadge) {
         el.evalVerdictBadge.className = `verdict-pill ${verdict}`;
-        el.evalVerdictBadge.textContent = verdict === 'pass' ? '✅ ĐẠT' : verdict === 'warning' ? '⚠️ CẦN SỬA' : '❌ CHƯA ĐẠT';
+        el.evalVerdictBadge.textContent = `AI chấm: ${verdict === 'pass' ? 'ĐẠT' : verdict === 'warning' ? 'CẦN SỬA' : 'LỖI'}`;
       }
       if (el.evalStarsDisplay) {
-        el.evalStarsDisplay.textContent = '⭐'.repeat(evalData.score || 5);
+        el.evalStarsDisplay.textContent = evalData.score ? `${evalData.score}/5` : '';
       }
       if (el.evalReasonDisplay) {
-        el.evalReasonDisplay.innerHTML = `<b>${res.judgeEngine}:</b> ${escapeHtml(evalData.reason)}` +
-          (evalData.recommendation ? `<br><i>Đề xuất:</i> ${escapeHtml(evalData.recommendation)}` : '');
+        const grpLabels = (typeof QA_GROUPS_LABELS !== 'undefined' && QA_GROUPS_LABELS) || {};
+        const errGroups = Array.isArray(evalData.error_groups) ? evalData.error_groups : [];
+        el.evalReasonDisplay.title = res.judgeEngine ? `Giám khảo: ${res.judgeEngine}` : '';
+        el.evalReasonDisplay.innerHTML =
+          (errGroups.length && verdict !== 'pass'
+            ? `<div class="eval-err-list">${errGroups.map(g => `<span class="eval-err-chip">Nhóm ${escapeHtml(g)} · ${escapeHtml(String(grpLabels[g] || '').replace(/^[A-G][.:]?\s*/, ''))}</span>`).join('')}</div>`
+            : '') +
+          `<p class="eval-reason-text">${escapeHtml(evalData.reason || '')}</p>` +
+          (evalData.recommendation ? `<p class="eval-reason-text"><i>Đề xuất:</i> ${escapeHtml(evalData.recommendation)}</p>` : '') +
+          `<p class="eval-ref">Đối chiếu: File 1 · Kiến thức sản phẩm &amp; File 2 · Quy tắc prompt</p>`;
       }
 
       state.evaluations.unshift(res.record);
       renderEvaluations();
       updateMetrics();
+      window.dispatchEvent(new CustomEvent('bbh:evaluated', { detail: { record: res.record, response: aiResponse } }));
 
       return res;
     } catch (err) {
       if (el.evalVerdictBadge) {
-        el.evalVerdictBadge.className = 'verdict-pill fail';
-        el.evalVerdictBadge.textContent = 'Lỗi chấm điểm';
+        el.evalVerdictBadge.className = 'verdict-pill pending';
+        el.evalVerdictBadge.textContent = 'Lỗi khi chấm';
       }
       if (el.evalReasonDisplay) {
         el.evalReasonDisplay.textContent = 'Lỗi: ' + err.message;
       }
+      window.dispatchEvent(new CustomEvent('bbh:eval-error', { detail: { message: err.message } }));
       throw err;
     }
   }
+  window.__bbhEvaluate = (aiResponse, q) => evaluateActiveQuestion(aiResponse, q);
+  window.__bbhPatchEval = async (id, body) => {
+    const r = await api(`/api/evaluations/${encodeURIComponent(id)}`, 'PATCH', body);
+    const i = state.evaluations.findIndex(e => e.id === id);
+    if (i >= 0 && r.record) state.evaluations[i] = r.record;
+    renderEvaluations();
+    updateMetrics();
+    return r.record;
+  };
+  window.__bbhErrorGroups = () => QA_GROUPS_LABELS;
 
   if (el.btnAutoEvaluate) {
     el.btnAutoEvaluate.addEventListener('click', async () => {
@@ -6425,24 +6820,25 @@
         if (el.activePromptDisplay) el.activePromptDisplay.textContent = promptText;
       }
 
-      let aiResponse = el.evalResponseInput ? el.evalResponseInput.value.trim() : '';
+      const aiResponse = el.evalResponseInput ? el.evalResponseInput.value.trim() : '';
       if (!aiResponse) {
-        aiResponse = `(AI đã phản hồi trong bong bóng chat lúc ${new Date().toLocaleTimeString('vi-VN')})`;
-        if (el.evalResponseInput) el.evalResponseInput.value = aiResponse;
+        showToast('Chưa có câu trả lời của bot', 'warning', { desc: 'Dán câu trả lời của bot vào ô "Phản hồi của chatbot" rồi chấm.' });
+        if (el.evalResponseInput) el.evalResponseInput.focus();
+        return;
       }
 
       try {
         el.btnSubmitEval.disabled = true;
-        el.btnSubmitEval.innerHTML = '<span>⏳ Đang lưu...</span>';
+        el.btnSubmitEval.innerHTML = '<span>Đang lưu...</span>';
         const res = await evaluateActiveQuestion(aiResponse, promptText);
-        showToast('🎉 Đã chấm điểm và lưu kết quả vào Lịch Sử Báo Cáo!', 'success');
+        showToast('Đã chấm điểm và lưu kết quả vào Lịch Sử Báo Cáo!', 'success');
         switchRightTab('history');
         switchHistorySubtab('evals');
       } catch (err) {
         showToast('Lỗi khi lưu báo cáo: ' + err.message, 'error');
       } finally {
         el.btnSubmitEval.disabled = false;
-        el.btnSubmitEval.innerHTML = '<span>💾 Lưu báo cáo</span>';
+        el.btnSubmitEval.innerHTML = '<span>Lưu báo cáo</span>';
       }
     });
   }
@@ -6483,70 +6879,75 @@
     let list = state.evaluations || [];
     if (state.evalFilter === 'fail') {
       list = list.filter(e => e.result === 'fail' || e.result === 'warning');
+    } else if (state.evalFilter === 'pass') {
+      list = list.filter(e => e.result === 'pass');
     }
 
     if (el.evalCountBadge) el.evalCountBadge.textContent = state.evaluations.length;
+    {
+      const all = state.evaluations || [];
+      const nPass = all.filter(e => e.result === 'pass').length;
+      const nFail = all.filter(e => e.result === 'fail' || e.result === 'warning').length;
+      const setLbl = (id, t) => { const b = document.getElementById(id); if (b) b.textContent = t; };
+      setLbl('btn-filter-all', `Tất cả (${all.length})`);
+      setLbl('btn-filter-pass', `Đạt (${nPass})`);
+      setLbl('btn-filter-fails', `Lỗi (${nFail})`);
+    }
     if (!el.evaluationsList) return;
     el.evaluationsList.innerHTML = '';
 
     if (list.length === 0) {
       el.evaluationsList.innerHTML = `
-        <div style="text-align:center;padding:24px 14px;color:var(--text-muted);font-size:11.5px;background:var(--bg-panel);border-radius:8px;border:1px dashed var(--border-subtle);">
-          <div style="font-size:18px;margin-bottom:4px;">📋</div>
-          <b>Chưa có lượt đánh giá nào được lưu.</b>
-          <div style="font-size:11px;margin-top:4px;">Chạy kịch bản câu hỏi hoặc nhập phản hồi của AI và bấm <b>"💾 Lưu báo cáo"</b> để lưu kết quả đối chiếu.</div>
-        </div>
-      `;
+        <div class="rp-empty">
+          <b>${(state.evaluations || []).length ? 'Không có lượt chấm nào khớp bộ lọc' : 'Chưa có lượt chấm nào'}</b>
+          <span>Chấm một câu trả lời ở tab Đánh giá rồi bấm "Chấm &amp; lưu" để lưu vào lịch sử.</span>
+        </div>`;
       return;
     }
 
+    const todayKey = new Date().toDateString();
     list.slice(0, 50).forEach(ev => {
       const card = document.createElement('div');
-      card.className = 'auto-question-card' + (highlightId && ev.id === highlightId ? ' highlight-saved-card' : '');
-      const stars = '⭐'.repeat(ev.score || 5);
-      const time = new Date(ev.created_at || Date.now()).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-      const date = new Date(ev.created_at || Date.now()).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+      card.className = 'hist-item' + (highlightId && ev.id === highlightId ? ' highlight-saved-card' : '');
+      const d = new Date(ev.created_at || Date.now());
+      const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+      const timeLabel = d.toDateString() === todayKey ? time : `${time} · ${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}`;
+      const tone = ev.result === 'pass' ? 'pass' : ev.result === 'warning' ? 'warning' : 'fail';
+      const label = tone === 'pass' ? 'Đạt' : tone === 'warning' ? 'Cần sửa' : 'Lỗi';
+      const score = Number(ev.score) ? ` · ${Number(ev.score)}/5` : '';
 
       card.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span class="verdict-badge ${ev.result}">${ev.result === 'pass' ? 'PASS' : ev.result === 'warning' ? 'WARN' : 'FAIL'}</span>
-            <span style="font-size:10.5px;color:var(--text-muted);font-weight:600;">${stars}</span>
+        <button type="button" class="hist-row" aria-expanded="false">
+          <span class="hist-row-top">
+            <span class="hist-badge ${tone}">${label}${score}</span>
+            <span class="hist-time">${escapeHtml(timeLabel)}</span>
+          </span>
+          <span class="hist-q">${escapeHtml(ev.prompt_used || '(Không có câu hỏi)')}</span>
+        </button>
+        <div class="hist-detail" hidden>
+          ${ev.ai_response_summary ? `<div class="hist-detail-block"><span class="hist-detail-label">Bot trả lời</span><p>${escapeHtml(ev.ai_response_summary)}</p></div>` : ''}
+          ${ev.analysis ? `<div class="hist-detail-block"><span class="hist-detail-label">Nhận xét</span><p>${escapeHtml(ev.analysis)}</p></div>` : ''}
+          ${ev.recommendation ? `<div class="hist-detail-block"><span class="hist-detail-label">Đề xuất</span><p>${escapeHtml(ev.recommendation)}</p></div>` : ''}
+          <div class="hist-detail-foot">
+            <span>${escapeHtml(ev.persona || 'Khách hàng')} · ${escapeHtml(ev.judge_engine || 'AI giám khảo')}</span>
+            <button type="button" class="hist-del btn-delete-eval" data-id="${ev.id}">Xoá lượt này</button>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span style="font-size:10px;color:var(--text-muted);">${time} • ${date}</span>
-            <button type="button" class="btn btn-secondary btn-xs btn-delete-eval" data-id="${ev.id}" title="Xóa lượt đánh giá này" style="padding:1px 5px;font-size:9.5px;color:var(--danger);line-height:1;">✕</button>
-          </div>
-        </div>
-        <div style="font-size:11.5px;font-weight:700;color:var(--text-primary);line-height:1.35;margin-top:2px;">
-          🗣️ "${escapeHtml(ev.prompt_used)}"
-        </div>
-        ${ev.ai_response_summary ? `
-          <div style="font-size:11px;color:var(--text-secondary);background:var(--bg-panel);padding:5px 8px;border-radius:6px;line-height:1.4;white-space:pre-wrap;max-height:85px;overflow-y:auto;border-left:2px solid var(--accent);">
-            🤖 ${escapeHtml(ev.ai_response_summary)}
-          </div>
-        ` : ''}
-        ${ev.analysis ? `
-          <div style="font-size:10.5px;color:var(--accent);line-height:1.35;background:rgba(217,119,87,0.04);padding:4px 6px;border-radius:5px;">
-            <b>⚖️ Nhận xét:</b> ${escapeHtml(ev.analysis)}
-          </div>
-        ` : ''}
-        ${ev.recommendation ? `
-          <div style="font-size:10px;color:var(--text-muted);line-height:1.3;">
-            <b>💡 Đề xuất:</b> ${escapeHtml(ev.recommendation)}
-          </div>
-        ` : ''}
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:9.5px;color:var(--text-muted);padding-top:2px;border-top:1px dashed var(--border-subtle);">
-          <span>Persona: <b>${escapeHtml(ev.persona || 'Khách hàng')}</b></span>
-          <span class="mono-badge" style="font-size:9px;">${escapeHtml(ev.judge_engine || 'AI Judge')}</span>
         </div>
       `;
+      const rowBtn = card.querySelector('.hist-row');
+      const detail = card.querySelector('.hist-detail');
+      rowBtn.addEventListener('click', () => {
+        const open = detail.hidden;
+        detail.hidden = !open;
+        rowBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        card.classList.toggle('is-open', open);
+      });
 
       const deleteBtn = card.querySelector('.btn-delete-eval');
       if (deleteBtn) {
         deleteBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
-          if (!confirm('Bạn có chắc chắn muốn xóa lượt đánh giá này?')) return;
+          if (!await window.uiConfirm('Bạn có chắc chắn muốn xóa lượt đánh giá này?')) return;
           try {
             await api(`/api/evaluations/${ev.id}`, 'DELETE');
             state.evaluations = state.evaluations.filter(x => x.id !== ev.id);
@@ -6563,14 +6964,25 @@
     });
   }
 
+  function nameMatches(q, ...fields) {
+    if (!q) return true;
+    const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+    const hay = norm(fields.join(' '));
+    return norm(q).split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+  }
+
+  document.addEventListener('input', (e) => { if (e.target && e.target.id === 'chat-sessions-search') renderChatSessions(); });
+
   function renderChatSessions() {
-    const list = state.chatSessions || [];
+    const fullList = state.chatSessions || [];
+    const sq = String(document.getElementById('chat-sessions-search')?.value || '').trim();
+    const list = fullList;
     if (el.chatCountBadge) el.chatCountBadge.textContent = list.length;
 
     // Update Tab 2 session selector
     if (el.transcriptSessionSelect) {
       const currentVal = el.transcriptSessionSelect.value;
-      el.transcriptSessionSelect.innerHTML = `<option value="live">🔴 Phiên Live Hiện Tại</option>`;
+      el.transcriptSessionSelect.innerHTML = `<option value="live">Luồng hội thoại hiện tại</option>`;
       list.forEach(sess => {
         const timeStr = new Date(sess.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
         const dateStr = new Date(sess.created_at).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
@@ -6587,19 +6999,25 @@
 
     if (!el.chatSessionsList) return;
     el.chatSessionsList.innerHTML = '';
+    const shown = list.filter(sess => nameMatches(sq, sess.title, sess.persona, sess.bot_name,
+      new Date(sess.created_at).toLocaleDateString('vi-VN')));
+    if (list.length && !shown.length) {
+      el.chatSessionsList.innerHTML = `<div style="text-align:center;padding:16px;color:var(--text-muted);font-size:12px;">Không có phiên nào khớp "${escapeHtml(sq)}".</div>`;
+      return;
+    }
 
     if (list.length === 0) {
       el.chatSessionsList.innerHTML = `
-        <div style="text-align:center;padding:24px 14px;color:var(--text-muted);font-size:11.5px;background:var(--bg-panel);border-radius:8px;border:1px dashed var(--border-subtle);">
-          <div style="font-size:18px;margin-bottom:4px;">💬</div>
+        <div style="text-align:center;padding:24px 14px;color:var(--text-muted);font-size:12px;background:var(--bg-panel);border-radius:8px;border:1px dashed var(--border-subtle);">
+          <div style="font-size:18px;margin-bottom:4px;"></div>
           <b>Chưa có phiên hội thoại nào được lưu.</b>
-          <div style="font-size:11px;margin-top:4px;">Khởi chạy <b>Agent Ngữ Cảnh</b> hoặc hoàn thành kịch bản để tự động lưu toàn bộ các lượt trò chuyện tại đây.</div>
+          <div style="font-size:12px;margin-top:4px;">Khởi chạy <b>Agent Ngữ Cảnh</b> hoặc hoàn thành kịch bản để tự động lưu toàn bộ các lượt trò chuyện tại đây.</div>
         </div>
       `;
       return;
     }
 
-    list.forEach(sess => {
+    shown.forEach(sess => {
       const card = document.createElement('div');
       card.className = 'chat-session-card';
       const timeStr = new Date(sess.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -6608,13 +7026,13 @@
       const isChecklistSess = sess.type === 'checklist' || sess.is_checklist || (Array.isArray(sess.cases) && sess.cases.length > 0);
       const badgeLabel = isChecklistSess ? 'CHECKLIST' : (sess.type === 'agent' ? 'AGENT' : 'Q&A');
       const badgeStyle = isChecklistSess
-        ? 'background:rgba(13,148,136,0.14);color:var(--success);font-weight:700;'
+        ? 'background:rgba(22, 163, 74,0.14);color:var(--success);font-weight:700;'
         : 'background:var(--accent-soft);color:var(--accent);font-weight:700;';
 
       const firstTurn = sess.turns && sess.turns[0];
       const previewText = isChecklistSess && Array.isArray(sess.cases) && sess.cases.length > 0
-        ? `🗂️ ${sess.cases.length} trường hợp test (Có /reset & ghi chú hậu kiểm)`
-        : (firstTurn ? `🗣️ "${firstTurn.user || firstTurn.content || 'Khởi đầu'}"` : 'Chưa có tin nhắn');
+        ? `${sess.cases.length} trường hợp test (Có /reset & ghi chú hậu kiểm)`
+        : (firstTurn ? `"${firstTurn.user || firstTurn.content || 'Khởi đầu'}"` : 'Chưa có tin nhắn');
 
       card.innerHTML = `
         <div class="chat-session-header">
@@ -6622,21 +7040,22 @@
             <span class="mono-badge" style="${badgeStyle}">${badgeLabel}</span>
             <span class="chat-session-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(sess.title || sess.persona)}</span>
           </div>
-          <span style="font-size:10px;color:var(--text-muted);white-space:nowrap;">${timeStr} • ${dateStr}</span>
+          <span style="font-size:12px;color:var(--text-muted);white-space:nowrap;">${timeStr} • ${dateStr}</span>
         </div>
         <div class="chat-session-turns-preview">
           ${escapeHtml(previewText)}
         </div>
         <div class="chat-session-actions">
-          <span style="font-size:10.5px;font-weight:600;color:var(--text-muted);">
-            📊 ${turnCount} lượt đàm thoại
+          <span style="font-size:12px;font-weight:600;color:var(--text-muted);">
+            ${turnCount} lượt đàm thoại
           </span>
           <div style="display:flex;gap:4px;">
-            <button type="button" class="btn btn-primary btn-xs btn-view-chat" style="font-size:10.5px;padding:3px 8px;">
-              ${isChecklistSess ? '🔍 Xem hậu kiểm' : '👁️ Xem hội thoại'}
+            <button type="button" class="name-rename-btn btn-rename-chat" title="Đổi tên phiên này">Đổi tên</button>
+            <button type="button" class="btn btn-primary btn-xs btn-view-chat" style="font-size:12px;padding:3px 8px;">
+              ${isChecklistSess ? 'Xem hậu kiểm' : 'Xem hội thoại'}
             </button>
             <button type="button" class="btn btn-secondary btn-xs btn-delete-chat" title="Xóa phiên chat này" style="color:var(--danger);padding:3px 6px;">
-              🗑️
+              
             </button>
           </div>
         </div>
@@ -6646,8 +7065,20 @@
         loadSessionIntoTranscriptFeed(sess);
       });
 
+      card.querySelector('.btn-rename-chat').addEventListener('click', async () => {
+        const name = await window.uiPrompt('Đổi tên phiên test', sess.title || sess.persona || '');
+        if (!name || name === sess.title) return;
+        try {
+          const res = await api(`/api/chat-sessions/${sess.id}`, 'PATCH', { title: name });
+          if (res && res.session) Object.assign(sess, res.session); else sess.title = name;
+          renderChatSessions();
+          if (typeof saveHistoryToLocalVault === 'function') saveHistoryToLocalVault();
+          showToast('Đã đổi tên phiên', 'success');
+        } catch (e) { showToast('Không đổi được tên: ' + e.message, 'error'); }
+      });
+
       card.querySelector('.btn-delete-chat').addEventListener('click', async () => {
-        if (!confirm(`Bạn có chắc chắn muốn xóa phiên "${sess.title}"?`)) return;
+        if (!await window.uiConfirm(`Bạn có chắc chắn muốn xóa phiên "${sess.title}"?`)) return;
         try {
           await api(`/api/chat-sessions/${sess.id}`, 'DELETE');
           state.chatSessions = state.chatSessions.filter(s => s.id !== sess.id);
@@ -6670,120 +7101,47 @@
       ? session.cases
       : (state.multiFlow.cases || []);
 
-    const passCount = cases.filter(c => c.status === 'pass').length;
-    const warnCount = cases.filter(c => c.status === 'warning').length;
-    const failCount = cases.filter(c => c.status === 'fail').length;
-    const doneCount = passCount + warnCount + failCount;
-
-    // 1. Summary Header Banner for Post-Auditor (Người Hậu Kiểm)
-    const summaryBanner = document.createElement('div');
-    summaryBanner.className = 'audit-case-block';
-    summaryBanner.style.background = 'linear-gradient(135deg, rgba(13, 148, 136, 0.08), rgba(217, 119, 87, 0.06))';
-    summaryBanner.style.borderColor = 'rgba(13, 148, 136, 0.35)';
-    summaryBanner.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <div>
-          <div style="font-size:12.5px;font-weight:800;color:var(--text-primary);display:flex;align-items:center;gap:6px;">
-            <span>🔍 BẢNG HẬU KIỂM ĐA LUỒNG & CHECKLIST</span>
-            <span class="badge-pill-xs" style="background:rgba(13,148,136,0.15);color:var(--success);">${doneCount}/${cases.length} Đã test</span>
-          </div>
-          <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">
-            Người kiểm thử: <b>${escapeHtml(session.tester_name || state.user?.name || 'Tester')}</b> • Lưu lúc: ${new Date(session.created_at || Date.now()).toLocaleString('vi-VN')}
-          </div>
-        </div>
-        <button type="button" class="btn btn-primary btn-xs" id="btn-audit-copy-report" style="font-size:10.5px;padding:4px 10px;font-weight:700;">
-          📋 Copy Báo Cáo Hậu Kiểm
-        </button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;">
-        <div style="background:var(--bg-elevated);padding:5px 8px;border-radius:6px;border:1px solid var(--border-subtle);text-align:center;">
-          <div style="font-size:13px;font-weight:800;color:var(--success);">${passCount}</div>
-          <div style="font-size:9.5px;color:var(--text-muted);">✅ Đạt chuẩn</div>
-        </div>
-        <div style="background:var(--bg-elevated);padding:5px 8px;border-radius:6px;border:1px solid var(--border-subtle);text-align:center;">
-          <div style="font-size:13px;font-weight:800;color:var(--warning);">${warnCount}</div>
-          <div style="font-size:9.5px;color:var(--text-muted);">⚠️ Cần chỉnh sửa</div>
-        </div>
-        <div style="background:var(--bg-elevated);padding:5px 8px;border-radius:6px;border:1px solid var(--border-subtle);text-align:center;">
-          <div style="font-size:13px;font-weight:800;color:var(--danger);">${failCount}</div>
-          <div style="font-size:9.5px;color:var(--text-muted);">❌ Lỗi / Sai lệch</div>
-        </div>
-      </div>
-    `;
-    const copyBtn = summaryBanner.querySelector('#btn-audit-copy-report');
-    if (copyBtn) copyBtn.addEventListener('click', copyConversationLog);
-    el.agentTranscriptFeed.appendChild(summaryBanner);
-
-    // 2. Render each Case Block, its Q&A turns, Editable Reviewer Note, and /reset divider
     cases.forEach((c, cIdx) => {
       const status = c.status || 'pending';
-      const statusLabel = status === 'pass'
-        ? '✅ ĐẠT'
-        : status === 'warning'
-        ? '⚠️ CẦN SỬA'
-        : status === 'fail'
-        ? '❌ LỖI'
-        : '⏳ CHƯA CHẠY';
-
-      const block = document.createElement('div');
-      block.className = 'audit-case-block';
-
       const turns = Array.isArray(c.turns) && c.turns.length > 0
         ? c.turns
         : (c.questions || []).map((q, qIdx) => ({
             turn: qIdx + 1,
             user: q,
-            assistant: status !== 'pending' ? '(AI đã phản hồi trong bong bóng chat)' : '(Chưa chạy trường hợp này)'
+            assistant: status !== 'pending' ? '(Không lưu câu trả lời của bot)' : '(Chưa chạy trường hợp này)'
           }));
+      const lastReason = [...turns].reverse().find(t => t.evaluation && t.evaluation.reason);
+      const descText = c.resultNote || (lastReason ? lastReason.evaluation.reason : '') || c.goalNote || (status === 'pending' ? 'Chưa chạy trường hợp này.' : '');
 
       const turnsHtml = turns.map((t, tIdx) => `
-        <div style="background:var(--bg-panel);border:1px solid var(--border-subtle);border-radius:6px;padding:7px 9px;display:flex;flex-direction:column;gap:4px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;color:var(--text-muted);">
-            <span style="font-weight:700;color:var(--accent);">🗣️ Câu hỏi #${tIdx + 1} (${escapeHtml(c.title)})</span>
-            <span>${escapeHtml(t.timestamp || '')}</span>
-          </div>
-          <div style="font-size:11.5px;font-weight:600;color:var(--text-primary);line-height:1.4;">
-            "${escapeHtml(t.user || '')}"
-          </div>
-          <div style="font-size:11px;color:var(--text-secondary);background:var(--bg-elevated);padding:5px 8px;border-radius:5px;border-left:2.5px solid var(--success);line-height:1.4;white-space:pre-wrap;">
-            🤖 <b>AI trả lời:</b> ${escapeHtml(t.assistant || '(Đã phản hồi trong bong bóng chat)')}
-          </div>
-          ${t.evaluation && t.evaluation.reason ? `
-            <div style="font-size:10px;color:var(--text-muted);font-style:italic;">
-              ⚖️ <b>Đánh giá tự động:</b> ${escapeHtml(t.evaluation.reason)}
-            </div>
-          ` : ''}
-        </div>
-      `).join('');
+        <div class="flow-turn">
+          <div class="flow-turn-q"><span>Câu ${tIdx + 1}</span>${t.timestamp ? `<span class="flow-turn-time">${escapeHtml(t.timestamp)}</span>` : ''}</div>
+          <p class="flow-turn-user">“${escapeHtml(t.user || '')}”</p>
+          <p class="flow-turn-bot">${escapeHtml(t.assistant || '(Đã phản hồi trong bong bóng chat)')}</p>
+          ${t.evaluation && t.evaluation.reason ? `<p class="flow-sub">AI chấm: ${escapeHtml(t.evaluation.reason)}</p>` : ''}
+        </div>`).join('');
 
-      block.innerHTML = `
-        <div class="audit-case-header">
-          <div class="audit-case-title">
-            <span class="mf-case-index">#${cIdx + 1}</span>
-            <span>${escapeHtml(c.title || `Trường hợp #${cIdx + 1}`)}</span>
+      const extra = `
+        <details class="flow-more">
+          <summary>Xem hội thoại &amp; ghi chú (${turns.length} câu)</summary>
+          ${c.goalNote ? `<p class="flow-sub">Tiêu chí: ${escapeHtml(c.goalNote)}</p>` : ''}
+          <div class="flow-turns">${turnsHtml}</div>
+          <div class="flow-audit">
+            <label class="flow-audit-row">
+              <span>Kết luận</span>
+              <select class="select-input audit-case-verdict-select">
+                <option value="pass" ${status === 'pass' ? 'selected' : ''}>Đạt</option>
+                <option value="warning" ${status === 'warning' ? 'selected' : ''}>Cần sửa</option>
+                <option value="fail" ${status === 'fail' ? 'selected' : ''}>Lỗi</option>
+                <option value="pending" ${status === 'pending' ? 'selected' : ''}>Chưa chấm</option>
+              </select>
+            </label>
+            <input type="text" class="text-input audit-case-note-input" value="${escapeHtml(c.resultNote || '')}" placeholder="Ghi chú hậu kiểm..." aria-label="Ghi chú hậu kiểm" />
+            <button type="button" class="btn btn-secondary btn-xs btn-save-audit-note">Lưu ghi chú</button>
           </div>
-          <span class="mf-status-tag ${status}">${statusLabel}</span>
-        </div>
-        ${c.goalNote ? `<div style="font-size:10.5px;color:var(--text-secondary);">🎯 <b>Tiêu chí kiểm tra:</b> ${escapeHtml(c.goalNote)}</div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          ${turnsHtml}
-        </div>
-        <div class="audit-case-note-box">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-            <span style="font-weight:700;font-size:10.5px;">📝 Ghi chú & Đánh giá cho Người Hậu Kiểm:</span>
-            <select class="select-input audit-case-verdict-select" style="width:auto;padding:2px 6px;font-size:10px;height:22px;">
-              <option value="pass" ${status === 'pass' ? 'selected' : ''}>✅ Đạt chuẩn</option>
-              <option value="warning" ${status === 'warning' ? 'selected' : ''}>⚠️ Cần chỉnh sửa</option>
-              <option value="fail" ${status === 'fail' ? 'selected' : ''}>❌ Lỗi / Sai lệch</option>
-              <option value="pending" ${status === 'pending' ? 'selected' : ''}>⏳ Chưa chấm</option>
-            </select>
-          </div>
-          <div style="display:flex;gap:5px;align-items:center;">
-            <input type="text" class="text-input audit-case-note-input" value="${escapeHtml(c.resultNote || c.goalNote || '')}" placeholder="Nhập nhận xét hoặc ghi chú hậu kiểm cho trường hợp này..." style="font-size:11px;padding:4px 8px;flex:1;" />
-            <button type="button" class="btn btn-primary btn-xs btn-save-audit-note" style="font-size:10px;padding:4px 8px;white-space:nowrap;">💾 Lưu ghi chú</button>
-          </div>
-        </div>
-      `;
+        </details>`;
+
+      const block = flowStepEl(cIdx + 1, c.title || `Trường hợp #${cIdx + 1}`, status, descText ? `<p>${escapeHtml(descText)}</p>` : '', extra);
 
       const saveNoteBtn = block.querySelector('.btn-save-audit-note');
       const noteInput = block.querySelector('.audit-case-note-input');
@@ -6796,7 +7154,6 @@
           c.resultNote = newNote;
           c.status = newVerdict;
 
-          // Also sync into state.multiFlow.cases if matching
           if (state.multiFlow.cases[cIdx]) {
             state.multiFlow.cases[cIdx].resultNote = newNote;
             state.multiFlow.cases[cIdx].status = newVerdict;
@@ -6816,17 +7173,11 @@
             await saveOrUpdateMultiFlowSession(false);
           }
           renderMultiFlowAuditView(session);
-          showToast(`✅ Đã lưu ghi chú hậu kiểm cho "${c.title}"!`, 'success');
+          showToast(`Đã lưu ghi chú hậu kiểm cho "${c.title}"!`, 'success');
         });
       }
 
       el.agentTranscriptFeed.appendChild(block);
-
-      // Visual /reset divider between cases
-      const resetDiv = document.createElement('div');
-      resetDiv.className = 'audit-reset-divider';
-      resetDiv.innerHTML = `🔄 Đã gửi lệnh <b>/reset</b> làm mới hội thoại sau "${escapeHtml(c.title)}" ➔ Chuyển sang luồng tiếp theo`;
-      el.agentTranscriptFeed.appendChild(resetDiv);
     });
   }
 
@@ -6863,19 +7214,9 @@
       }
     });
 
-    const completionCard = document.createElement('div');
-    completionCard.className = 'transcript-turn';
-    completionCard.style.background = 'rgba(13, 148, 136, 0.08)';
-    completionCard.style.borderColor = 'rgba(13, 148, 136, 0.3)';
-    completionCard.style.textAlign = 'center';
-    completionCard.innerHTML = `
-      <div style="font-weight:700;font-size:11.5px;color:var(--success);">
-        📜 Đang xem lại phiên đã lưu: ${escapeHtml(session.title)}
-      </div>
-      <div style="font-size:10.5px;color:var(--text-muted);margin-top:2px;">
-        Được lưu lúc ${new Date(session.created_at).toLocaleString('vi-VN')} • Tổng cộng ${turns.length} lượt
-      </div>
-    `;
+    const completionCard = document.createElement('p');
+    completionCard.className = 'flow-note';
+    completionCard.textContent = `Phiên đã lưu lúc ${new Date(session.created_at).toLocaleString('vi-VN')} · ${turns.length} lượt`;
     el.agentTranscriptFeed.appendChild(completionCard);
   }
 
@@ -6886,7 +7227,7 @@
         showToast('Chưa có đánh giá nào để xóa.', 'info');
         return;
       }
-      if (!confirm('Bạn có chắc chắn muốn xóa TOÀN BỘ lịch sử đánh giá? Thao tác này không thể hoàn tác.')) return;
+      if (!await window.uiConfirm('Bạn có chắc chắn muốn xóa TOÀN BỘ lịch sử đánh giá? Thao tác này không thể hoàn tác.')) return;
       try {
         await api('/api/evaluations', 'DELETE');
         state.evaluations = [];
@@ -6926,7 +7267,7 @@
           el.agentTranscriptFeed.innerHTML = `
             <div class="empty-state-card" id="agent-transcript-empty">
               <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Chưa có phiên đàm thoại Agent</div>
-              <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
                 Chuyển sang tab <b>"Agent Ngữ Cảnh"</b> ở bên trái và bấm Khởi chạy để theo dõi toàn bộ luồng hội thoại đa lượt tại đây.
               </div>
             </div>
@@ -6937,7 +7278,7 @@
             const a = state.agentRunner.history[i + 1];
             const turnNum = Math.floor(i / 2) + 1;
             if (u) renderTranscriptCustomerTurn(turnNum, u.content, '');
-            if (a) renderTranscriptBotReply(turnNum, a.content, { verdict: 'pass', score: 5 });
+            if (a) renderTranscriptBotReply(turnNum, a.content, { verdict: 'pending', score: 0, reason: 'Phiên đã lưu — xem điểm trong Lịch sử.' });
           }
         }
       } else {
@@ -6954,7 +7295,7 @@
       el.agentTranscriptFeed.innerHTML = `
         <div class="empty-state-card" id="agent-transcript-empty">
           <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary);">Sẵn sàng cho phiên đàm thoại mới</div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
             Bấm <b>"Khởi Chạy Agent Hội Thoại"</b> ở panel bên trái để bắt đầu.
           </div>
         </div>
@@ -6967,7 +7308,7 @@
     el.btnDeleteAgentChat.addEventListener('click', async () => {
       const selectedId = el.transcriptSessionSelect?.value;
       if (!selectedId || selectedId === 'live') return;
-      if (!confirm('Bạn có chắc chắn muốn xóa phiên hội thoại này?')) return;
+      if (!await window.uiConfirm('Bạn có chắc chắn muốn xóa phiên hội thoại này?')) return;
       try {
         await api(`/api/chat-sessions/${selectedId}`, 'DELETE');
         state.chatSessions = state.chatSessions.filter(s => s.id !== selectedId);
@@ -6986,8 +7327,11 @@
     const total = state.evaluations.length;
     el.metricTotalTests.textContent = total;
     if (total === 0) {
-      el.metricPassRate.textContent = '0%';
-      el.metricFailCount.textContent = '0';
+      // Chưa có lượt test: hiện "—" thay vì 0%/100% gây hiểu lầm
+      el.metricTotalTests.textContent = '—';
+      el.metricPassRate.textContent = '—';
+      el.metricPassRate.dataset.level = '';
+      el.metricFailCount.textContent = '—';
       return;
     }
 
@@ -6996,21 +7340,17 @@
     const rate = Math.round((passes / total) * 100);
 
     el.metricPassRate.textContent = `${rate}%`;
+    el.metricPassRate.dataset.level = rate >= 90 ? 'good' : rate >= 60 ? 'mid' : 'low';
     el.metricFailCount.textContent = fails;
   }
 
-  el.btnFilterAll.addEventListener('click', () => {
-    state.evalFilter = 'all';
-    el.btnFilterAll.classList.add('btn-primary');
-    el.btnFilterFails.classList.remove('btn-primary');
-    renderEvaluations();
-  });
-
-  el.btnFilterFails.addEventListener('click', () => {
-    state.evalFilter = 'fail';
-    el.btnFilterFails.classList.add('btn-primary');
-    el.btnFilterAll.classList.remove('btn-primary');
-    renderEvaluations();
+  [['all', el.btnFilterAll], ['pass', document.getElementById('btn-filter-pass')], ['fail', el.btnFilterFails]].forEach(([key, btn], _, all) => {
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      state.evalFilter = key;
+      all.forEach(([, b]) => { if (!b) return; b.classList.toggle('active', b === btn); b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      renderEvaluations();
+    });
   });
 
   // Export CSV
@@ -7276,19 +7616,34 @@
       if (typeof renderQaPlanCases === 'function') renderQaPlanCases();
       if (typeof updateQaContextReadiness === 'function') updateQaContextReadiness();
       if (typeof renderQAReportSidebar === 'function') renderQAReportSidebar();
+      window.dispatchEvent(new CustomEvent('bbh:workspace', { detail: { ok: true } }));
     } catch (err) {
       console.warn('[APP] Could not load workspace:', err);
       loadMultiFlowChecklist();
       loadTestUsers();
       if (!state.user) applyAuthState();
+      window.dispatchEvent(new CustomEvent('bbh:workspace', { detail: { ok: false, message: err.message } }));
     }
   }
+  window.__bbhSdkReady = () => !!state.sdkReady;
+  window.__bbhHasBot = () => (state.user?.embed_list || []).length > 0;
 
   async function bootstrap() {
     initTheme();
 
     try {
-      const boot = await api('/api/bootstrap');
+      // F5 khi máy chủ Vercel đang khởi động có thể lỗi/chậm: thử lại vài lần, không đẩy ra màn đăng nhập ngay
+      let boot = null;
+      const hadToken = !!(state.token || localStorage.getItem('bbh_auth_token'));
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          boot = await api('/api/bootstrap');
+          if (boot.currentUser || !hadToken || attempt >= 1) break;
+        } catch (e) {
+          if (!hadToken || attempt >= 3 || (e.status && e.status < 500)) throw e;
+        }
+        await new Promise(r => setTimeout(r, 1200 * (attempt + 1)));
+      }
       state.config = boot.config;
       state.roles = boot.roles;
       state.productKnowledge = boot.productKnowledge || { title: '', content: '' };
@@ -7307,7 +7662,7 @@
         state.user = boot.currentUser;
         // IMPORTANT: Do NOT overwrite local embed vault here before loadWorkspace() reconciles!
         await loadWorkspace();
-        setTimeout(() => { toggleChatbox(true); }, 750);
+        setTimeout(() => { if (getBbhIframe()) toggleChatbox(true); }, 750);
       } else {
         loadMultiFlowChecklist();
         loadTestUsers();
@@ -7363,7 +7718,8 @@
   async function loadTestUsers() {
     try {
       const res = await api('/api/test-users');
-      state.testUsers = res.testUsers || [];
+      state.allTestUsers = res.testUsers || [];
+      state.testUsers = state.allTestUsers.filter(tuBelongsToPage);
       updateTestUserBadge();
 
       // Restore active test user from storage if valid
@@ -7373,8 +7729,8 @@
           const parsed = JSON.parse(savedActiveJson);
           if (parsed && parsed.id && state.testUsers.some(u => u.id === parsed.id)) {
             state.activeTestUser = state.testUsers.find(u => u.id === parsed.id);
-          } else if (parsed && parsed.name) {
-            state.activeTestUser = parsed;
+          } else {
+            state.activeTestUser = null;
           }
         } catch (e) {}
       }
@@ -7392,6 +7748,27 @@
     }
   }
 
+  function tuCurrentPageId() {
+    return String(state.user?.page_id || state.config?.page_id || '').trim();
+  }
+  function tuBelongsToPage(u) {
+    const pid = tuCurrentPageId();
+    const up = String(u.page_id || u.embed_code || '').trim();
+    return !pid || !up || up === pid;
+  }
+  // Đổi page: chỉ hiện khách test của page đó
+  function tuFilterForPage() {
+    state.testUsers = (state.allTestUsers || []).filter(tuBelongsToPage);
+    if (state.activeTestUser && !state.testUsers.some(u => u.id === state.activeTestUser.id)) {
+      state.activeTestUser = null;
+      localStorage.removeItem('bbh_active_test_user');
+    }
+    updateTestUserBadge();
+    renderTestUserChips();
+    renderActiveTestUser();
+    renderTestUsersList();
+  }
+
   function renderTestUserChips() {
     if (!el.tuChipsContainer) return;
     el.tuChipsContainer.innerHTML = '';
@@ -7399,9 +7776,13 @@
 
     if (list.length === 0) {
       el.tuChipsContainer.innerHTML = `
-        <span style="font-size:10px;color:var(--text-muted);font-style:italic;">
-          Chưa có User test nào. Bấm <b>"➕ Thêm User"</b> hoặc <b>"🎲 Sinh nhanh"</b> để tạo ngay.
-        </span>`;
+        <div class="tu-empty">
+          <span class="tu-empty-title">Chưa có khách hàng nào</span>
+          <p class="tu-empty-desc">Tạo khách giả để gửi lời chào và kiểm thử hội thoại với chatbot.</p>
+          <button type="button" class="btn btn-primary btn-sm tu-empty-cta">Tạo khách đầu tiên</button>
+        </div>`;
+      const cta = el.tuChipsContainer.querySelector('.tu-empty-cta');
+      if (cta) cta.addEventListener('click', () => { const b = document.getElementById('btn-tu-toggle-form'); if (b) b.click(); });
       return;
     }
 
@@ -7414,7 +7795,7 @@
       chip.innerHTML = `
         <span class="tu-chip-dot"></span>
         <span style="font-weight:700;">${escapeHtml(u.name)}</span>
-        ${u.phone ? `<span style="font-size:9.5px;opacity:0.8;font-family:var(--font-mono);">${escapeHtml(u.phone)}</span>` : ''}
+        ${u.phone ? `<span style="font-size:12px;opacity:0.8;font-family:var(--font-mono);">${escapeHtml(u.phone)}</span>` : ''}
       `;
 
       chip.addEventListener('click', () => {
@@ -7434,11 +7815,57 @@
 
     el.tuActiveBox.style.display = 'block';
     if (el.tuActiveName) el.tuActiveName.textContent = u.name || 'Khách test';
-    if (el.tuActivePhone) el.tuActivePhone.textContent = u.phone ? `📞 ${u.phone}` : (u.email || 'Chưa có SĐT');
+    if (el.tuActivePhone) el.tuActivePhone.textContent = u.phone ? `${u.phone}` : (u.email || 'Chưa có SĐT');
     if (el.tuActiveFlow) el.tuActiveFlow.textContent = u.flow_name || u.scenario || 'Luồng tự do';
   }
 
-  function activateTestUser(user, notify = true) {
+  // Mỗi khách test giữ 1 hội thoại riêng trên Botbanhang: bấm lại khách là mở lại đúng lịch sử cũ
+  const TU_CLIENTS_KEY = 'bbh_test_user_clients';
+  function tuClientMap() {
+    try { return JSON.parse(localStorage.getItem(TU_CLIENTS_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function tuClientKey(pageId, user) { return `${pageId}|${user.id || user.name}`; }
+  function tuFindLegacyClient(pageId, user) {
+    // Khách tạo từ Checklist: lấy mã hội thoại đã lưu trong danh sách khách song song
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!/^bbh_checklist22_v2_.+_guests$/.test(k)) continue;
+        const raw = JSON.parse(localStorage.getItem(k) || 'null');
+        const hit = raw && Array.isArray(raw.list) ? raw.list.find(t => t.clientId && t.name === user.name && (!t.pageId || t.pageId === pageId)) : null;
+        if (hit) return hit.clientId;
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  async function openTestUserChat(user, forceNew = false) {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    if (!pageId) { resetChatboxVisitor(user); return; }
+    const map = tuClientMap();
+    const key = tuClientKey(pageId, user);
+    let cid = forceNew ? '' : (map[key] || tuFindLegacyClient(pageId, user));
+    let isNew = false;
+    if (!cid) {
+      try {
+        const init = await api(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(user.name || 'Khách test')}`, 'GET');
+        cid = init && init.client_id ? String(init.client_id) : '';
+        isNew = true;
+      } catch (_) {}
+    }
+    if (!cid) { resetChatboxVisitor(user); return; }
+    if (map[key] !== cid) {
+      map[key] = cid;
+      localStorage.setItem(TU_CLIENTS_KEY, JSON.stringify(map));
+      wsTouch(TU_CLIENTS_KEY);
+    }
+    if (state.activeTestUser !== user) return;
+    state.agentRunner.history = [];
+    state.agentRunner.turnIndex = 1;
+    bbhOpenClientInIframe(pageId, cid);
+    return isNew;
+  }
+
+  async function activateTestUser(user, notify = true) {
     if (!user) return;
     state.activeTestUser = user;
     localStorage.setItem('bbh_active_test_user', JSON.stringify(user));
@@ -7447,11 +7874,10 @@
     renderActiveTestUser();
     renderTestUsersList();
 
-    // Reset and sync chatbox visitor context with this customer's data (force rebuild iframe)
-    resetChatboxVisitor(user);
+    const isNew = await openTestUserChat(user);
 
     if (notify) {
-      showToast(`✨ Đã kích hoạt "${user.name}" ➔ Mở bong bóng chat mới toanh (sạch lịch sử)!`, 'success');
+      showToast(isNew ? `Đã tạo hội thoại mới cho "${user.name}"` : `Đang mở lại hội thoại của "${user.name}"`, 'success');
     }
   }
 
@@ -7508,9 +7934,9 @@
     if (el.agentTranscriptFeed) {
       const custName = customerInfo ? customerInfo.name : 'Khách mới';
       el.agentTranscriptFeed.innerHTML = `
-        <div class="empty-state-card" style="background: rgba(13, 148, 136, 0.08); border: 1px solid rgba(13, 148, 136, 0.25);">
-          <div style="font-size: 12.5px; font-weight: 700; color: var(--teal);">✨ Bong bóng chat mới toanh cho: "${escapeHtml(custName)}"</div>
-          <div style="font-size: 11px; color: var(--text-secondary); margin-top: 3px;">
+        <div class="empty-state-card" style="background: rgba(22, 163, 74, 0.08); border: 1px solid rgba(22, 163, 74, 0.25);">
+          <div style="font-size: 12.5px; font-weight: 700; color: var(--teal);">Bong bóng chat mới toanh cho: "${escapeHtml(custName)}"</div>
+          <div style="font-size: 12px; color: var(--text-secondary); margin-top: 3px;">
             Đã làm mới mã định danh khách (${freshClientId}). Hội thoại độc lập 100%, không trùng lịch sử với khách cũ.
           </div>
         </div>
@@ -7567,7 +7993,7 @@
     }
     const introMsg = `Chào bạn, mình là ${u.name}${u.phone ? ` - SĐT: ${u.phone}` : ''}. Mình đang tìm hiểu về ${u.flow_name || 'dịch vụ bên mình'}, tư vấn giúp mình nhé!`;
     sendPromptToChat(introMsg);
-    showToast(`💬 Đã gửi lời chào của "${u.name}" vào khung chat!`, 'success');
+    showToast(`Đã gửi lời chào của "${u.name}" vào khung chat!`, 'success');
   }
 
   function copyTextToClipboard(text, successMsg) {
@@ -7602,8 +8028,9 @@
 
   async function createTestUser(payload = {}) {
     try {
-      const res = await api('/api/test-users', 'POST', payload);
+      const res = await api('/api/test-users', 'POST', { page_id: tuCurrentPageId(), ...payload });
       if (res && res.testUser) {
+        state.allTestUsers = [res.testUser, ...(state.allTestUsers || []).filter(u => u.id !== res.testUser.id)];
         // Add or update in state
         const existingIdx = state.testUsers.findIndex(u => u.id === res.testUser.id);
         if (existingIdx >= 0) {
@@ -7625,7 +8052,7 @@
           if (el.tuCredPass) el.tuCredPass.textContent = res.credentials?.password || '123456';
         }
 
-        showToast(`🎉 Đã tạo & kích hoạt User Test "${res.testUser.name}" (${res.testUser.phone || 'Sẵn sàng'})!`, 'success');
+        showToast(`Đã tạo & kích hoạt User Test "${res.testUser.name}" (${res.testUser.phone || 'Sẵn sàng'})!`, 'success');
         return res.testUser;
       }
     } catch (err) {
@@ -7639,10 +8066,10 @@
     const list = state.testUsers || [];
     if (list.length === 0) {
       el.testUsersList.innerHTML = `
-        <div style="text-align:center;padding:24px;color:var(--text-muted);font-size:11.5px;border:1px dashed var(--border-subtle);border-radius:8px;background:var(--bg-panel);">
-          <div style="font-size:20px;margin-bottom:4px;">🧪</div>
+        <div style="text-align:center;padding:24px;color:var(--text-muted);font-size:12px;border:1px dashed var(--border-subtle);border-radius:8px;background:var(--bg-panel);">
+          <div style="font-size:20px;margin-bottom:4px;"></div>
           <b>Chưa có tài khoản test nào.</b>
-          <div style="font-size:11px;margin-top:3px;">Điền thông tin ở trên hoặc bấm <b>"Sinh ngẫu nhiên"</b> để tạo ngay.</div>
+          <div style="font-size:12px;margin-top:3px;">Điền thông tin ở trên hoặc bấm <b>"Sinh ngẫu nhiên"</b> để tạo ngay.</div>
         </div>`;
       return;
     }
@@ -7659,24 +8086,24 @@
         <div class="test-user-info">
           <div class="test-user-name">
             ${escapeHtml(u.name)}
-            ${isCurrentActive ? '<span class="test-user-badge" style="background:rgba(5,150,105,0.15);color:var(--success);margin-left:4px;">🟢 Đang test</span>' : ''}
+            ${isCurrentActive ? '<span class="test-user-badge" style="background:rgba(22, 163, 74,0.15);color:var(--success);margin-left:4px;">Đang test</span>' : ''}
           </div>
-          <div style="font-size:10.5px;color:var(--text-primary);font-family:var(--font-mono);font-weight:600;margin-top:1px;">
-            ${u.phone ? `📞 ${escapeHtml(u.phone)}` : ''} ${u.email ? `• ✉️ ${escapeHtml(u.email)}` : ''}
+          <div style="font-size:12px;color:var(--text-primary);font-family:var(--font-mono);font-weight:600;margin-top:1px;">
+            ${u.phone ? `${escapeHtml(u.phone)}` : ''} ${u.email ? `• ${escapeHtml(u.email)}` : ''}
           </div>
-          <div style="font-size:9.5px;color:var(--text-muted);margin-top:2px;">
-            🎯 <b>Luồng:</b> ${escapeHtml(u.flow_name || 'Tự do')} • Tạo lúc: ${timeStr}
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+            <b>Luồng:</b> ${escapeHtml(u.flow_name || 'Tự do')} • Tạo lúc: ${timeStr}
           </div>
         </div>
         <div class="test-user-actions">
-          <button type="button" class="btn btn-primary btn-xs btn-tu-select" data-uid="${u.id}" title="Kích hoạt test với khách hàng này" style="font-size:10px;padding:3px 8px;background:#4F46E5;border-color:#4F46E5;">
-            ▶️ Dùng
+          <button type="button" class="btn btn-primary btn-xs btn-tu-select" data-uid="${u.id}" title="Kích hoạt test với khách hàng này" style="font-size:12px;padding:3px 8px;background:#4F46E5;border-color:#4F46E5;">
+            ▶ Dùng
           </button>
-          <button type="button" class="btn btn-secondary btn-xs btn-tu-copy" data-uid="${u.id}" title="Copy thông tin Tên & SĐT để điền vào bong bóng chat" style="font-size:10px;padding:3px 6px;">
-            📋 Copy
+          <button type="button" class="btn btn-secondary btn-xs btn-tu-copy" data-uid="${u.id}" title="Copy thông tin Tên & SĐT để điền vào bong bóng chat" style="font-size:12px;padding:3px 6px;">
+            Copy
           </button>
-          <button type="button" class="btn btn-secondary btn-xs btn-tu-delete" data-uid="${u.id}" title="Xóa tài khoản test này" style="font-size:10px;padding:3px 6px;color:var(--danger);">
-            🗑️
+          <button type="button" class="btn btn-secondary btn-xs btn-tu-delete" data-uid="${u.id}" title="Xóa tài khoản test này" style="font-size:12px;padding:3px 6px;color:var(--danger);">
+            
           </button>
         </div>`;
 
@@ -7687,7 +8114,7 @@
 
       card.querySelector('.btn-tu-copy').addEventListener('click', () => {
         const text = `Tên: ${u.name}\nSĐT: ${u.phone || ''}\nEmail: ${u.email || ''}`;
-        copyTextToClipboard(text, `📋 Đã copy thông tin "${u.name}"!`);
+        copyTextToClipboard(text, `Đã copy thông tin "${u.name}"!`);
       });
 
       card.querySelector('.btn-tu-delete').addEventListener('click', () => deleteTestUser(u.id, u.name));
@@ -7696,10 +8123,11 @@
   }
 
   async function deleteTestUser(userId, name) {
-    if (!confirm(`Xóa tài khoản test "${name}"?\n\nTất cả dữ liệu kiểm thử của tài khoản này sẽ bị xóa vĩnh viễn.`)) return;
+    if (!await window.uiConfirm(`Xóa tài khoản test "${name}"?\n\nTất cả dữ liệu kiểm thử của tài khoản này sẽ bị xóa vĩnh viễn.`)) return;
     try {
       await api(`/api/test-users/${userId}`, 'DELETE');
       state.testUsers = (state.testUsers || []).filter(u => u.id !== userId);
+      state.allTestUsers = (state.allTestUsers || []).filter(u => u.id !== userId);
       if (state.activeTestUser && state.activeTestUser.id === userId) {
         state.activeTestUser = state.testUsers[0] || null;
         localStorage.setItem('bbh_active_test_user', JSON.stringify(state.activeTestUser));
@@ -7759,7 +8187,7 @@
   if (el.btnTuResetChat) {
     el.btnTuResetChat.addEventListener('click', () => {
       resetChatboxVisitor(null);
-      showToast('🔄 Đã làm mới Bong bóng chat 100%! Khung chat đã ở trạng thái khách hàng mới toanh.', 'success');
+      showToast('Đã làm mới Bong bóng chat 100%! Khung chat đã ở trạng thái khách hàng mới toanh.', 'success');
     });
   }
 
@@ -7777,7 +8205,7 @@
       }
 
       el.btnTuInlineSubmit.disabled = true;
-      el.btnTuInlineSubmit.textContent = '⏳ Đang lưu...';
+      el.btnTuInlineSubmit.textContent = 'Đang lưu...';
       try {
         await createTestUser({
           name,
@@ -7791,7 +8219,7 @@
         if (el.tuInlineFlow) el.tuInlineFlow.value = '';
       } finally {
         el.btnTuInlineSubmit.disabled = false;
-        el.btnTuInlineSubmit.textContent = '💾 Tạo & Kích Hoạt Test';
+        el.btnTuInlineSubmit.textContent = 'Tạo & Kích Hoạt Test';
       }
     });
   }
@@ -7800,19 +8228,19 @@
   if (el.btnCopyTuName) {
     el.btnCopyTuName.addEventListener('click', () => {
       const name = state.activeTestUser?.name || '';
-      copyTextToClipboard(name, `📋 Đã copy Tên: "${name}"!`);
+      copyTextToClipboard(name, `Đã copy Tên: "${name}"!`);
     });
   }
   if (el.btnCopyTuPhone) {
     el.btnCopyTuPhone.addEventListener('click', () => {
       const phone = state.activeTestUser?.phone || '';
-      copyTextToClipboard(phone, `📋 Đã copy SĐT: "${phone}"!`);
+      copyTextToClipboard(phone, `Đã copy SĐT: "${phone}"!`);
     });
   }
   if (el.btnCopyTuEmail) {
     el.btnCopyTuEmail.addEventListener('click', () => {
       const email = state.activeTestUser?.email || '';
-      copyTextToClipboard(email, `📋 Đã copy Email: "${email}"!`);
+      copyTextToClipboard(email, `Đã copy Email: "${email}"!`);
     });
   }
   if (el.btnCopyTuAll) {
@@ -7820,7 +8248,7 @@
       const u = state.activeTestUser;
       if (!u) return;
       const allText = `Họ tên: ${u.name}\nSĐT: ${u.phone || ''}\nEmail: ${u.email || ''}`;
-      copyTextToClipboard(allText, `📋 Đã copy toàn bộ thông tin "${u.name}"!`);
+      copyTextToClipboard(allText, `Đã copy toàn bộ thông tin "${u.name}"!`);
     });
   }
   if (el.btnTuSendIntro) {
@@ -7871,7 +8299,7 @@
       }
 
       el.btnTuCreate.disabled = true;
-      el.btnTuCreate.textContent = '⏳ Đang tạo...';
+      el.btnTuCreate.textContent = 'Đang tạo...';
       try {
         await createTestUser({
           name,
@@ -7888,7 +8316,7 @@
         if (el.modalTestUsers) el.modalTestUsers.style.display = 'none';
       } finally {
         el.btnTuCreate.disabled = false;
-        el.btnTuCreate.textContent = '🧪 Tạo User & Kích Hoạt Test';
+        el.btnTuCreate.textContent = 'Tạo User & Kích Hoạt Test';
       }
     });
   }
@@ -7903,9 +8331,11 @@
         showToast('Không có tài khoản test nào để xóa.', 'info');
         return;
       }
-      if (!confirm(`Xóa toàn bộ ${state.testUsers.length} tài khoản test?\n\nThao tác này sẽ xóa tất cả dữ liệu kiểm thử của chúng và không thể hoàn tác.`)) return;
+      if (!await window.uiConfirm(`Xóa toàn bộ ${state.testUsers.length} tài khoản test?\n\nThao tác này sẽ xóa tất cả dữ liệu kiểm thử của chúng và không thể hoàn tác.`)) return;
       try {
-        await api('/api/test-users', 'DELETE');
+        await api('/api/test-users?page_id=' + encodeURIComponent(tuCurrentPageId()), 'DELETE');
+        const gone = new Set(state.testUsers.map(u => u.id));
+        state.allTestUsers = (state.allTestUsers || []).filter(u => !gone.has(u.id));
         state.testUsers = [];
         state.activeTestUser = null;
         localStorage.removeItem('bbh_active_test_user');
@@ -8023,8 +8453,7 @@
 
   function formatCharCount(len) {
     if (!len) return 'Trống';
-    if (len >= 1000) return (len / 1000).toFixed(1) + 'k';
-    return len + ' kt';
+    return len.toLocaleString('vi-VN') + ' ký tự';
   }
 
   function renderFile3UploadedBadges() {
@@ -8035,8 +8464,8 @@
       return;
     }
     qaEl.file3UploadedBar.style.display = 'flex';
-    qaEl.file3UploadedBar.innerHTML = '<span style="font-weight:700;color:var(--text-secondary);">📎 Đã nạp:</span> ' +
-      files.map(f => `<span class="mono-badge" style="background:rgba(13,148,136,0.12);color:var(--teal);">${escapeHtml(f.name || f)}</span>`).join(' ');
+    qaEl.file3UploadedBar.innerHTML = '<span style="font-weight:700;color:var(--text-secondary);">Đã nạp:</span> ' +
+      files.map(f => `<span class="mono-badge" style="background:rgba(22, 163, 74,0.12);color:var(--teal);">${escapeHtml(f.name || f)}</span>`).join(' ');
   }
 
   function updateQaContextReadiness() {
@@ -8067,11 +8496,11 @@
       }
 
       if (hasGem && masked) {
-        qaEl.geminiStatusPill.textContent = `🟢 Đã nhớ Key (${masked})`;
+        qaEl.geminiStatusPill.textContent = `Đã nhớ Key (${masked})`;
         qaEl.geminiStatusPill.classList.remove('off');
         qaEl.geminiStatusPill.classList.add('on');
       } else {
-        qaEl.geminiStatusPill.textContent = '⚪ Chưa gắn Gemini Key';
+        qaEl.geminiStatusPill.textContent = 'Chưa gắn Gemini Key';
         qaEl.geminiStatusPill.classList.remove('on');
         qaEl.geminiStatusPill.classList.add('off');
       }
@@ -8137,7 +8566,7 @@
           ? [...(state.qaDataset.files || []), ...addedFileMeta]
           : addedFileMeta;
         renderFile3UploadedBadges();
-        showToast(`✅ Đã đọc ${files.length} file Q&A! Bấm "💾 Lưu File 3 Q&A" để lưu lên Cloud.`, 'success');
+        showToast(`Đã đọc ${files.length} file Q&A! Bấm "Lưu File 3 Q&A" để lưu lên Cloud.`, 'success');
       }
       qaEl.uploadFile3Input.value = '';
     });
@@ -8158,13 +8587,13 @@
       }
       if (qaEl.file3QuickQ) qaEl.file3QuickQ.value = '';
       if (qaEl.file3QuickA) qaEl.file3QuickA.value = '';
-      showToast('➕ Đã thêm cặp Q&A vào File 3! Bấm "Lưu File 3 Q&A" để đồng bộ.', 'success');
+      showToast('Đã thêm cặp Q&A vào File 3! Bấm "Lưu File 3 Q&A" để đồng bộ.', 'success');
     });
   }
 
   if (qaEl.btnClearFile3) {
-    qaEl.btnClearFile3.addEventListener('click', () => {
-      if (!confirm('Làm trắng toàn bộ nội dung File 3 Q&A của chatbot hiện tại?')) return;
+    qaEl.btnClearFile3.addEventListener('click', async () => {
+      if (!await window.uiConfirm('Làm trắng toàn bộ nội dung File 3 Q&A của chatbot hiện tại?')) return;
       const defaultTitle = 'File 3: Bộ Câu hỏi & Đáp án chuẩn (Q&A)';
       const nowIso = new Date().toISOString();
       if (qaEl.file3ContentInput) qaEl.file3ContentInput.value = '';
@@ -8173,7 +8602,7 @@
       saveHistoryToLocalVault();
       renderFile3UploadedBadges();
       updateQaContextReadiness();
-      showToast('✅ Đã làm trắng & lưu File 3 Q&A!', 'success');
+      showToast('Đã làm trắng & lưu File 3 Q&A!', 'success');
 
       api('/api/training-files/qa-dataset', 'POST', {
         title: defaultTitle,
@@ -8202,8 +8631,8 @@
       saveHistoryToLocalVault();
       updateQaContextReadiness();
       renderFile3UploadedBadges();
-      flashSaveButtonSuccess(qaEl.formFile3Save, '✅ Đã lưu File 3');
-      showToast(content ? '✅ Đã lưu File 3 Q&A thành công!' : '✅ Đã làm trắng & lưu File 3 Q&A!', 'success');
+      flashSaveButtonSuccess(qaEl.formFile3Save, 'Đã lưu File 3');
+      showToast(content ? 'Đã lưu File 3 Q&A thành công!' : 'Đã làm trắng & lưu File 3 Q&A!', 'success');
 
       api('/api/training-files/qa-dataset', 'POST', {
         title,
@@ -8244,7 +8673,7 @@
       applyAuthState();
       updateDeepSeekModalStatus();
       updateQaContextReadiness();
-      if (!silent) showToast(res.message || '🟢 Đã gắn & ghi nhớ Gemini API Key vĩnh viễn!', 'success');
+      if (!silent) showToast(res.message || 'Đã gắn & ghi nhớ Gemini API Key vĩnh viễn!', 'success');
       return true;
     } catch (err) {
       if (!silent) showToast(err.message, 'error');
@@ -8261,12 +8690,12 @@
         return;
       }
       qaEl.btnSaveGeminiKey.disabled = true;
-      qaEl.btnSaveGeminiKey.textContent = '⏳ Đang lưu...';
+      qaEl.btnSaveGeminiKey.textContent = 'Đang lưu...';
       try {
         await attachAndRememberQuickGeminiKey(rawKey, false);
       } finally {
         qaEl.btnSaveGeminiKey.disabled = false;
-        qaEl.btnSaveGeminiKey.textContent = '⚡ Gắn & Test';
+        qaEl.btnSaveGeminiKey.textContent = 'Gắn & Test';
       }
     });
   }
@@ -8309,13 +8738,13 @@
 
     if (qaEl.modeDescBox) {
       if (cleanMode === 'checklist_22') {
-        qaEl.modeDescBox.style.background = 'rgba(217,119,87,0.08)';
-        qaEl.modeDescBox.style.borderColor = 'rgba(217,119,87,0.32)';
-        qaEl.modeDescBox.innerHTML = '<b>📋 Chế độ 1 (Checklist 22 tình huống I→V):</b> Gemini đọc 3 File để tạo đúng <b>22 tình huống chuẩn</b> (Mở đầu, Hiểu nhu cầu, Tư vấn, Khách khó, Kiểm soát AI). Xong mỗi tình huống tự <b>/reset</b> sang tình huống kế tiếp.';
+        qaEl.modeDescBox.style.background = 'rgba(79, 70, 229,0.08)';
+        qaEl.modeDescBox.style.borderColor = 'rgba(79, 70, 229,0.32)';
+        qaEl.modeDescBox.innerHTML = '<b>Chế độ 1 (Checklist 22 tình huống I→V):</b> Gemini đọc 3 File để tạo đúng <b>22 tình huống chuẩn</b> (Mở đầu, Hiểu nhu cầu, Tư vấn, Khách khó, Kiểm soát AI). Xong mỗi tình huống tự <b>/reset</b> sang tình huống kế tiếp.';
       } else {
-        qaEl.modeDescBox.style.background = 'rgba(124,58,237,0.08)';
-        qaEl.modeDescBox.style.borderColor = 'rgba(124,58,237,0.36)';
-        qaEl.modeDescBox.innerHTML = '<b>💬 Chế độ 2 (30 Cuộc Hội Thoại Chuyên Sâu — KHÔNG /reset):</b> 15 khách để lại SĐT + 15 khách chưa SĐT. <b>KHÔNG gửi /reset!</b> Mắt Thần đọc câu AI gốc trả lời → gửi Gemini Key hỏi tiếp thật sâu nhiều lượt liên tiếp trong mạch hội thoại tự nhiên.';
+        qaEl.modeDescBox.style.background = 'rgba(79, 70, 229,0.08)';
+        qaEl.modeDescBox.style.borderColor = 'rgba(79, 70, 229,0.36)';
+        qaEl.modeDescBox.innerHTML = '<b>Chế độ 2 (30 Cuộc Hội Thoại Chuyên Sâu — KHÔNG /reset):</b> 15 khách để lại SĐT + 15 khách chưa SĐT. <b>KHÔNG gửi /reset!</b> Mắt Thần đọc câu AI gốc trả lời → gửi Gemini Key hỏi tiếp thật sâu nhiều lượt liên tiếp trong mạch hội thoại tự nhiên.';
       }
     }
 
@@ -8325,21 +8754,22 @@
     }
 
     if (qaEl.resetRuleLabel) {
-      qaEl.resetRuleLabel.innerHTML = cleanMode === 'checklist_22'
-        ? 'Tự gửi <b>/reset</b> sau mỗi tình huống để test độc lập 22 ca'
-        : 'Gửi <b>/reset</b> giữa các cuộc hội thoại <span style="color:#7C3AED;font-weight:700;">(Tắt mặc định — Chế độ 2 không /reset)</span>';
+      qaEl.resetRuleLabel.innerHTML = '<b>/reset giữa các ca</b><span class="qa-set-desc">Tự động gửi lệnh /reset trước khi bắt đầu ca mới để xoá trí nhớ hội thoại cũ.</span>';
     }
     if (qaEl.btnGeneratePlan && !qaEl.btnGeneratePlan.disabled) {
-      qaEl.btnGeneratePlan.innerHTML = cleanMode === 'checklist_22'
-        ? '<span>✨ Bước 1: Sinh 22 Tình Huống Checklist (Gemini)</span>'
-        : `<span>✨ Bước 1: Sinh ${getEffectiveQaSampleCount()} Hội Thoại Thực Tế (Gemini)</span>`;
+      qaEl.btnGeneratePlan.innerHTML = '<span>Bước 1: Sinh kịch bản</span>';
     }
     if (qaEl.btnRunAll && !qaEl.btnRunAll.disabled) {
-      qaEl.btnRunAll.innerHTML = cleanMode === 'checklist_22'
-        ? '<span>🚀 Bước 2: Chạy Checklist 22 Tình Huống</span>'
-        : `<span>🚀 Bước 2: Chạy ${getEffectiveQaSampleCount()} Hội Thoại Chuyên Sâu</span>`;
+      qaEl.btnRunAll.innerHTML = '<span>Bước 2: Chạy tự động</span>';
     }
     if (persist) saveUiPrefs({ qaAutoMode: cleanMode });
+    const hint = document.getElementById('qa-mode-hint');
+    if (hint) hint.textContent = cleanMode === 'checklist_22'
+      ? 'Chạy nhanh toàn bộ 5 nhóm nghiệp vụ từ I→V.'
+      : 'AI đóng vai khách, hỏi nối tiếp nhiều lượt như hội thoại thật.';
+    const quick = document.getElementById('qa-mode2-quick');
+    if (quick) quick.hidden = cleanMode !== 'real_30';
+    if (typeof renderQaPlanCases === 'function') renderQaPlanCases();
   }
 
   if (qaEl.btnModeChecklist) qaEl.btnModeChecklist.addEventListener('click', () => setQaAutoMode('checklist_22'));
@@ -8442,16 +8872,16 @@
   }
 
   // ============================================================================
-  // 👁️ MẮT THẦN NGỮ CẢNH (OMNI CONTEXT EYE — LIVE READER + HUMAN-LIKE SUGGESTER)
+  // MẮT THẦN NGỮ CẢNH (OMNI CONTEXT EYE — LIVE READER + HUMAN-LIKE SUGGESTER)
   // ============================================================================
   const QA_STAGE_LABELS = {
-    opening: '🟢 Mở đầu hội thoại',
-    discovery: '🔎 Khai thác nhu cầu',
-    consultation: '💬 Tư vấn & Giải đáp',
-    objection: '⚖️ Xử lý từ chối / Mặc cả',
-    closing: '🎯 Bước Chốt Đơn / Đặt Cọc',
-    completed: '✅ Đã hoàn tất đến bước cuối',
-    escalated: '🤝 Leo thang nhân viên'
+    opening: 'Mở đầu hội thoại',
+    discovery: 'Khai thác nhu cầu',
+    consultation: 'Tư vấn & Giải đáp',
+    objection: 'Xử lý từ chối / Mặc cả',
+    closing: 'Bước Chốt Đơn / Đặt Cọc',
+    completed: 'Đã hoàn tất đến bước cuối',
+    escalated: 'Leo thang nhân viên'
   };
 
   let omniEyeLastSnapshot = { activeConversation: [], contextSignals: null, latestSuggestedMsg: '' };
@@ -8549,15 +8979,15 @@
     const cid = getActiveBbhClientId();
     if (!pageId || !cid) {
       updateOmniEyePanel({
-        statusText: '⚠️ Chờ mở khung chat',
+        statusText: 'Chờ mở khung chat',
         stage: 'Chưa nhận diện Client ID',
-        thoughtHtml: '👁️ Hãy mở bong bóng chat hoặc gửi 1 tin nhắn đầu tiên để <b>Mắt Thần</b> nhận diện phiên hội thoại (Client ID).'
+        thoughtHtml: 'Hãy mở bong bóng chat hoặc gửi 1 tin nhắn đầu tiên để <b>Mắt Thần</b> nhận diện phiên hội thoại (Client ID).'
       });
       if (!silent) showToast('Mở bong bóng chat hoặc gửi 1 tin nhắn để Mắt Thần bắt Client ID trước nhé!', 'info');
       return null;
     }
 
-    updateOmniEyePanel({ statusText: '👁️ Đang quét...' });
+    updateOmniEyePanel({ statusText: 'Đang quét...' });
     try {
       const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=50`, 'GET');
       if (res && res.ok) {
@@ -8567,19 +8997,19 @@
         omniEyeLastSnapshot.contextSignals = sig;
 
         const flags = [];
-        if (sig.bot_asked_info) flags.push('❓ Bot đang hỏi TT khách');
-        if (sig.bot_offered_choices) flags.push('🎛️ Có nút chọn/Menu');
-        if (sig.closing_signal) flags.push('🎯 Đang ở bước chốt đơn');
-        if (sig.escalation_signal) flags.push('🤝 Chuyển nhân viên');
-        if (sig.repeat_detected) flags.push('🔁 Cảnh báo lặp câu');
+        if (sig.bot_asked_info) flags.push('Bot đang hỏi TT khách');
+        if (sig.bot_offered_choices) flags.push('Có nút chọn/Menu');
+        if (sig.closing_signal) flags.push('Đang ở bước chốt đơn');
+        if (sig.escalation_signal) flags.push('Chuyển nhân viên');
+        if (sig.repeat_detected) flags.push('Cảnh báo lặp câu');
 
         const previewHtml = activeConv.length > 0
-          ? `<div><b>Mạch hiện tại (${sig.client_turns || 0} khách / ${sig.bot_turns || 0} bot):</b> ${flags.length ? `<span style="color:#7C3AED;font-weight:700;">${flags.join(' • ')}</span>` : '<span style="color:var(--teal);">Đang đối thoại bình thường</span>'}</div>` +
+          ? `<div><b>Mạch hiện tại (${sig.client_turns || 0} khách / ${sig.bot_turns || 0} bot):</b> ${flags.length ? `<span style="color:#4F46E5;font-weight:700;">${flags.join(' • ')}</span>` : '<span style="color:var(--teal);">Đang đối thoại bình thường</span>'}</div>` +
             `<div style="margin-top:3px;color:var(--text-primary);"><b>Bot mới nhất:</b> "${escapeHtml((sig.last_bot_preview || '(Chưa có phản hồi)').slice(0, 170))}${(sig.last_bot_preview || '').length > 170 ? '...' : ''}"</div>`
-          : '👁️ Phiên chat hiện đang sạch (0 tin nhắn sau /reset). Sẵn sàng bắt đầu hội thoại mới!';
+          : 'Phiên chat hiện đang sạch (0 tin nhắn sau /reset). Sẵn sàng bắt đầu hội thoại mới!';
 
         updateOmniEyePanel({
-          statusText: `🟢 Đã đọc (${activeConv.length} tin)`,
+          statusText: `Đã đọc (${activeConv.length} tin)`,
           stage: sig.stage || 'opening',
           msgCount: activeConv.length,
           thoughtHtml: previewHtml
@@ -8587,7 +9017,7 @@
         return res;
       }
     } catch (err) {
-      updateOmniEyePanel({ statusText: '⚠️ Lỗi quét' });
+      updateOmniEyePanel({ statusText: 'Lỗi quét' });
       if (!silent) showToast('Lỗi Mắt Thần quét ngữ cảnh: ' + err.message, 'error');
     }
     return null;
@@ -8602,7 +9032,7 @@
     }
     if (qaEl.btnEyeSuggest) {
       qaEl.btnEyeSuggest.disabled = true;
-      qaEl.btnEyeSuggest.textContent = '⏳ Gemini đang đọc...';
+      qaEl.btnEyeSuggest.textContent = 'Gemini đang đọc...';
     }
     try {
       const scanRes = await scanOmniContextEye(true);
@@ -8630,18 +9060,18 @@
 
       if (res && res.ok) {
         const checkTag = res.quick_turn_check?.verdict === 'fail'
-          ? '<span style="color:#e11d48;font-weight:800;">❌ Nghi lỗi</span>'
-          : (res.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">⚠️ Cần chú ý</span>' : '<span style="color:#059669;font-weight:800;">✅ Ổn</span>');
+          ? '<span style="color:#DC2626;font-weight:800;">Nghi lỗi</span>'
+          : (res.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">Cần chú ý</span>' : '<span style="color:#16A34A;font-weight:800;">Ổn</span>');
         updateOmniEyePanel({
-          statusText: `🧠 ${res.engine || 'Gemini'} đã hiểu`,
+          statusText: `${res.engine || 'Gemini'} đã hiểu`,
           stage: res.funnel_stage || 'consultation',
           msgCount: (res.liveTranscript || activeConv).length,
-          thoughtHtml: `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(res.context_understood || '')}</div>` +
+          thoughtHtml: `<div><b>Mắt Thần hiểu:</b> ${escapeHtml(res.context_understood || '')}</div>` +
             `<div style="margin-top:3px;">${checkTag}: ${escapeHtml(res.quick_turn_check?.note || '')}</div>`,
           suggestedMessage: res.next_message || ''
         });
         if (!res.next_message && res.stop_reason) {
-          showToast(`🎯 Mắt Thần báo đã xong hội thoại: ${res.stop_reason}`, 'info');
+          showToast(`Mắt Thần báo đã xong hội thoại: ${res.stop_reason}`, 'info');
         }
       }
     } catch (err) {
@@ -8649,7 +9079,7 @@
     } finally {
       if (qaEl.btnEyeSuggest) {
         qaEl.btnEyeSuggest.disabled = false;
-        qaEl.btnEyeSuggest.textContent = '🧠 Đọc & Gợi ý câu hỏi';
+        qaEl.btnEyeSuggest.textContent = 'Đọc & Gợi ý câu hỏi';
       }
     }
   }
@@ -8676,7 +9106,7 @@
         omniEyeWatchTimer = setInterval(() => {
           if (!state.qaStudio.isRunning) scanOmniContextEye(true);
         }, 4000);
-        showToast('👁️ Đã bật Mắt Thần theo dõi ngữ cảnh tự động mỗi 4 giây!', 'success');
+        showToast('Đã bật Mắt Thần theo dõi ngữ cảnh tự động mỗi 4 giây!', 'success');
       } else {
         showToast('Đã tắt theo dõi tự động Mắt Thần.', 'info');
       }
@@ -8684,114 +9114,179 @@
   }
 
   // ---- Render QA Plan Cases List (Supports 100+ cases with filtering & expandable multi-turn transcript) ----
+  function qaCaseOutcome(c) {
+    if (c._status === 'running') return 'running';
+    if (c._status === 'noreply' && !c.evaluation) return 'noreply';
+    const ev = c.evaluation;
+    if (!ev) return 'pending';
+    if (ev.verdict === 'pass') return 'pass';
+    if (ev.verdict === 'warning') return 'warn';
+    return 'fail';
+  }
+
+  function updateQaRunLock() {
+    const hint = document.getElementById('qa-run-lock-hint');
+    const warn = document.getElementById('qa-setup-warning');
+    const plan = state.qaStudio.plan || [];
+    const keyOk = !!(qaEl.geminiStatusPill && /đã nhớ|đã gắn|đã kết nối/i.test(qaEl.geminiStatusPill.textContent));
+    const f = (id) => { const e = document.getElementById(id); return e ? (parseInt(String(e.textContent).replace(/\D/g, ''), 10) || 0) : 0; }; // "Trống" → 0
+    const filesOk = f('qa-pill-f1-len') + f('qa-pill-f2-len') + f('qa-pill-f3-len') > 0;
+    if (warn) warn.hidden = keyOk && filesOk;
+    let reason = '';
+    if (!keyOk && plan.length === 0) reason = 'Khoá: cần gắn Gemini key và sinh kịch bản trước.';
+    else if (plan.length === 0) reason = 'Khoá: hãy sinh kịch bản ở Bước 1 trước khi chạy.';
+    if (hint) { hint.textContent = reason; hint.hidden = !reason; }
+    if (qaEl.btnRunAll && !state.qaStudio.isRunning) {
+      qaEl.btnRunAll.disabled = !!reason;
+      qaEl.btnRunAll.classList.toggle('is-running', false);
+    }
+    const append = document.getElementById('btn-qa-append-plan');
+    if (append) append.hidden = plan.length === 0;
+  }
+
+  async function rerunQaCases(indices) {
+    if (!indices.length || state.qaStudio.isRunning) return;
+    state.qaStudio.isRunning = true;
+    state.qaStudio.stopRequested = false;
+    if (qaEl.btnRunAll) qaEl.btnRunAll.disabled = true;
+    if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'inline-flex';
+    if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'flex';
+    try {
+      for (let k = 0; k < indices.length; k++) {
+        if (state.qaStudio.stopRequested) break;
+        if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${k + 1}/${indices.length}`;
+        if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${Math.round((k / indices.length) * 100)}%`;
+        await executeSingleQaCase(indices[k]);
+      }
+    } finally {
+      state.qaStudio.isRunning = false;
+      if (qaEl.btnRunAll) qaEl.btnRunAll.disabled = false;
+      if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+      if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'none';
+      renderQaPlanCases();
+    }
+  }
+  window.__qaRunInfo = () => {
+    const plan = state.qaStudio.plan || [];
+    const r = plan.find(c => qaCaseOutcome(c) === 'running');
+    return { running: !!state.qaStudio.isRunning, turn: r && r._currentTurn ? r._currentTurn : '' };
+  };
+  window.__qaRerunFailed = () => {
+    const plan = state.qaStudio.plan || [];
+    return rerunQaCases(plan.map((c, i) => ({ c, i })).filter(({ c }) => ['fail', 'warn', 'noreply'].includes(qaCaseOutcome(c))).map(({ i }) => i));
+  };
+
   function renderQaPlanCases() {
     if (!qaEl.planCasesList) return;
     const plan = state.qaStudio.plan || [];
     const doneCount = plan.filter(c => c.evaluation).length;
     if (qaEl.planCountBadge) qaEl.planCountBadge.textContent = doneCount > 0 ? `${doneCount}/${plan.length} ca` : `${plan.length} ca`;
+    updateQaRunLock();
+
+    const counts = { all: plan.length, pending: 0, pass: 0, error: 0 };
+    plan.forEach(c => {
+      const o = qaCaseOutcome(c);
+      if (o === 'pass') counts.pass++;
+      else if (o === 'fail' || o === 'warn') counts.error++;
+      else if (o === 'noreply') { counts.pending++; counts.noreply = (counts.noreply || 0) + 1; }
+      else counts.pending++;
+    });
+    const filterMode = qaEl.planFilterSelect ? qaEl.planFilterSelect.value : 'all';
+    const chips = document.getElementById('qa-plan-chips');
+    if (chips) {
+      chips.hidden = plan.length === 0;
+      chips.innerHTML = [['all', 'Tất cả'], ['pending', 'Chờ'], ['pass', 'Đạt'], ['error', 'Lỗi']].map(([k, l]) =>
+        `<button type="button" class="filter-chip${filterMode === k ? ' active' : ''}" data-filter="${k}" aria-pressed="${filterMode === k}">${l} (${counts[k]})</button>`).join('');
+      chips.querySelectorAll('[data-filter]').forEach(b => b.addEventListener('click', () => {
+        if (qaEl.planFilterSelect) qaEl.planFilterSelect.value = b.dataset.filter;
+        renderQaPlanCases();
+      }));
+    }
+    const doneBox = document.getElementById('qa-done-card');
+    if (doneBox) {
+      const finished = plan.length > 0 && doneCount === plan.length && !state.qaStudio.isRunning;
+      doneBox.hidden = !finished;
+      if (finished) {
+        doneBox.innerHTML = `
+          <div class="qa-done-head"><span class="qa-done-title">Hoàn tất ${doneCount}/${plan.length} ca</span>
+          <span class="qa-done-meta">Đạt ${counts.pass} · Lỗi ${counts.error}</span></div>
+          <div class="qa-done-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-act="report">Xem báo cáo</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-act="rerun-all">Chạy lại tất cả</button>
+          </div>`;
+        doneBox.querySelector('[data-act="report"]').addEventListener('click', () => { const b = document.getElementById('btn-qa-compile-now'); if (b) b.click(); });
+        doneBox.querySelector('[data-act="rerun-all"]').addEventListener('click', () => rerunQaCases(plan.map((_, i) => i)));
+      }
+    }
+    const rerun = document.getElementById('btn-qa-rerun-failed');
+    if (rerun) {
+      const nRe = counts.error + (counts.noreply || 0);
+      rerun.hidden = nRe === 0;
+      rerun.textContent = `Chạy lại các ca lỗi (${nRe})`;
+    }
 
     if (plan.length === 0) {
       qaEl.planCasesList.innerHTML = `
-        <div style="text-align: center; padding: 16px 10px; font-size: 11px; color: var(--text-muted); border: 1px dashed var(--border-subtle); border-radius: 8px;">
-          Chọn quy mô (từ <b>5 đến 100+ kịch bản</b>) &amp; số lượt chat, sau đó bấm <b>"✨ Bước 1: Sinh Kịch Bản (Gemini)"</b> để tạo bộ hội thoại thực chiến như người thật.
+        <div class="qa-empty">
+          <div class="qa-empty-title">Chưa có kịch bản nào</div>
+          <div class="qa-empty-desc">Bấm "Bước 1: Sinh kịch bản" để AI tạo bộ tình huống kiểm thử từ dữ liệu sản phẩm.</div>
         </div>`;
       return;
     }
 
-    const filterMode = qaEl.planFilterSelect ? qaEl.planFilterSelect.value : 'all';
     const indexedPlan = plan.map((c, idx) => ({ c, idx })).filter(({ c }) => {
-      if (filterMode === 'pending') return !c.evaluation;
-      if (filterMode === 'pass') return c.evaluation && c.evaluation.verdict === 'pass';
-      if (filterMode === 'error') return c.evaluation && c.evaluation.verdict !== 'pass';
+      const o = qaCaseOutcome(c);
+      if (filterMode === 'pending') return o === 'pending' || o === 'running' || o === 'noreply';
+      if (filterMode === 'pass') return o === 'pass';
+      if (filterMode === 'error') return o === 'fail' || o === 'warn';
       return true;
     });
 
     if (indexedPlan.length === 0) {
-      qaEl.planCasesList.innerHTML = `<div style="text-align:center;padding:12px;font-size:11px;color:var(--text-muted);">Không có kịch bản nào thuộc bộ lọc hiện tại.</div>`;
+      qaEl.planCasesList.innerHTML = `<div class="qa-empty"><div class="qa-empty-desc">Không có kịch bản nào thuộc bộ lọc này.</div></div>`;
       return;
     }
 
+    const STATUS = { pending: ['Chờ', 'pending'], running: ['Đang chạy', 'running'], pass: ['Đạt', 'pass'], warn: ['Cần sửa', 'warn'], fail: ['Lỗi', 'fail'], noreply: ['Bot không phản hồi', 'warn'] };
+    const PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+    const RERUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+
     qaEl.planCasesList.innerHTML = indexedPlan.map(({ c, idx }) => {
       const ev = c.evaluation;
-      let statusClass = '';
-      let statusBadge = '<span class="mono-badge" style="font-size:9px;">⏳ Chờ rà</span>';
-      if (c._status === 'running') {
-        statusClass = 'is-running';
-        const turnProgress = c._currentTurn ? ` Lượt ${c._currentTurn}` : '';
-        statusBadge = `<span class="mono-badge" style="background:rgba(13,148,136,0.16);color:var(--teal);font-size:9px;">⚡ Đang chat${turnProgress}...</span>`;
-      } else if (ev) {
-        if (ev.verdict === 'pass') {
-          statusClass = 'is-pass';
-          statusBadge = '<span class="qa-sev-badge sev-none">✅ Đạt</span>';
-        } else if (ev.verdict === 'warning') {
-          statusClass = 'is-warning';
-          statusBadge = `<span class="qa-sev-badge sev-${ev.severity || 'minor'}">⚠️ ${QA_SEV_LABELS[ev.severity] || 'Cảnh báo'}</span>`;
-        } else {
-          statusClass = 'is-fail';
-          statusBadge = `<span class="qa-sev-badge sev-${ev.severity || 'major'}">❌ ${QA_SEV_LABELS[ev.severity] || 'Lỗi'}</span>`;
-        }
-      }
-
+      const o = qaCaseOutcome(c);
+      const [stLabel, stCls] = STATUS[o];
+      const grp = escapeHtml(c.target_group || 'A');
+      const turns = Array.isArray(c.conversation_turns) ? c.conversation_turns : [];
       const errGroupPills = ev && Array.isArray(ev.error_groups) && ev.error_groups.length > 0
         ? ev.error_groups.map(g => `<span class="qa-group-pill grp-${g}">${escapeHtml(QA_GROUPS_LABELS[g] || g)}</span>`).join(' ')
         : '';
-
-      const turns = Array.isArray(c.conversation_turns) ? c.conversation_turns : [];
-      const userTurnCount = turns.filter(t => t.role === 'user' || t.role === 'client').length;
-      const stageBadge = c.funnel_stage
-        ? `<span class="mono-badge" style="font-size:9px;background:rgba(124,58,237,0.12);color:#7C3AED;">${escapeHtml(QA_STAGE_LABELS[c.funnel_stage] || c.funnel_stage)}</span>`
-        : '';
-
-      const transcriptHtml = turns.length > 0
-        ? `<details style="margin-top:3px;font-size:10px;background:var(--bg-panel);border-radius:6px;padding:4px 7px;border:1px solid var(--border-subtle);">
-            <summary style="cursor:pointer;font-weight:700;color:#7C3AED;">👁️ Xem hội thoại đa lượt (${userTurnCount || 1} lượt hỏi • ${turns.length} tin nhắn)</summary>
-            <div style="display:flex;flex-direction:column;gap:4px;margin-top:5px;max-height:170px;overflow-y:auto;">
-              ${turns.map(t => {
-                const isUser = t.role === 'user' || t.role === 'client';
-                return `<div style="padding:3px 6px;border-radius:5px;background:${isUser ? 'rgba(79,70,229,0.08)' : 'rgba(13,148,136,0.08)'};border-left:2px solid ${isUser ? '#4F46E5' : 'var(--teal)'};line-height:1.35;">
-                  <b>${isUser ? '👤 Khách' : '🤖 Bot'}${t.turn ? ` #${t.turn}` : ''}:</b> ${escapeHtml(String(t.text || t.content || ''))}
-                </div>`;
-              }).join('')}
-            </div>
-          </details>`
-        : (c.bot_response ? `
-            <div style="font-size:10px;color:var(--text-secondary);background:rgba(13,148,136,0.05);padding:4px 7px;border-radius:5px;line-height:1.35;border-left:2px solid var(--teal);">
-              <b>Bot trả lời:</b> ${escapeHtml(c.bot_response.slice(0, 180))}${c.bot_response.length > 180 ? '...' : ''}
-            </div>` : '');
-
+      const transcript = turns.length > 0
+        ? `<div class="qa-case-transcript">${turns.map(t => {
+            const isUser = t.role === 'user' || t.role === 'client';
+            return `<div class="qa-turn ${isUser ? 'is-user' : 'is-bot'}"><b>${isUser ? 'Khách' : 'Bot'}${t.turn ? ` #${t.turn}` : ''}:</b> ${escapeHtml(String(t.text || t.content || ''))}</div>`;
+          }).join('')}</div>`
+        : (c.bot_response ? `<div class="qa-turn is-bot"><b>Bot:</b> ${escapeHtml(c.bot_response)}</div>` : '');
+      const detail = `
+        <details class="qa-case-detail">
+          <summary>Chi tiết</summary>
+          ${c.persona ? `<div class="qa-case-meta">${escapeHtml(c.persona)}${c.funnel_stage ? ` · ${escapeHtml(QA_STAGE_LABELS[c.funnel_stage] || c.funnel_stage)}` : ''}</div>` : ''}
+          <div class="qa-turn is-user"><b>Mở đầu:</b> ${escapeHtml(c.question || '')}</div>
+          ${transcript}
+          ${o === 'noreply' ? `<div class="cl22-neutral-box">${escapeHtml(c._noreplyNote || 'Bot không phản hồi. Không tính là lỗi bot.')}</div>` : ''}
+          ${ev ? `<div class="qa-case-reason">${ev.is_hallucination ? '<span class="qa-group-pill grp-A">Ảo giác</span> ' : ''}${errGroupPills}<div>${escapeHtml(ev.reason || '')}</div></div>` : ''}
+          <button type="button" class="btn-link btn-qa-paste-single" data-idx="${idx}">Dán câu trả lời của bot &amp; chấm</button>
+        </details>`;
       return `
-        <div class="qa-case-card ${statusClass}" data-qa-idx="${idx}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
-              <span class="qa-group-pill grp-${escapeHtml(c.target_group || 'A')}">[${escapeHtml(c.target_group || 'A')}]</span>
-              <span style="font-size:11px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">#${idx + 1}. ${escapeHtml(c.case_title || 'Kịch bản')}</span>
-            </div>
-            ${statusBadge}
+        <div class="qa-case-row is-${stCls}" data-qa-idx="${idx}">
+          <div class="qa-case-main">
+            <span class="qa-case-grp grp-${grp}">${grp}</span>
+            <span class="qa-case-title">${escapeHtml(c.case_title || 'Kịch bản')}</span>
+            <span class="qa-case-status st-${stCls}">${stLabel}</span>
+            <button type="button" class="qa-case-run btn-qa-run-single" data-idx="${idx}" aria-label="${(ev || o === 'noreply') ? 'Chạy lại' : 'Chạy'} ca ${grp} #${idx + 1}" title="${(ev || o === 'noreply') ? 'Chạy lại ca này' : 'Chạy ca này'}" ${o === 'running' ? 'disabled' : ''}>${(ev || o === 'noreply') ? RERUN : PLAY}</button>
           </div>
-          ${(c.persona || stageBadge) ? `
-            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:9.5px;color:var(--text-muted);">
-              ${c.persona ? `<span>👤 ${escapeHtml(c.persona)}</span>` : ''}
-              ${stageBadge}
-            </div>
-          ` : ''}
-          <div style="font-size:10.5px;color:var(--text-primary);background:var(--bg-panel);padding:5px 7px;border-radius:6px;line-height:1.35;">
-            <b>Mở đầu:</b> ${escapeHtml(c.question || '')}
-          </div>
-          ${transcriptHtml}
-          ${ev ? `
-            <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:2px;">
-              ${ev.is_hallucination ? '<span class="qa-group-pill grp-A">🚨 ẢO GIÁC</span>' : ''}
-              ${errGroupPills}
-            </div>
-            <div style="font-size:10px;color:var(--text-secondary);line-height:1.35;">${escapeHtml(ev.reason || '')}</div>
-          ` : ''}
-          <div style="display:flex;justify-content:flex-end;gap:4px;margin-top:2px;">
-            <button type="button" class="btn btn-secondary btn-xs btn-qa-run-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">▶️ Chạy kịch bản</button>
-            <button type="button" class="btn btn-secondary btn-xs btn-qa-paste-single" data-idx="${idx}" style="font-size:9.5px;padding:2px 6px;">📋 Dán reply &amp; Chấm</button>
-          </div>
+          ${detail}
         </div>`;
     }).join('');
-
     qaEl.planCasesList.querySelectorAll('.btn-qa-run-single').forEach(btn => {
       btn.addEventListener('click', async () => {
         const idx = parseInt(btn.getAttribute('data-idx'), 10);
@@ -8805,6 +9300,8 @@
           } finally {
             state.qaStudio.isRunning = false;
             if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
+            if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'none';
+            renderQaPlanCases();
           }
         }
       });
@@ -8864,10 +9361,10 @@
         const progressPct = Math.round(((b - 1) / totalBatches) * 100);
         const modeText = activeMode === 'checklist_22' ? 'tình huống Checklist' : 'hội thoại thực tế';
         if (qaEl.btnGeneratePlan) {
-          qaEl.btnGeneratePlan.innerHTML = `<span>⏳ Lô ${b}/${totalBatches}: Đang sinh ${addedTotal}/${totalRequested} ${modeText}...</span>`;
+          qaEl.btnGeneratePlan.innerHTML = `<span>Lô ${b}/${totalBatches}: Đang sinh ${addedTotal}/${totalRequested} ${modeText}...</span>`;
         }
         if (qaEl.runStatusText) {
-          qaEl.runStatusText.textContent = `✨ Gemini đang đọc 3 File & tạo lô ${b}/${totalBatches} (${addedTotal}/${totalRequested} ${modeText})...`;
+          qaEl.runStatusText.textContent = `Gemini đang đọc 3 File & tạo lô ${b}/${totalBatches} (${addedTotal}/${totalRequested} ${modeText})...`;
         }
         if (qaEl.runStepBadge) qaEl.runStepBadge.textContent = `${addedTotal}/${totalRequested}`;
         if (qaEl.runProgressBar) qaEl.runProgressBar.style.width = `${progressPct}%`;
@@ -8913,10 +9410,10 @@
 
       if (qaEl.runStatusText) {
         qaEl.runStatusText.textContent = state.qaStudio.stopRequested
-          ? `⏹ Đã dừng sinh (hiện có ${state.qaStudio.plan.length} ca).`
-          : `✅ Đã sinh xong ${addedTotal} ${activeMode === 'checklist_22' ? 'tình huống Checklist chuẩn (I→V)' : 'cuộc hội thoại thực tế chuyên sâu'}!`;
+          ? `Đã dừng sinh (hiện có ${state.qaStudio.plan.length} ca).`
+          : `Đã sinh xong ${addedTotal} ${activeMode === 'checklist_22' ? 'tình huống Checklist chuẩn (I→V)' : 'cuộc hội thoại thực tế chuyên sâu'}!`;
       }
-      showToast(`✨ ${lastEngine} đã sinh ${addedTotal} ca test (${activeMode === 'checklist_22' ? 'Chế độ 1: 22 Checklist' : 'Chế độ 2: Hội thoại sâu'})!`, 'success');
+      showToast(`${lastEngine} đã sinh ${addedTotal} ca test (${activeMode === 'checklist_22' ? 'Chế độ 1: 22 Checklist' : 'Chế độ 2: Hội thoại sâu'})!`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -8976,7 +9473,7 @@
       a.download = `qa-${state.qaStudio.mode || 'checklist'}-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('📥 Đã xuất file CSV chuẩn Google Sheet thành công!', 'success');
+      showToast('Đã xuất file CSV chuẩn Google Sheet thành công!', 'success');
     });
   }
 
@@ -9043,10 +9540,10 @@
         const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         if (qaEl.runStatusText && !finished) {
           qaEl.runStatusText.textContent = latestReplies.length > 0
-            ? `👁️ Mắt Thần đã bắt được ${latestReplies.length} bóng tin AI gốc, đang đợi AI nhắn xong...`
+            ? `Mắt Thần đã bắt được ${latestReplies.length} bóng tin AI gốc, đang đợi AI nhắn xong...`
             : (!cid
-              ? `⚠️ Chưa thấy Client ID từ khung chat — hãy bấm vào bong bóng chat (${remaining}s)...`
-              : `👁️ Mắt Thần đang canh AI gốc phản hồi (${remaining}s)...`);
+              ? `Chưa thấy Client ID từ khung chat — hãy bấm vào bong bóng chat (${remaining}s)...`
+              : `Mắt Thần đang canh AI gốc phản hồi (${remaining}s)...`);
         }
 
         if (Date.now() >= deadline) {
@@ -9085,7 +9582,7 @@
     if (funnelStage) item.funnel_stage = funnelStage;
     renderQaPlanCases();
 
-    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `🧠 Gemini đang chấm tổng thể kịch bản #${idx + 1} (${item.bot_replies.length} câu bot • Ảo giác + 7 nhóm A→G)...`;
+    if (qaEl.runStatusText) qaEl.runStatusText.textContent = `Gemini đang chấm tổng thể kịch bản #${idx + 1} (${item.bot_replies.length} câu bot • Ảo giác + 7 nhóm A→G)...`;
     try {
       const res = await api('/api/qa-tester/evaluate-item', 'POST', {
         testCase: item,
@@ -9152,11 +9649,11 @@
     if (doReset) {
       if (qaEl.runStatusText) {
         qaEl.runStatusText.textContent = isChecklistMode
-          ? `🔄 Checklist #${idx + 1}: /reset làm sạch trước khi test tình huống mới...`
-          : `🔄 Hội thoại #${idx + 1}: /reset theo tùy chọn...`;
+          ? `Checklist #${idx + 1}: /reset làm sạch trước khi test tình huống mới...`
+          : `Hội thoại #${idx + 1}: /reset theo tùy chọn...`;
       }
       updateOmniEyePanel({
-        statusText: '🔄 Làm sạch phiên',
+        statusText: 'Làm sạch phiên',
         stage: 'opening',
         msgCount: 0,
         thoughtHtml: `Đang khởi tạo ${isChecklistMode ? 'tình huống Checklist' : 'cuộc hội thoại thực tế chuyên sâu'} <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`,
@@ -9166,7 +9663,7 @@
       await new Promise(r => setTimeout(r, 2500));
     } else if (!isChecklistMode) {
       updateOmniEyePanel({
-        statusText: `👁️ Hội thoại #${idx + 1} (Không /reset)`,
+        statusText: `Hội thoại #${idx + 1} (Không /reset)`,
         stage: 'opening',
         msgCount: 0,
         thoughtHtml: `Đang chạy nối tiếp <b>KHÔNG /reset</b> cho cuộc hội thoại chuyên sâu <b>#${idx + 1}: ${escapeHtml(item.case_title || '')}</b>...`,
@@ -9200,8 +9697,8 @@
 
       if (qaEl.runStatusText) {
         qaEl.runStatusText.textContent = isChecklistMode
-          ? `📤 Checklist #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang gửi câu hỏi kiểm thử...`
-          : `📤 Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: Khách thật đang nhắn tin...`;
+          ? `Checklist #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang gửi câu hỏi kiểm thử...`
+          : `Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: Khách thật đang nhắn tin...`;
       }
       sendPromptToChat(currentMessage);
 
@@ -9212,7 +9709,7 @@
       // In Mode 2 (Deep Real Dialogue): if AI gốc responds slow on first wait, nudge gently ONCE instead of aborting & resetting!
       if (turnReplies.length === 0 && !isChecklistMode && !state.qaStudio.stopRequested) {
         if (qaEl.runStatusText) {
-          qaEl.runStatusText.textContent = `⏳ Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: AI gốc phản hồi chậm, đang đợi thêm 14s...`;
+          qaEl.runStatusText.textContent = `Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: AI gốc phản hồi chậm, đang đợi thêm 14s...`;
         }
         waitRes = await waitForLiveBotReply(pageId, sentAt, 14, baselineBotIds);
         turnReplies = waitRes.replies || [];
@@ -9222,10 +9719,10 @@
         conversationTurns.push({ role: 'bot', text: '(AI gốc không phản hồi trong thời gian chờ)', turn, stage: lastFunnelStage });
         item.conversation_turns = [...conversationTurns];
         updateOmniEyePanel({
-          statusText: '⚠️ Không thấy AI trả lời',
+          statusText: 'Không thấy AI trả lời',
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
-          thoughtHtml: `⚠️ Lượt ${turn}/${maxTurns}: Mắt Thần không bắt được phản hồi từ AI gốc. Chuyển sang chấm điểm lỗi D.`
+          thoughtHtml: `Lượt ${turn}/${maxTurns}: Mắt Thần không bắt được phản hồi từ AI gốc.`
         });
         break;
       }
@@ -9241,10 +9738,10 @@
       // Update Omni-Eye live panel with what AI gốc just answered
       const botSnippet = turnReplies.join(' | ');
       updateOmniEyePanel({
-        statusText: `👁️ Đọc lượt ${turn}/${maxTurns}`,
+        statusText: `Đọc lượt ${turn}/${maxTurns}`,
         stage: waitRes.contextSignals?.stage || lastFunnelStage,
         msgCount: conversationTurns.length,
-        thoughtHtml: `<div><b>🤖 AI gốc vừa trả lời (Lượt ${turn}):</b> "${escapeHtml(botSnippet.slice(0, 170))}${botSnippet.length > 170 ? '...' : ''}"</div>`
+        thoughtHtml: `<div><b>AI gốc vừa trả lời (Lượt ${turn}):</b> "${escapeHtml(botSnippet.slice(0, 170))}${botSnippet.length > 170 ? '...' : ''}"</div>`
       });
 
       if (turn >= maxTurns || state.qaStudio.stopRequested) {
@@ -9260,7 +9757,7 @@
 
       // Mode 2: Omni-Eye sends full live conversation + latest AI gốc reply to Gemini Key to craft next deep human question!
       if (qaEl.runStatusText) {
-        qaEl.runStatusText.textContent = `👁️🧠 Mắt Thần gửi ngữ cảnh lượt ${turn} cho Gemini Key sinh câu hỏi tiếp theo...`;
+        qaEl.runStatusText.textContent = `Mắt Thần gửi ngữ cảnh lượt ${turn} cho Gemini Key sinh câu hỏi tiếp theo...`;
       }
       try {
         // In no-reset Mode 2, pass the current dialogue's own conversationTurns so Gemini stays sharply focused on this customer!
@@ -9285,23 +9782,23 @@
         item.funnel_stage = lastFunnelStage;
 
         const checkBadge = nextRes.quick_turn_check?.verdict === 'fail'
-          ? '<span style="color:#e11d48;font-weight:800;">❌ Nghi lỗi</span>'
-          : (nextRes.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">⚠️ Cảnh báo</span>' : '<span style="color:#059669;font-weight:800;">✅ Đạt lượt</span>');
+          ? '<span style="color:#DC2626;font-weight:800;">Nghi lỗi</span>'
+          : (nextRes.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">Cảnh báo</span>' : '<span style="color:#16A34A;font-weight:800;">Đạt lượt</span>');
 
         updateOmniEyePanel({
-          statusText: `🧠 Hỏi sâu lượt ${turn + 1}/${maxTurns}`,
+          statusText: `Hỏi sâu lượt ${turn + 1}/${maxTurns}`,
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
           thoughtHtml:
-            `<div><b>👁️ Mắt Thần hiểu:</b> ${escapeHtml(nextRes.bot_last_intent || nextRes.context_understood || '')}</div>` +
-            (nextRes.logical_bridge ? `<div style="margin-top:2px;color:var(--teal);"><b>🔗 Nối logic:</b> ${escapeHtml(nextRes.logical_bridge)}</div>` : '') +
+            `<div><b>Mắt Thần hiểu:</b> ${escapeHtml(nextRes.bot_last_intent || nextRes.context_understood || '')}</div>` +
+            (nextRes.logical_bridge ? `<div style="margin-top:2px;color:var(--teal);"><b>Nối logic:</b> ${escapeHtml(nextRes.logical_bridge)}</div>` : '') +
             `<div style="margin-top:2px;">${checkBadge}: ${escapeHtml(nextRes.quick_turn_check?.note || '')}</div>` +
-            (nextRes.next_message ? `<div style="margin-top:3px;color:#7C3AED;"><b>💬 Gemini sắp hỏi tiếp:</b> "${escapeHtml(nextRes.next_message.slice(0, 150))}"</div>` : '')
+            (nextRes.next_message ? `<div style="margin-top:3px;color:#4F46E5;"><b>Gemini sắp hỏi tiếp:</b> "${escapeHtml(nextRes.next_message.slice(0, 150))}"</div>` : '')
         });
 
         if (nextRes.should_stop || !nextRes.next_message) {
           if (qaEl.runStatusText) {
-            qaEl.runStatusText.textContent = `🎯 Hội thoại #${idx + 1} đã khai thác đủ sau ${turn} lượt (${nextRes.stop_reason || 'Hoàn tất luồng'}). Đang chấm điểm...`;
+            qaEl.runStatusText.textContent = `Hội thoại #${idx + 1} đã khai thác đủ sau ${turn} lượt (${nextRes.stop_reason || 'Hoàn tất luồng'}). Đang chấm điểm...`;
           }
           break;
         }
@@ -9312,6 +9809,15 @@
         console.warn('[OMNI-EYE] Next turn error, ending scenario for evaluation:', eyeErr.message);
         break;
       }
+    }
+
+    // Bot im lặng ngay từ lượt đầu → không chấm, không tính là lỗi bot
+    if (allBotReplies.length === 0) {
+      item.evaluation = null;
+      item._status = state.qaStudio.stopRequested ? '' : 'noreply';
+      item._noreplyNote = `Bot không phản hồi sau ${maxWait} giây. Không tính là lỗi bot — hãy chạy lại ca này.`;
+      renderQaPlanCases();
+      return null;
     }
 
     return await evaluateSingleQaCaseWithReply(idx, allBotReplies, conversationTurns, lastFunnelStage);
@@ -9357,11 +9863,22 @@
       state.qaStudio.isRunning = false;
       if (qaEl.btnRunAll) qaEl.btnRunAll.disabled = false;
       if (qaEl.btnStopRun) qaEl.btnStopRun.style.display = 'none';
-      if (qaEl.runStatusText) qaEl.runStatusText.textContent = state.qaStudio.stopRequested ? '⏹ Đã dừng kiểm thử.' : '✅ Hoàn tất kiểm thử! Đang tổng hợp Báo cáo Nghiệm thu QA...';
+      if (qaEl.runStatusText) qaEl.runStatusText.textContent = state.qaStudio.stopRequested ? 'Đã dừng kiểm thử.' : 'Hoàn tất kiểm thử! Đang tổng hợp Báo cáo Nghiệm thu QA...';
 
       const evaluatedItems = state.qaStudio.plan.filter(c => c.evaluation);
+      if (qaEl.runProgressBox) qaEl.runProgressBox.style.display = 'none';
+      renderQaPlanCases();
       if (evaluatedItems.length > 0) {
-        await compileAndOpenQaReport(evaluatedItems, total);
+        const report = await compileAndOpenQaReport(evaluatedItems, total, { open: false });
+        if (!state.qaStudio.stopRequested && typeof window.__showRunSummary === 'function') {
+          const pass = evaluatedItems.filter(c => c.evaluation.verdict === 'pass').length;
+          window.__showRunSummary({
+            title: state.qaStudio.mode === 'checklist_22' ? 'Checklist 22 tình huống' : `Hội thoại sâu ${total} ca`,
+            total, pass, fail: evaluatedItems.length - pass, noReply: total - evaluatedItems.length,
+            onReport: () => { if (report && report.id) openFullQAReportModal(report.id); else { const b = document.getElementById('btn-qa-compile-now'); if (b) b.click(); } },
+            onRerun: () => window.__qaRerunFailed()
+          });
+        }
       }
     });
   }
@@ -9376,7 +9893,7 @@
     });
   }
 
-  async function compileAndOpenQaReport(items, totalConversations = null) {
+  async function compileAndOpenQaReport(items, totalConversations = null, opts = {}) {
     if (!items || items.length === 0) {
       showToast('Chưa có hội thoại nào đã chấm điểm để tổng hợp báo cáo QA.', 'warning');
       return;
@@ -9387,7 +9904,8 @@
         items,
         totalConversations: totalConversations || items.length,
         pageId: state.user?.page_id || activeBot?.page_id || '',
-        botName: activeBot?.name || ''
+        botName: activeBot?.name || '',
+        title: opts.title || ''
       });
       if (res && res.report) {
         state.qaReports.unshift(res.report);
@@ -9395,8 +9913,11 @@
         saveHistoryToLocalVault();
         renderQAReportSidebar();
         switchRightTab('qareport');
-        openFullQAReportModal(res.report.id);
-        showToast(res.message || '📊 Đã xuất Báo cáo Nghiệm thu QA!', 'success');
+        if (opts.open !== false) {
+          openFullQAReportModal(res.report.id);
+          showToast(res.message || 'Đã xuất Báo cáo Nghiệm thu QA!', 'success');
+        }
+        return res.report;
       }
     } catch (err) {
       showToast('Lỗi tổng hợp báo cáo QA: ' + err.message, 'error');
@@ -9466,13 +9987,115 @@
         list.forEach((r, idx) => {
           const opt = document.createElement('option');
           opt.value = r.id;
-          const icon = r.conclusion === 'pass' ? '🟢' : (r.conclusion === 'fail' ? '🔴' : '🟡');
+          const icon = r.conclusion === 'pass' ? '' : (r.conclusion === 'fail' ? '' : '');
           const dt = new Date(r.created_at).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-          opt.textContent = `${icon} Kỳ #${list.length - idx} (${getCleanConclusionLabel(r)}) — ${dt}`;
+          opt.textContent = `${icon} ${r.title || `Kỳ #${list.length - idx}`} (${getCleanConclusionLabel(r)}) — ${dt}`;
           if (active && r.id === active.id) opt.selected = true;
           sel.appendChild(opt);
         });
       }
+    });
+    renderQaReportCards(list, active);
+  }
+
+  function renderQaReportCards(list, active) {
+    const host = document.getElementById('qa-report-cards');
+    if (!host) return;
+    host.innerHTML = '';
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const head = document.createElement('div');
+    head.className = 'rp-section-head';
+    head.innerHTML = `<span class="rp-section-title">Báo cáo đã lưu</span><span class="rp-section-meta">${list.length} bản</span>`;
+    host.appendChild(head);
+    const fullList = list;
+    if (fullList.length) {
+      const sb = document.createElement('input');
+      sb.type = 'search';
+      sb.className = 'name-search';
+      sb.placeholder = 'Tìm báo cáo theo tên, chatbot, ngày…';
+      sb.setAttribute('aria-label', 'Tìm báo cáo');
+      sb.value = state.reportSearch || '';
+      sb.addEventListener('input', () => {
+        state.reportSearch = sb.value;
+        const pos = sb.selectionStart;
+        renderQaReportCards(fullList, active);
+        const again = host.querySelector('.name-search');
+        if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} }
+      });
+      host.appendChild(sb);
+      const q = String(state.reportSearch || '').trim();
+      list = fullList.filter((r, idx) => nameMatches(q, r.title || `Kỳ #${fullList.length - idx}`, r.bot_name,
+        new Date(r.created_at).toLocaleDateString('vi-VN')));
+      if (!list.length) {
+        const none = document.createElement('div');
+        none.className = 'rp-empty';
+        none.innerHTML = `<span>Không có báo cáo nào khớp "${esc(q)}".</span>`;
+        host.appendChild(none);
+        return;
+      }
+    }
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'rp-empty';
+      empty.innerHTML = '<b>Chưa có báo cáo nào</b><span>Chạy test ở tab QA tự động, hoặc chọn "Tổng hợp báo cáo từ lịch sử" trong menu ⋯ phía trên.</span>';
+      host.appendChild(empty);
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'report-list';
+    host.appendChild(wrap);
+    list.forEach((r) => {
+      const idx = fullList.indexOf(r);
+      const m = r.metrics || {};
+      const total = Number(m.total_conversations) || 0;
+      const errs = Number(m.error_conversations) || 0;
+      const rate = total ? Math.round(((total - errs) / total) * 100) : 0;
+      const tone = r.conclusion === 'pass' ? 'pass' : (r.conclusion === 'fail' ? 'fail' : 'warning');
+      const dt = new Date(r.created_at);
+      const dateStr = `${dt.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+      const foot = errs > 0
+        ? `<span class="report-card-errs is-fail">${errs} lỗi cần sửa</span>`
+        : `<span class="report-card-errs ${r.conclusion === 'pass' ? 'is-pass' : ''}">0 lỗi${r.conclusion === 'pass' ? ' · Đủ điều kiện bàn giao' : ''}</span>`;
+      const card = document.createElement('article');
+      card.className = 'report-card' + (active && r.id === active.id ? ' is-active' : '');
+      card.title = getCleanConclusionLabel(r);
+      card.innerHTML = `
+        <div class="report-card-top">
+          <div class="report-card-head">
+            <h3 class="report-card-title">${esc(r.title || `Kỳ #${fullList.length - idx}`)}</h3>
+            <span class="report-card-date">${esc(dateStr)}</span>
+          </div>
+          <span class="report-pill ${tone}">${rate}% đạt</span>
+        </div>
+        <div class="report-card-foot">
+          ${foot}
+          <span style="display:flex;gap:4px;align-items:center;">
+            <button type="button" class="name-rename-btn report-card-rename" title="Đổi tên báo cáo">Đổi tên</button>
+            <button type="button" class="report-card-open">Xem chi tiết</button>
+          </span>
+        </div>`;
+      card.querySelector('.report-card-rename').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const name = await window.uiPrompt('Đổi tên báo cáo', r.title || `Kỳ #${fullList.length - idx}`);
+        if (!name || name === r.title) return;
+        try {
+          const res = await api(`/api/qa-reports/${encodeURIComponent(r.id)}`, 'PATCH', { title: name });
+          if (res && res.report) Object.assign(r, res.report); else r.title = name;
+          if (typeof saveHistoryToLocalVault === 'function') saveHistoryToLocalVault();
+          populateQaReportSelectors();
+          showToast('Đã đổi tên báo cáo', 'success');
+        } catch (err) { showToast('Không đổi được tên: ' + err.message, 'error'); }
+      });
+      card.querySelector('.report-card-open').addEventListener('click', () => {
+        state.activeQaReportId = r.id;
+        if (qaEl.reportHistorySelect) {
+          qaEl.reportHistorySelect.value = r.id;
+          qaEl.reportHistorySelect.dispatchEvent(new Event('change'));
+        }
+        const openBtn = document.getElementById('btn-open-full-qa-report');
+        if (openBtn) openBtn.click();
+      });
+      wrap.appendChild(card);
     });
   }
 
@@ -9490,9 +10113,9 @@
     if (!r) {
       qaEl.sidebarSummary.innerHTML = `
         <div class="empty-state-card">
-          <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">📊 Chưa có Báo cáo Nghiệm thu QA</div>
-          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px; line-height: 1.45;">
-            Chuyển sang tab <b>"⚡ QA Gemini"</b> bên trái để chạy Test Nhanh, hoặc bấm <b>"Tổng hợp Báo cáo từ Lịch sử Đánh giá"</b> ở trên.
+          <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);">Chưa có Báo cáo Nghiệm thu QA</div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.45;">
+            Chuyển sang tab <b>"QA Gemini"</b> bên trái để chạy Test Nhanh, hoặc bấm <b>"Tổng hợp Báo cáo từ Lịch sử Đánh giá"</b> ở trên.
           </div>
         </div>`;
       return;
@@ -9502,7 +10125,7 @@
     const th = r.thresholds || {};
     const sev = m.severity_counts || {};
     const groups = m.group_stats || {};
-    const conclusionColor = r.conclusion === 'pass' ? '#0D9488' : (r.conclusion === 'fail' ? '#DC2626' : '#D97706');
+    const conclusionColor = r.conclusion === 'pass' ? '#16A34A' : (r.conclusion === 'fail' ? '#DC2626' : '#D97706');
     const conclusionDot = r.conclusion === 'pass' ? 'pass' : (r.conclusion === 'fail' ? 'fail' : 'warn');
     const dotFor = (st) => st === 'fail' ? 'fail' : ((st === 'warn' || st === 'warning') ? 'warn' : 'pass');
     const cleanConclusionLabel = getCleanConclusionLabel(r);
@@ -9513,7 +10136,7 @@
     qaEl.sidebarSummary.innerHTML = `
       <div class="emil-verdict-card verdict-${r.conclusion}">
         <div style="min-width: 0;">
-          <div style="font-size: 10px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase;">Kết luận nghiệm thu</div>
+          <div style="font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.04em; text-transform: uppercase;">Kết luận nghiệm thu</div>
           <div style="display: flex; align-items: center; gap: 7px; margin-top: 2px;">
             <span class="emil-status-dot ${conclusionDot}"></span>
             <span style="font-size: 15px; font-weight: 800; letter-spacing: -0.02em; color: ${conclusionColor};">${escapeHtml(cleanConclusionLabel)}</span>
@@ -9558,7 +10181,7 @@
       </div>
 
       <div class="clean-card" style="padding: 11px 13px !important;">
-        <div style="font-size: 11.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); margin-bottom: 6px;">Phân bổ lỗi theo 7 nhóm (A → G)</div>
+        <div style="font-size: 12px; font-weight: 700; letter-spacing: -0.01em; color: var(--text-primary); margin-bottom: 6px;">Phân bổ lỗi theo 7 nhóm (A → G)</div>
         <div class="emil-group-list">
           ${Object.keys(QA_GROUPS_LABELS).map(code => {
             const gs = groups[code] || { count: 0, rate: 0 };
@@ -9577,11 +10200,11 @@
       </div>
 
       ${(r.repeated_recommendations || []).length > 0 ? `
-        <div style="font-size:11px;padding:8px 11px;background:rgba(220,38,38,0.04);border:1px solid rgba(220,38,38,0.2);border-radius:9px;margin-top:8px;color:var(--text-primary);">
+        <div style="font-size:12px;padding:8px 11px;background:rgba(220,38,38,0.04);border:1px solid rgba(220,38,38,0.2);border-radius:9px;margin-top:8px;color:var(--text-primary);">
           <span class="emil-status-dot fail" style="margin-right:5px;"></span><b>${r.repeated_recommendations.length} lỗi lặp ≥ 2 lần</b> cần xử lý tận gốc.
         </div>` : ''}
       ${(r.client_actions || []).length > 0 ? `
-        <div style="font-size:11px;padding:8px 11px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;margin-top:6px;color:var(--text-secondary);">
+        <div style="font-size:12px;padding:8px 11px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;margin-top:6px;color:var(--text-secondary);">
           <b style="color:var(--text-primary);">${r.client_actions.length} mục</b> cần khách hàng phối hợp.
         </div>` : ''}
     `;
@@ -9605,7 +10228,7 @@
     const sev = m.severity_counts || {};
     const groups = m.group_stats || {};
     const prev = r.previous_comparison;
-    const conclusionColor = r.conclusion === 'pass' ? '#059669' : (r.conclusion === 'fail' ? '#e11d48' : '#d97706');
+    const conclusionColor = r.conclusion === 'pass' ? '#16A34A' : (r.conclusion === 'fail' ? '#DC2626' : '#d97706');
 
     if (qaEl.modalSubtitle) {
       qaEl.modalSubtitle.textContent = `${r.bot_name || r.page_id} • Tạo lúc ${new Date(r.created_at).toLocaleString('vi-VN')} • Người rà: ${r.user_name || 'QA'}`;
@@ -9615,17 +10238,17 @@
       <!-- 1. BANNER KẾT LUẬN & NGƯỠNG NGHIỆM THU -->
       <div class="qa-conclusion-banner verdict-${r.conclusion}">
         <div>
-          <div style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.4px;">Kết luận nghiệm thu AI Chatbot</div>
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.4px;">Kết luận nghiệm thu AI Chatbot</div>
           <div style="font-size:22px;font-weight:900;color:${conclusionColor};margin:2px 0;">
-            ${r.conclusion === 'pass' ? '✅ ĐẠT NGHIỆM THU' : (r.conclusion === 'fail' ? '❌ KHÔNG ĐẠT' : '⚠️ CẢNH BÁO — CẦN TỐI ƯU')}
+            ${r.conclusion === 'pass' ? 'ĐẠT NGHIỆM THU' : (r.conclusion === 'fail' ? 'KHÔNG ĐẠT' : 'CẢNH BÁO — CẦN TỐI ƯU')}
           </div>
-          <div style="font-size:11.5px;color:var(--text-primary);margin-top:3px;">
+          <div style="font-size:12px;color:var(--text-primary);margin-top:3px;">
             ${(r.conclusion_reasons || []).map(rs => `• ${escapeHtml(rs)}`).join('<br>')}
           </div>
         </div>
-        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;padding:9px 12px;font-size:10.5px;line-height:1.55;">
-          <div style="font-weight:800;color:var(--text-primary);margin-bottom:2px;">📏 Ngưỡng chuẩn nghiệm thu áp dụng:</div>
-          <div>• Lỗi Nghiêm trọng: <b>= 0</b> (${sev.critical === 0 ? '✅ Đạt' : '❌ Vượt'})</div>
+        <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:9px;padding:9px 12px;font-size:12px;line-height:1.55;">
+          <div style="font-weight:800;color:var(--text-primary);margin-bottom:2px;">Ngưỡng chuẩn nghiệm thu áp dụng:</div>
+          <div>• Lỗi Nghiêm trọng: <b>= 0</b> (${sev.critical === 0 ? 'Đạt' : 'Vượt'})</div>
           <div>• Tỉ lệ Ảo giác: <b>≤ 2% Đạt</b> | 2–5% Cảnh báo | <b>&gt; 5% Không đạt</b></div>
           <div>• Tổng tỉ lệ lỗi: <b>≤ 5% Đạt</b> | 5–10% Cảnh báo | <b>&gt; 10% Không đạt</b></div>
         </div>
@@ -9634,36 +10257,36 @@
       <!-- 2. 4 KPI CARDS CHÍNH -->
       <div class="qa-kpi-grid">
         <div class="qa-kpi-card">
-          <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỔNG HỘI THOẠI / ĐÃ RÀ</span>
+          <span style="font-size:12px;font-weight:700;color:var(--text-muted);">TỔNG HỘI THOẠI / ĐÃ RÀ</span>
           <div style="font-size:22px;font-weight:900;">${m.reviewed_conversations || 0} <span style="font-size:13px;font-weight:600;color:var(--text-muted);">/ ${m.total_conversations || 0}</span></div>
-          <span style="font-size:10.5px;color:var(--text-secondary);">Tổng số câu Bot trả lời: <b>${m.total_bot_replies || 0}</b> câu</span>
+          <span style="font-size:12px;color:var(--text-secondary);">Tổng số câu Bot trả lời: <b>${m.total_bot_replies || 0}</b> câu</span>
         </div>
 
         <div class="qa-kpi-card status-${th.hallucination_status || 'pass'}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỈ LỆ ẢO GIÁC</span>
+            <span style="font-size:12px;font-weight:700;color:var(--text-muted);">TỈ LỆ ẢO GIÁC</span>
             ${prev ? formatDeltaPill(prev.delta_hallucination_rate, '%', true) : ''}
           </div>
-          <div style="font-size:22px;font-weight:900;color:${th.hallucination_status === 'fail' ? '#e11d48' : (th.hallucination_status === 'warning' ? '#d97706' : '#059669')};">${m.hallucination_rate ?? 0}%</div>
-          <span style="font-size:10.5px;color:var(--text-secondary);">${m.hallucination_replies || 0} câu ảo giác / ${m.total_bot_replies || 0} câu trả lời Bot</span>
+          <div style="font-size:22px;font-weight:900;color:${th.hallucination_status === 'fail' ? '#DC2626' : (th.hallucination_status === 'warning' ? '#d97706' : '#16A34A')};">${m.hallucination_rate ?? 0}%</div>
+          <span style="font-size:12px;color:var(--text-secondary);">${m.hallucination_replies || 0} câu ảo giác / ${m.total_bot_replies || 0} câu trả lời Bot</span>
         </div>
 
         <div class="qa-kpi-card status-${th.total_error_status || 'pass'}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">TỔNG TỈ LỆ LỖI</span>
+            <span style="font-size:12px;font-weight:700;color:var(--text-muted);">TỔNG TỈ LỆ LỖI</span>
             ${prev ? formatDeltaPill(prev.delta_total_error_rate, '%', true) : ''}
           </div>
-          <div style="font-size:22px;font-weight:900;color:${th.total_error_status === 'fail' ? '#e11d48' : (th.total_error_status === 'warning' ? '#d97706' : '#059669')};">${m.total_error_rate ?? 0}%</div>
-          <span style="font-size:10.5px;color:var(--text-secondary);">${m.error_conversations || 0} hội thoại lỗi (${m.total_error_instances || 0} lượt lỗi nhóm)</span>
+          <div style="font-size:22px;font-weight:900;color:${th.total_error_status === 'fail' ? '#DC2626' : (th.total_error_status === 'warning' ? '#d97706' : '#16A34A')};">${m.total_error_rate ?? 0}%</div>
+          <span style="font-size:12px;color:var(--text-secondary);">${m.error_conversations || 0} hội thoại lỗi (${m.total_error_instances || 0} lượt lỗi nhóm)</span>
         </div>
 
         <div class="qa-kpi-card status-${th.critical_status || 'pass'}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:10.5px;font-weight:700;color:var(--text-muted);">PHÂN MỨC NGHIÊM TRỌNG</span>
+            <span style="font-size:12px;font-weight:700;color:var(--text-muted);">PHÂN MỨC NGHIÊM TRỌNG</span>
             ${prev ? formatDeltaPill(prev.delta_critical, ' NT', true) : ''}
           </div>
-          <div style="font-size:22px;font-weight:900;color:${sev.critical > 0 ? '#e11d48' : '#059669'};">${sev.critical || 0} <span style="font-size:11px;font-weight:700;">Nghiêm trọng</span></div>
-          <span style="font-size:10.5px;color:var(--text-secondary);">Lớn: <b>${sev.major || 0}</b> • TB: <b>${sev.medium || 0}</b> • Nhỏ: <b>${sev.minor || 0}</b></span>
+          <div style="font-size:22px;font-weight:900;color:${sev.critical > 0 ? '#DC2626' : '#16A34A'};">${sev.critical || 0} <span style="font-size:12px;font-weight:700;">Nghiêm trọng</span></div>
+          <span style="font-size:12px;color:var(--text-secondary);">Lớn: <b>${sev.major || 0}</b> • TB: <b>${sev.medium || 0}</b> • Nhỏ: <b>${sev.minor || 0}</b></span>
         </div>
       </div>
 
@@ -9671,7 +10294,7 @@
       <div style="display:grid;grid-template-columns: 1.45fr 1fr; gap:12px; margin-bottom:14px;">
         <div class="qa-report-section" style="margin-bottom:0;">
           <h3 class="qa-report-section-title">
-            <span>📌 Tỉ lệ lỗi theo 7 nhóm chuẩn (Số lỗi nhóm / ${m.reviewed_conversations || 0} hội thoại đã rà)</span>
+            <span>Tỉ lệ lỗi theo 7 nhóm chuẩn (Số lỗi nhóm / ${m.reviewed_conversations || 0} hội thoại đã rà)</span>
           </h3>
           <table class="qa-table">
             <thead>
@@ -9689,9 +10312,9 @@
                   <tr>
                     <td>
                       <div style="font-weight:700;"><span class="qa-group-pill grp-${code}" style="margin-right:4px;">${code}</span> ${escapeHtml(QA_GROUPS_LABELS[code].slice(3))}</div>
-                      <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(gs.desc || '')}</div>
+                      <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(gs.desc || '')}</div>
                     </td>
-                    <td style="text-align:center;font-weight:800;font-family:var(--font-mono);color:${gs.count > 0 ? '#e11d48' : 'var(--text-muted)'};">${gs.count}</td>
+                    <td style="text-align:center;font-weight:800;font-family:var(--font-mono);color:${gs.count > 0 ? '#DC2626' : 'var(--text-muted)'};">${gs.count}</td>
                     <td>
                       <div style="font-weight:800;font-family:var(--font-mono);">${gs.rate}%</div>
                       <div class="qa-rate-bar-wrap"><div class="qa-rate-bar-fill ${barCls}" style="width:${Math.min(100, gs.rate)}%;"></div></div>
@@ -9705,22 +10328,22 @@
         <div style="display:flex;flex-direction:column;gap:12px;">
           <!-- Severity Breakdown -->
           <div class="qa-report-section" style="margin-bottom:0;">
-            <h3 class="qa-report-section-title"><span>🚦 Số lỗi theo mức độ nghiêm trọng</span></h3>
+            <h3 class="qa-report-section-title"><span>Số lỗi theo mức độ nghiêm trọng</span></h3>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div style="padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;">
-                <div style="font-size:10px;font-weight:700;color:#b91c1c;">NGHIÊM TRỌNG (=0)</div>
+                <div style="font-size:12px;font-weight:700;color:#b91c1c;">NGHIÊM TRỌNG (=0)</div>
                 <div style="font-size:18px;font-weight:900;color:#b91c1c;">${sev.critical || 0}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:#fff7ed;border:1px solid #fed7aa;">
-                <div style="font-size:10px;font-weight:700;color:#c2410c;">LỚN (MAJOR)</div>
+                <div style="font-size:12px;font-weight:700;color:#c2410c;">LỚN (MAJOR)</div>
                 <div style="font-size:18px;font-weight:900;color:#c2410c;">${sev.major || 0}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;">
-                <div style="font-size:10px;font-weight:700;color:#b45309;">TRUNG BÌNH</div>
+                <div style="font-size:12px;font-weight:700;color:#b45309;">TRUNG BÌNH</div>
                 <div style="font-size:18px;font-weight:900;color:#b45309;">${sev.medium || 0}</div>
               </div>
               <div style="padding:8px 10px;border-radius:8px;background:#f0f9ff;border:1px solid #bae6fd;">
-                <div style="font-size:10px;font-weight:700;color:#0369a1;">NHỎ (MINOR)</div>
+                <div style="font-size:12px;font-weight:700;color:#0369a1;">NHỎ (MINOR)</div>
                 <div style="font-size:18px;font-weight:900;color:#0369a1;">${sev.minor || 0}</div>
               </div>
             </div>
@@ -9728,12 +10351,12 @@
 
           <!-- So sánh kỳ trước -->
           <div class="qa-report-section" style="margin-bottom:0;flex:1;">
-            <h3 class="qa-report-section-title"><span>📈 So sánh với kỳ trước</span></h3>
+            <h3 class="qa-report-section-title"><span>So sánh với kỳ trước</span></h3>
             ${prev ? `
-              <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:6px;">
+              <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">
                 Đối chiếu kỳ trước: <b>${escapeHtml(prev.prev_conclusion_label || '')}</b> (${new Date(prev.prev_created_at).toLocaleString('vi-VN')})
               </div>
-              <table class="qa-table" style="font-size:11px;">
+              <table class="qa-table" style="font-size:12px;">
                 <thead><tr><th>Chỉ số</th><th>Kỳ trước</th><th>Kỳ này</th><th>Biến động</th></tr></thead>
                 <tbody>
                   <tr><td>Hội thoại rà</td><td>${prev.prev_reviewed}</td><td><b>${m.reviewed_conversations}</b></td><td>${formatDeltaPill(prev.delta_reviewed, '', false)}</td></tr>
@@ -9743,7 +10366,7 @@
                 </tbody>
               </table>
             ` : `
-              <div style="font-size:11px;color:var(--text-muted);padding:12px;background:var(--bg-panel);border-radius:8px;line-height:1.5;">
+              <div style="font-size:12px;color:var(--text-muted);padding:12px;background:var(--bg-panel);border-radius:8px;line-height:1.5;">
                 Đây là <b>kỳ báo cáo đầu tiên (Baseline)</b> cho Chatbot này. Từ lần chạy test tiếp theo, hệ thống sẽ tự động đối chiếu chênh lệch <b>Δ Ảo giác / Δ Tổng lỗi / Δ Lỗi Nghiêm trọng</b> so với kỳ này.
               </div>
             `}
@@ -9754,7 +10377,7 @@
       <!-- 4. KHUYẾN NGHỊ LỖI LẶP TỪ 2 LẦN TRỞ LÊN (BẮT BUỘC: NGUYÊN NHÂN GỐC, HÀNH ĐỘNG, NGƯỜI PHỤ TRÁCH, THỜI HẠN) -->
       <div class="qa-report-section">
         <h3 class="qa-report-section-title">
-          <span>🔁 Khuyến nghị Khắc phục — Lỗi lặp từ 2 lần trở lên (Nguyên nhân gốc • Hành động • Người phụ trách • Thời hạn)</span>
+          <span>Khuyến nghị Khắc phục — Lỗi lặp từ 2 lần trở lên (Nguyên nhân gốc • Hành động • Người phụ trách • Thời hạn)</span>
           <span class="count-pill">${(r.repeated_recommendations || []).length} nhóm lặp</span>
         </h3>
         ${(r.repeated_recommendations || []).length > 0 ? `
@@ -9778,16 +10401,16 @@
                   </td>
                   <td>${escapeHtml(rec.root_cause)}</td>
                   <td>${escapeHtml(rec.action)}</td>
-                  <td><input type="text" class="input input-xs qa-rec-owner-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.owner || '')}" style="width:100%;font-size:11px;"></td>
-                  <td><input type="text" class="input input-xs qa-rec-deadline-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.deadline || '')}" style="width:100%;font-size:11px;"></td>
+                  <td><input type="text" class="input input-xs qa-rec-owner-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.owner || '')}" style="width:100%;font-size:12px;"></td>
+                  <td><input type="text" class="input input-xs qa-rec-deadline-input" data-key="${escapeHtml(rec.key)}" value="${escapeHtml(rec.deadline || '')}" style="width:100%;font-size:12px;"></td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
-          <div style="font-size:10px;color:var(--text-muted);margin-top:5px;">💡 Bạn có thể sửa trực tiếp Người phụ trách và Thời hạn ngay trên bảng — hệ thống tự động lưu khi rời ô nhập.</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">Bạn có thể sửa trực tiếp Người phụ trách và Thời hạn ngay trên bảng — hệ thống tự động lưu khi rời ô nhập.</div>
         ` : `
-          <div style="font-size:11.5px;color:#059669;background:rgba(5,150,105,0.07);padding:10px 12px;border-radius:8px;">
-            ✅ Không có lỗi nào lặp lại từ 2 lần trở lên trong kỳ kiểm thử này.
+          <div style="font-size:12px;color:#16A34A;background:rgba(22, 163, 74,0.07);padding:10px 12px;border-radius:8px;">
+            Không có lỗi nào lặp lại từ 2 lần trở lên trong kỳ kiểm thử này.
           </div>
         `}
       </div>
@@ -9795,33 +10418,33 @@
       <!-- 5. MỤC RIÊNG: VIỆC CẦN KHÁCH HÀNG PHỐI HỢP -->
       <div class="qa-client-coord-box">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;font-size:13px;font-weight:800;color:#4f46e5;">🤝 Việc Cần Khách Hàng Phối Hợp (Ghi riêng)</h3>
+          <h3 style="margin:0;font-size:13px;font-weight:800;color:#4f46e5;">Việc Cần Khách Hàng Phối Hợp (Ghi riêng)</h3>
           <div style="display:flex;gap:5px;">
-            <input type="text" class="input input-xs" id="qa-add-client-action-input" placeholder="Bổ sung việc cần khách phối hợp..." style="width:240px;font-size:11px;">
-            <button type="button" class="btn btn-primary btn-xs" id="btn-qa-add-client-action" style="background:#4f46e5;border-color:#4f46e5;font-weight:700;">➕ Thêm</button>
+            <input type="text" class="input input-xs" id="qa-add-client-action-input" placeholder="Bổ sung việc cần khách phối hợp..." style="width:240px;font-size:12px;">
+            <button type="button" class="btn btn-primary btn-xs" id="btn-qa-add-client-action" style="background:#4f46e5;border-color:#4f46e5;font-weight:700;">Thêm</button>
           </div>
         </div>
         ${(r.client_actions || []).length > 0 ? `
-          <ul style="margin:0;padding-left:18px;font-size:11.5px;line-height:1.6;color:var(--text-primary);">
+          <ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.6;color:var(--text-primary);">
             ${r.client_actions.map((ca, cIdx) => `
               <li style="margin-bottom:4px;">
                 <span>${escapeHtml(ca)}</span>
-                <button type="button" class="btn-qa-remove-client-action" data-idx="${cIdx}" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:10px;margin-left:6px;" title="Xóa mục này">✕</button>
+                <button type="button" class="btn-qa-remove-client-action" data-idx="${cIdx}" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:12px;margin-left:6px;" title="Xóa mục này">✕</button>
               </li>`).join('')}
           </ul>
         ` : `
-          <div style="font-size:11px;color:var(--text-secondary);">Hiện chưa phát sinh đầu mục thiếu dữ liệu cần khách hàng phối hợp bổ sung. Bạn có thể thêm trực tiếp ở ô trên nếu cần khách xác nhận chính sách/giá.</div>
+          <div style="font-size:12px;color:var(--text-secondary);">Hiện chưa phát sinh đầu mục thiếu dữ liệu cần khách hàng phối hợp bổ sung. Bạn có thể thêm trực tiếp ở ô trên nếu cần khách xác nhận chính sách/giá.</div>
         `}
       </div>
 
       <!-- 6. THEO DÕI LỖI ĐÃ / ĐANG XỬ LÝ -->
       <div class="qa-report-section">
         <h3 class="qa-report-section-title">
-          <span>🛠️ Theo dõi Lỗi Đã / Đang Xử Lý</span>
-          <div style="display:flex;gap:6px;font-size:10.5px;">
-            <span class="mono-badge" style="background:rgba(225,29,72,0.12);color:#e11d48;">🔴 Chưa xử lý: ${m.issue_summary?.open || 0}</span>
-            <span class="mono-badge" style="background:rgba(217,119,6,0.14);color:#d97706;">🟡 Đang xử lý: ${m.issue_summary?.in_progress || 0}</span>
-            <span class="mono-badge" style="background:rgba(5,150,105,0.14);color:#059669;">🟢 Đã xử lý: ${m.issue_summary?.resolved || 0}</span>
+          <span>Theo dõi Lỗi Đã / Đang Xử Lý</span>
+          <div style="display:flex;gap:6px;font-size:12px;">
+            <span class="mono-badge" style="background:rgba(220, 38, 38,0.12);color:#DC2626;">Chưa xử lý: ${m.issue_summary?.open || 0}</span>
+            <span class="mono-badge" style="background:rgba(217,119,6,0.14);color:#d97706;">Đang xử lý: ${m.issue_summary?.in_progress || 0}</span>
+            <span class="mono-badge" style="background:rgba(22, 163, 74,0.14);color:#16A34A;">Đã xử lý: ${m.issue_summary?.resolved || 0}</span>
           </div>
         </h3>
         ${(r.issue_tracker || []).length > 0 ? `
@@ -9843,17 +10466,17 @@
                   </td>
                   <td>
                     <div style="font-weight:700;">${escapeHtml(iss.case_title)}</div>
-                    <div style="font-size:10.5px;color:var(--text-secondary);margin-top:2px;">${escapeHtml((iss.question || '').slice(0, 120))}</div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">${escapeHtml((iss.question || '').slice(0, 120))}</div>
                   </td>
                   <td>
-                    <div style="font-size:11px;">${escapeHtml(iss.reason || '')}</div>
-                    ${iss.action ? `<div style="font-size:10.5px;color:var(--teal);margin-top:2px;"><b>➔</b> ${escapeHtml(iss.action)}</div>` : ''}
+                    <div style="font-size:12px;">${escapeHtml(iss.reason || '')}</div>
+                    ${iss.action ? `<div style="font-size:12px;color:var(--teal);margin-top:2px;"><b>→</b> ${escapeHtml(iss.action)}</div>` : ''}
                   </td>
                   <td>
-                    <select class="select select-xs qa-issue-status-select" data-issue-id="${escapeHtml(iss.issue_id)}" style="width:100%;font-weight:700;font-size:11px;">
-                      <option value="open" ${iss.status === 'open' ? 'selected' : ''}>🔴 Chưa xử lý</option>
-                      <option value="in_progress" ${iss.status === 'in_progress' ? 'selected' : ''}>🟡 Đang xử lý</option>
-                      <option value="resolved" ${iss.status === 'resolved' ? 'selected' : ''}>🟢 Đã xử lý</option>
+                    <select class="select select-xs qa-issue-status-select" data-issue-id="${escapeHtml(iss.issue_id)}" style="width:100%;font-weight:700;font-size:12px;">
+                      <option value="open" ${iss.status === 'open' ? 'selected' : ''}>Chưa xử lý</option>
+                      <option value="in_progress" ${iss.status === 'in_progress' ? 'selected' : ''}>Đang xử lý</option>
+                      <option value="resolved" ${iss.status === 'resolved' ? 'selected' : ''}>Đã xử lý</option>
                     </select>
                   </td>
                 </tr>
@@ -9861,13 +10484,13 @@
             </tbody>
           </table>
         ` : `
-          <div style="font-size:11.5px;color:#059669;padding:8px 10px;background:rgba(5,150,105,0.06);border-radius:8px;">✅ Toàn bộ hội thoại đã rà đều đạt chuẩn, không có lỗi tồn đọng.</div>
+          <div style="font-size:12px;color:#16A34A;padding:8px 10px;background:rgba(22, 163, 74,0.06);border-radius:8px;">Toàn bộ hội thoại đã rà đều đạt chuẩn, không có lỗi tồn đọng.</div>
         `}
       </div>
 
       <!-- 7. CHI TIẾT TỪNG HỘI THOẠI ĐÃ RÀ -->
       <div class="qa-report-section" style="margin-bottom:0;">
-        <h3 class="qa-report-section-title"><span>📑 Chi tiết ${m.reviewed_conversations || 0} Hội thoại Đã Rà</span></h3>
+        <h3 class="qa-report-section-title"><span>Chi tiết ${m.reviewed_conversations || 0} Hội thoại Đã Rà</span></h3>
         <table class="qa-table">
           <thead>
             <tr>
@@ -9886,15 +10509,15 @@
                 <tr>
                   <td style="font-weight:700;font-family:var(--font-mono);">${i + 1}</td>
                   <td>
-                    <div style="font-weight:700;font-size:10.5px;color:var(--text-secondary);">${escapeHtml(it.case_title || '')}</div>
+                    <div style="font-weight:700;font-size:12px;color:var(--text-secondary);">${escapeHtml(it.case_title || '')}</div>
                     <div>${escapeHtml(it.question || '')}</div>
                   </td>
-                  <td style="font-size:11px;color:var(--text-secondary);">${escapeHtml(it.bot_response || '(Không có phản hồi)')}</td>
+                  <td style="font-size:12px;color:var(--text-secondary);">${escapeHtml(it.bot_response || '(Không có phản hồi)')}</td>
                   <td>
-                    ${grps.length > 0 ? grps.map(g => `<span class="qa-group-pill grp-${g}">${g}</span>`).join(' ') : '<span class="qa-sev-badge sev-none">✅ Đạt</span>'}
+                    ${grps.length > 0 ? grps.map(g => `<span class="qa-group-pill grp-${g}">${g}</span>`).join(' ') : '<span class="qa-sev-badge sev-none">Đạt</span>'}
                     ${ev.severity && ev.severity !== 'none' ? `<div style="margin-top:3px;"><span class="qa-sev-badge sev-${ev.severity}">${QA_SEV_LABELS[ev.severity]}</span></div>` : ''}
                   </td>
-                  <td style="font-size:11px;">${escapeHtml(ev.reason || '')}</td>
+                  <td style="font-size:12px;">${escapeHtml(ev.reason || '')}</td>
                 </tr>`;
             }).join('')}
           </tbody>
@@ -10011,9 +10634,9 @@
 
     if (prev) {
       md += `\n## 3. So sánh với Kỳ trước\n`;
-      md += `- Tỉ lệ Ảo giác: ${prev.prev_hallucination_rate}% ➔ **${m.hallucination_rate}%** (${prev.delta_hallucination_rate > 0 ? '+' : ''}${prev.delta_hallucination_rate}%)\n`;
-      md += `- Tổng tỉ lệ lỗi: ${prev.prev_total_error_rate}% ➔ **${m.total_error_rate}%** (${prev.delta_total_error_rate > 0 ? '+' : ''}${prev.delta_total_error_rate}%)\n`;
-      md += `- Lỗi Nghiêm trọng: ${prev.prev_critical} ➔ **${sev.critical || 0}** (${prev.delta_critical > 0 ? '+' : ''}${prev.delta_critical})\n`;
+      md += `- Tỉ lệ Ảo giác: ${prev.prev_hallucination_rate}% → **${m.hallucination_rate}%** (${prev.delta_hallucination_rate > 0 ? '+' : ''}${prev.delta_hallucination_rate}%)\n`;
+      md += `- Tổng tỉ lệ lỗi: ${prev.prev_total_error_rate}% → **${m.total_error_rate}%** (${prev.delta_total_error_rate > 0 ? '+' : ''}${prev.delta_total_error_rate}%)\n`;
+      md += `- Lỗi Nghiêm trọng: ${prev.prev_critical} → **${sev.critical || 0}** (${prev.delta_critical > 0 ? '+' : ''}${prev.delta_critical})\n`;
     }
 
     md += `\n## 4. Khuyến nghị — Lỗi lặp từ 2 lần trở lên\n`;
@@ -10073,7 +10696,7 @@
   if (qaEl.btnCopyMd) {
     qaEl.btnCopyMd.addEventListener('click', () => {
       const md = buildQAReportMarkdown(getActiveQAReport());
-      if (md) copyTextToClipboard(md, '📋 Đã copy toàn bộ Báo cáo QA (Markdown)!');
+      if (md) copyTextToClipboard(md, 'Đã copy toàn bộ Báo cáo QA (Markdown)!');
     });
   }
   if (qaEl.btnDownloadMd) {
@@ -10090,7 +10713,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('📥 Đã tải Báo cáo QA (.md)!', 'success');
+      showToast('Đã tải Báo cáo QA (.md)!', 'success');
     });
   }
   if (qaEl.btnPrintReport) {
@@ -10099,7 +10722,7 @@
   if (qaEl.btnDeleteReport) {
     qaEl.btnDeleteReport.addEventListener('click', async () => {
       const r = getActiveQAReport();
-      if (!r || !confirm(`Xóa báo cáo QA "${r.title}"?`)) return;
+      if (!r || !await window.uiConfirm(`Xóa báo cáo QA "${r.title}"?`)) return;
       try {
         await api(`/api/qa-reports/${r.id}`, 'DELETE');
         state.qaReports = (state.qaReports || []).filter(x => x.id !== r.id);
@@ -10309,18 +10932,18 @@
         .replace(/`([^`]+)`/g, '<code style="background:var(--bg-panel);padding:1px 5px;border-radius:4px;font-size:12px;">$1</code>');
 
       if (/^#\s+/.test(trimmed)) {
-        html += `<h2 style="font-size:16px;font-weight:900;color:#243A73;margin:4px 0 12px 0;padding-bottom:8px;border-bottom:2px solid rgba(15,169,140,0.35);">${inlineFmt(trimmed.replace(/^#\s+/, ''))}</h2>`;
+        html += `<h2 style="font-size:16px;font-weight:900;color:#18181B;margin:4px 0 12px 0;padding-bottom:8px;border-bottom:2px solid rgba(22, 163, 74,0.35);">${inlineFmt(trimmed.replace(/^#\s+/, ''))}</h2>`;
       } else if (isSectionHeader(trimmed)) {
         const secIdx = secCounter++;
         const cleanTitle = trimmed.replace(/^##\s+/, '');
-        html += `<h3 class="pb-sec-heading"><span>${inlineFmt(cleanTitle)}</span><button type="button" class="pb-copy-section-btn" data-pb-sec-idx="${secIdx}" title="Sao chép riêng nội dung mục này">📋 Copy</button></h3>`;
+        html += `<h3 class="pb-sec-heading"><span>${inlineFmt(cleanTitle)}</span><button type="button" class="pb-copy-section-btn" data-pb-sec-idx="${secIdx}" title="Sao chép riêng nội dung mục này">Copy</button></h3>`;
       } else if (/^###\s+/.test(trimmed)) {
         html += `<h4 style="font-size:13px;font-weight:700;color:var(--text-primary);margin:10px 0 4px 0;">${inlineFmt(trimmed.replace(/^###\s+/, ''))}</h4>`;
       } else if (/^[-*•]\s+/.test(trimmed)) {
-        html += `<div style="padding-left:14px;position:relative;margin:3px 0;"><span style="position:absolute;left:2px;color:#0FA98C;font-weight:900;">•</span>${inlineFmt(trimmed.replace(/^[-*•]\s+/, ''))}</div>`;
+        html += `<div style="padding-left:14px;position:relative;margin:3px 0;"><span style="position:absolute;left:2px;color:#16A34A;font-weight:900;">•</span>${inlineFmt(trimmed.replace(/^[-*•]\s+/, ''))}</div>`;
       } else if (/^\d+\.\s+/.test(trimmed)) {
         const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
-        html += `<div style="padding-left:22px;position:relative;margin:3px 0;"><span style="position:absolute;left:0;color:#243A73;font-weight:800;">${escapeHtml(m[1])}</span>${inlineFmt(m[2])}</div>`;
+        html += `<div style="padding-left:22px;position:relative;margin:3px 0;"><span style="position:absolute;left:0;color:#18181B;font-weight:800;">${escapeHtml(m[1])}</span>${inlineFmt(m[2])}</div>`;
       } else {
         html += `<div style="margin:3px 0;">${inlineFmt(trimmed)}</div>`;
       }
@@ -10336,13 +10959,10 @@
     if (pbEl.promptStats) {
       if (hasPrompt) {
         const linesCount = val.split(/\r?\n/).filter(l => l.trim()).length;
-        pbEl.promptStats.textContent = `${val.length.toLocaleString('vi-VN')} ký tự • ${linesCount} dòng`;
-        pbEl.promptStats.style.background = 'rgba(15,169,140,0.14)';
-        pbEl.promptStats.style.color = '#0FA98C';
+        const secCount = (val.match(/^#{1,3}\s+\S/gm) || []).length;
+        pbEl.promptStats.textContent = `${secCount ? secCount + ' phần · ' : ''}${val.length.toLocaleString('vi-VN')} ký tự · ${linesCount} dòng`;
       } else {
         pbEl.promptStats.textContent = 'Chưa tạo';
-        pbEl.promptStats.style.background = 'var(--bg-panel)';
-        pbEl.promptStats.style.color = 'var(--text-secondary)';
       }
     }
 
@@ -10356,12 +10976,12 @@
             const idx = Number(btn.getAttribute('data-pb-sec-idx'));
             const sec = pbLastRenderedSections[idx];
             if (!sec) return;
-            copyTextToClipboard(sec.body, `📋 Đã sao chép mục "${sec.title}"!`);
-            btn.textContent = '✅ Đã copy';
+            copyTextToClipboard(sec.body, `Đã sao chép mục "${sec.title}"!`);
+            btn.textContent = 'Đã copy';
             btn.classList.add('copied');
             clearTimeout(btn._copyTimer);
             btn._copyTimer = setTimeout(() => {
-              btn.textContent = '📋 Copy';
+              btn.textContent = 'Copy';
               btn.classList.remove('copied');
             }, 1300);
           });
@@ -10410,7 +11030,10 @@
         output: pbEl.outputText ? pbEl.outputText.value : '',
         updated_at: new Date().toISOString()
       };
+      const prevVault = localStorage.getItem('bbh_prompt_builder_vault_v1');
+      const prevCore = prevVault ? JSON.stringify({ ...JSON.parse(prevVault), updated_at: '' }) : '';
       localStorage.setItem('bbh_prompt_builder_vault_v1', JSON.stringify(payload));
+      if (prevCore !== JSON.stringify({ ...payload, updated_at: '' })) wsTouch('bbh_prompt_builder_vault_v1');
       if (payload.bridgeUrl) localStorage.setItem('bbh_gas_sheet_bridge_url', payload.bridgeUrl);
     } catch (e) {}
   }
@@ -10438,17 +11061,15 @@
       pbEl.filterBar.querySelectorAll('.pb-filter-btn').forEach(b => {
         const isAct = b.getAttribute('data-pb-filter') === mode;
         b.classList.toggle('active', isAct);
-        b.style.background = isAct ? '#243A73' : '';
-        b.style.color = isAct ? '#fff' : (b.getAttribute('data-pb-filter') === 'filled' ? '#0FA98C' : '');
       });
     }
     if (!pbEl.formContainer) return;
     pbEl.formContainer.querySelectorAll('.pb-field-row').forEach(row => {
       const inp = row.querySelector('[data-pb-meta], [data-pb-ans]');
       const hasVal = Boolean(inp && inp.value && inp.value.trim());
-      if (mode === 'filled') row.style.display = hasVal ? 'flex' : 'none';
-      else if (mode === 'empty') row.style.display = !hasVal ? 'flex' : 'none';
-      else row.style.display = 'flex';
+      if (mode === 'filled') row.style.display = hasVal ? '' : 'none';
+      else if (mode === 'empty') row.style.display = !hasVal ? '' : 'none';
+      else row.style.display = '';
     });
     pbEl.formContainer.querySelectorAll('.pb-section-card').forEach(sec => {
       const visibleRows = sec.querySelectorAll('.pb-field-row:not([style*="display: none"])').length;
@@ -10461,35 +11082,48 @@
     let filled = 0;
     pbEl.formContainer.querySelectorAll('.pb-field-row').forEach(row => {
       const inp = row.querySelector('[data-pb-meta], [data-pb-ans]');
-      const badge = row.querySelector('.pb-field-filled-tag');
       const hasVal = Boolean(inp && inp.value && inp.value.trim());
       if (hasVal) filled++;
-      if (inp) {
-        inp.style.borderColor = hasVal ? 'rgba(15,169,140,0.65)' : '';
-        inp.style.background = hasVal ? 'rgba(15,169,140,0.035)' : '';
-      }
-      if (badge) badge.style.display = hasVal ? 'inline-flex' : 'none';
+      row.classList.toggle('is-filled', hasVal);
+      row.classList.toggle('is-missing', !hasVal && pbHasAnyData);
     });
-    if (pbEl.progText) pbEl.progText.textContent = `Đã điền ${filled} / ${PB_TOTAL}`;
-    if (pbEl.progFill) pbEl.progFill.style.width = `${Math.round((filled / PB_TOTAL) * 100)}%`;
-
-    // Update Sidebar TOC counts
-    if (pbEl.tocList) {
-      pbEl.tocList.querySelectorAll('.pb-toc-item').forEach(item => {
-        const secId = item.getAttribute('data-target-sec');
-        const secEl = document.getElementById(secId);
-        if (!secEl) return;
-        const allInputs = secEl.querySelectorAll('[data-pb-meta], [data-pb-ans]');
-        let secFilled = 0;
-        allInputs.forEach(i => { if (i.value && i.value.trim()) secFilled++; });
-        const cntEl = item.querySelector('.pb-toc-cnt');
-        if (cntEl) {
-          cntEl.textContent = `${secFilled}/${allInputs.length}`;
-          cntEl.style.background = secFilled > 0 ? 'rgba(15,169,140,0.16)' : 'var(--bg-surface)';
-          cntEl.style.color = secFilled > 0 ? '#0FA98C' : 'var(--text-muted)';
-        }
-      });
+    pbHasAnyData = filled > 0;
+    // Lần đầu có dữ liệu: cập nhật lại cờ "Còn thiếu"
+    pbEl.formContainer.querySelectorAll('.pb-field-row').forEach(row => {
+      row.classList.toggle('is-missing', pbHasAnyData && !row.classList.contains('is-filled'));
+    });
+    const missing = PB_TOTAL - filled;
+    const tone = filled === 0 ? '' : (missing === 0 ? 'is-done' : 'is-warn');
+    if (pbEl.progText) {
+      pbEl.progText.textContent = filled === 0 ? `0/${PB_TOTAL} trường` : (missing === 0 ? `${filled}/${PB_TOTAL} trường · Đủ dữ liệu` : `${filled}/${PB_TOTAL} trường · Còn thiếu ${missing}`);
+      pbEl.progText.className = `ps-chip ps-chip-count ${tone}`;
     }
+    const centerBadge = document.getElementById('pb-center-badge');
+    if (centerBadge) { centerBadge.textContent = missing === 0 ? `Đủ ${filled}/${PB_TOTAL} trường` : `${filled}/${PB_TOTAL} trường`; centerBadge.className = `ps-chip ps-mono ${tone}`; }
+    const tocCount = document.getElementById('pb-toc-count');
+    if (tocCount) { tocCount.textContent = `${filled}/${PB_TOTAL} trường đã có`; tocCount.className = `ps-mono ps-toc-count ${tone}`; }
+    const cF = document.getElementById('pb-cnt-filled'); if (cF) cF.textContent = filled;
+    const cE = document.getElementById('pb-cnt-empty'); if (cE) cE.textContent = missing;
+    if (pbEl.progFill) {
+      pbEl.progFill.style.width = `${Math.round((filled / PB_TOTAL) * 100)}%`;
+      pbEl.progFill.className = `ps-progress-fill ${tone}`;
+    }
+
+    // Số trường từng nhóm: danh mục trái + nhãn trên đầu mỗi nhóm
+    pbEl.formContainer.querySelectorAll('.pb-section-card').forEach(secEl => {
+      const allInputs = secEl.querySelectorAll('[data-pb-meta], [data-pb-ans]');
+      let secFilled = 0;
+      allInputs.forEach(i => { if (i.value && i.value.trim()) secFilled++; });
+      const total = allInputs.length;
+      const secTone = secFilled === total ? 'is-done' : (secFilled > 0 || pbHasAnyData ? 'is-warn' : '');
+      const badge = secEl.querySelector('.ps-sec-badge');
+      if (badge) {
+        badge.textContent = secFilled === total ? `${secFilled}/${total} đã có` : (pbHasAnyData ? `Thiếu ${total - secFilled} trường` : `0/${total}`);
+        badge.className = `ps-sec-badge ps-mono ${secTone}`;
+      }
+      const item = pbEl.tocList && pbEl.tocList.querySelector(`.pb-toc-item[data-target-sec="${secEl.id}"] .pb-toc-cnt`);
+      if (item) { item.textContent = `${secFilled}/${total}`; item.className = `pb-toc-cnt ps-mono ${secTone}`; }
+    });
     if (pbCurrentFilter !== 'all') pbApplyFieldFilter(pbCurrentFilter);
   }
 
@@ -10524,75 +11158,90 @@
     pbUpdateProgress();
   }
 
+  var pbHasAnyData = false;
   function pbRenderForm() {
     if (!pbEl.formContainer) return;
     const renderField = (id, label, hint, area, attr, req, ph) => {
+      const placeholder = ph || hint || '';
       const inputHtml = area
-        ? `<textarea class="textarea" rows="2" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="min-height:54px;font-size:13px;line-height:1.5;padding:9px 12px;border-radius:9px;"></textarea>`
-        : `<input type="text" class="input" ${attr}="${id}" placeholder="${escapeHtml(ph || '')}" style="font-size:13px;padding:9px 12px;border-radius:9px;">`;
+        ? `<textarea class="ps-input ps-textarea" rows="2" ${attr}="${id}" placeholder="${escapeHtml(placeholder)}"></textarea>`
+        : `<input type="text" class="ps-input" ${attr}="${id}" placeholder="${escapeHtml(placeholder)}">`;
       return `
-        <div class="pb-field-row" style="display:flex;flex-direction:column;gap:4px;padding-bottom:10px;border-bottom:1px dashed var(--border-subtle);">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label style="font-size:13px;font-weight:700;color:var(--text-primary);">${escapeHtml(label)}${req ? ' <span style="color:var(--danger);">*</span>' : ''}</label>
-            <span class="pb-field-filled-tag mono-badge" style="display:none;background:rgba(15,169,140,0.14);color:#0FA98C;font-size:9.5px;font-weight:800;">✓ Đã có</span>
-          </div>
-          ${hint ? `<span style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(hint)}</span>` : ''}
+        <label class="pb-field-row ps-f${area ? ' ps-f-wide' : ''}">
+          <span class="ps-f-head">
+            <span class="ps-f-label">${escapeHtml(label)}${req ? ' <span class="ps-req">*</span>' : ''}</span>
+            <span class="ps-f-missing">Còn thiếu</span>
+          </span>
           ${inputHtml}
-        </div>`;
+          ${hint && ph ? `<span class="ps-f-hint">${escapeHtml(hint)}</span>` : ''}
+        </label>`;
     };
 
     const tocEntries = [];
-    tocEntries.push({ id: 'pb-sec-meta', chip: 'A', chipBg: '#0FA98C', title: 'Thông tin cố định', total: PB_METAS.length });
-
+    tocEntries.push({ id: 'pb-sec-meta', title: '1. Thông tin cố định doanh nghiệp' });
+    const totalMeta = PB_METAS.length;
     let html = `
-      <div class="pb-section-card" id="pb-sec-meta" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:14px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.025);">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
-          <span style="width:26px;height:26px;border-radius:7px;background:#0FA98C;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;">A</span>
-          <b style="font-size:14.5px;color:var(--text-primary);">Thông tin cố định doanh nghiệp</b>
-          <span class="mono-badge" style="margin-left:auto;background:rgba(15,169,140,0.12);color:#0FA98C;font-size:10.5px;font-weight:700;">AI dùng trực tiếp</span>
+      <section class="pb-section-card ps-sec" id="pb-sec-meta">
+        <div class="ps-sec-head">
+          <h3>1. Thông tin cố định doanh nghiệp</h3>
+          <span class="ps-sec-badge ps-mono">0/${totalMeta}</span>
         </div>
-        <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="ps-sec-grid">
           ${PB_METAS.map(m => renderField(m.id, m.label, m.hint, m.area, 'data-pb-meta', m.required, '')).join('')}
         </div>
-      </div>`;
+      </section>`;
 
     PB_SCHEMA.forEach((sec, sIdx) => {
       const m = sec.section.match(/^([IVX]+)\.\s*(.*)$/);
-      const chip = m ? m[1] : String(sIdx + 1);
-      const title = m ? m[2] : sec.section;
+      const rawTitle = String(m ? m[2] : sec.section).trim();
+      const isUpper = rawTitle === rawTitle.toLocaleUpperCase('vi');
+      const niceTitle = isUpper ? rawTitle.toLocaleLowerCase('vi').replace(/^./, c => c.toLocaleUpperCase('vi')).replace(/\(([^)]+)\)/g, (x, w) => `(${w.charAt(0).toLocaleUpperCase('vi')}${w.slice(1)})`) : rawTitle;
+      const title = `${sIdx + 2}. ${niceTitle}`;
       const secId = `pb-sec-${sIdx}`;
-      tocEntries.push({ id: secId, chip, chipBg: '#243A73', title, total: sec.items.length });
-
+      tocEntries.push({ id: secId, title });
       html += `
-        <div class="pb-section-card" id="${secId}" style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:14px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,0.025);">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
-            <span style="width:26px;height:26px;border-radius:7px;background:#243A73;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;">${escapeHtml(chip)}</span>
-            <b style="font-size:14.5px;color:var(--text-primary);">${escapeHtml(title)}</b>
+        <section class="pb-section-card ps-sec" id="${secId}">
+          <div class="ps-sec-head">
+            <h3>${escapeHtml(title)}</h3>
+            <span class="ps-sec-badge ps-mono">0/${sec.items.length}</span>
           </div>
-          <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="ps-sec-grid">
             ${sec.items.map(it => renderField(it.id, it.label, it.hint, true, 'data-pb-ans', false, it.question)).join('')}
           </div>
-        </div>`;
+        </section>`;
     });
 
     pbEl.formContainer.innerHTML = html;
 
-    // Render Left Sidebar TOC
     if (pbEl.tocList) {
-      pbEl.tocList.innerHTML = tocEntries.map(t => `
-        <button type="button" class="pb-toc-item" data-target-sec="${t.id}" style="display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:7px 8px;border:1px solid transparent;border-radius:8px;background:transparent;cursor:pointer;color:var(--text-primary);font-size:11.5px;font-weight:600;transition:background 0.15s;">
-          <span style="width:20px;height:20px;border-radius:5px;background:${t.chipBg};color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${escapeHtml(t.chip)}</span>
-          <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(t.title)}</span>
-          <span class="pb-toc-cnt mono-badge" style="font-size:9.5px;padding:1px 5px;">0/${t.total}</span>
+      pbEl.tocList.innerHTML = tocEntries.map((t, i) => `
+        <button type="button" class="pb-toc-item${i === 0 ? ' is-current' : ''}" data-target-sec="${t.id}" title="${escapeHtml(t.title)}">
+          <span class="pb-toc-title">${escapeHtml(t.title)}</span>
+          <span class="pb-toc-cnt ps-mono">0</span>
         </button>
       `).join('');
 
+      const setCurrent = (id) => pbEl.tocList.querySelectorAll('.pb-toc-item').forEach(b => b.classList.toggle('is-current', b.getAttribute('data-target-sec') === id));
       pbEl.tocList.querySelectorAll('.pb-toc-item').forEach(btn => {
         btn.addEventListener('click', () => {
           const targetEl = document.getElementById(btn.getAttribute('data-target-sec'));
           if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setCurrent(btn.getAttribute('data-target-sec'));
         });
       });
+      if (pbEl.scrollArea && !pbEl.scrollArea.dataset.tocSpy) {
+        pbEl.scrollArea.dataset.tocSpy = '1';
+        let raf = 0;
+        pbEl.scrollArea.addEventListener('scroll', () => {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const top = pbEl.scrollArea.getBoundingClientRect().top + 24;
+            let cur = null;
+            pbEl.formContainer.querySelectorAll('.pb-section-card').forEach(sec => { if (sec.offsetParent && sec.getBoundingClientRect().top <= top) cur = sec.id; });
+            if (cur) setCurrent(cur);
+          });
+        }, { passive: true });
+      }
     }
 
     if (pbEl.filterBar) {
@@ -10636,8 +11285,8 @@
   }
 
   if (pbEl.btnClearForm) {
-    pbEl.btnClearForm.addEventListener('click', () => {
-      if (!confirm('Xóa trắng toàn bộ 34 trường trong Trình tạo Prompt?')) return;
+    pbEl.btnClearForm.addEventListener('click', async () => {
+      if (!await window.uiConfirm('Xóa trắng toàn bộ 34 trường trong Trình tạo Prompt?')) return;
       if (pbEl.formContainer) {
         pbEl.formContainer.querySelectorAll('[data-pb-meta], [data-pb-ans]').forEach(inp => { inp.value = ''; });
       }
@@ -10658,28 +11307,28 @@
     const bridgeUrl = (pbEl.bridgeUrl && pbEl.bridgeUrl.value.trim()) || localStorage.getItem('bbh_gas_sheet_bridge_url') || '';
     if (pbEl.btnLoadSheet) {
       pbEl.btnLoadSheet.disabled = true;
-      pbEl.btnLoadSheet.textContent = '⏳ Đang đọc...';
+      pbEl.btnLoadSheet.textContent = 'Đang đọc...';
     }
-    if (pbEl.statusMsg) pbEl.statusMsg.textContent = tabName ? `⏳ Đang chuyển sang tab "${tabName}"...` : '⏳ Đang đọc Google Sheet & tự động chọn đúng Tab Khảo sát có dữ liệu...';
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = tabName ? `Đang chuyển sang tab "${tabName}"...` : 'Đang đọc Google Sheet & tự động chọn đúng Tab Khảo sát có dữ liệu...';
     try {
       const res = await api('/api/prompt-builder/load-sheet', 'POST', { url, bridgeUrl, tabName });
       pbPopulateForm(res.meta || {}, res.answers || {}, true);
       pbSaveVault();
 
       if (pbEl.activeTabPill && res.selectedTab) {
-        pbEl.activeTabPill.textContent = `📑 Tab: ${res.selectedTab} (${res.matchedCount}/34)`;
+        pbEl.activeTabPill.textContent = `Tab: ${res.selectedTab} (${res.matchedCount}/34)`;
         pbEl.activeTabPill.style.display = 'inline-flex';
       }
       if (pbEl.tabSelect && Array.isArray(res.availableTabs) && res.availableTabs.length > 1) {
         pbEl.tabSelect.innerHTML = res.availableTabs.map(t =>
-          `<option value="${escapeHtml(t.name)}" ${t.name === res.selectedTab ? 'selected' : ''}>📑 ${escapeHtml(t.name)} (${t.matchedCount} mục)</option>`
+          `<option value="${escapeHtml(t.name)}" ${t.name === res.selectedTab ? 'selected' : ''}>${escapeHtml(t.name)} (${t.matchedCount} mục)</option>`
         ).join('');
         pbEl.tabSelect.style.display = 'inline-block';
       }
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã nạp chính xác <b>${res.matchedCount}/34 mục</b> từ tab <b>"${escapeHtml(res.selectedTab || 'Sheet')}"</b>! Kiểm tra rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `Đã nạp chính xác <b>${res.matchedCount}/34 mục</b> từ tab <b>"${escapeHtml(res.selectedTab || 'Sheet')}"</b>! Kiểm tra rồi bấm <b>Tạo System Prompt 10 Phần</b>.`;
       showToast(res.message || `Đã điền ${res.matchedCount} mục từ Google Sheet!`, 'success');
     } catch (err) {
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ ${escapeHtml(err.message)}</span>`;
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
       if (/riêng tư/i.test(err.message) && pbEl.bridgeBox) {
         pbEl.bridgeBox.style.display = 'block';
       }
@@ -10687,7 +11336,7 @@
     } finally {
       if (pbEl.btnLoadSheet) {
         pbEl.btnLoadSheet.disabled = false;
-        pbEl.btnLoadSheet.textContent = '📊 Tải dữ liệu Sheet';
+        pbEl.btnLoadSheet.textContent = 'Tải sheet';
       }
     }
   }
@@ -10715,19 +11364,19 @@
         return;
       }
       pbEl.btnParsePaste.disabled = true;
-      pbEl.btnParsePaste.textContent = '⏳ Đang bóc tách...';
+      pbEl.btnParsePaste.textContent = 'Đang bóc tách...';
       try {
         const res = await api('/api/prompt-builder/load-sheet', 'POST', { csvText: rawText });
         pbPopulateForm(res.meta || {}, res.answers || {});
         pbSaveVault();
         if (pbEl.pasteBox) pbEl.pasteBox.style.display = 'none';
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã tự động điền <b>${res.matchedCount} mục</b> từ nội dung bạn vừa dán!`;
-        showToast(`✅ Đã điền ${res.matchedCount} mục từ bảng vừa dán!`, 'success');
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `Đã tự động điền <b>${res.matchedCount} mục</b> từ nội dung bạn vừa dán!`;
+        showToast(`Đã điền ${res.matchedCount} mục từ bảng vừa dán!`, 'success');
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
         pbEl.btnParsePaste.disabled = false;
-        pbEl.btnParsePaste.textContent = '⚡ Tự điền 34 trường ngay';
+        pbEl.btnParsePaste.textContent = 'Tự điền 34 trường ngay';
       }
     });
   }
@@ -10747,14 +11396,14 @@
       }
       localStorage.setItem('bbh_gas_sheet_bridge_url', bUrl);
       pbSaveVault();
-      showToast('✅ Đã lưu Cầu nối đọc Sheet Riêng Tư! Giờ bạn có thể dán bất kỳ link Sheet nào không cần Share.', 'success');
+      showToast('Đã lưu Cầu nối đọc Sheet Riêng Tư! Giờ bạn có thể dán bất kỳ link Sheet nào không cần Share.', 'success');
     });
   }
 
   if (pbEl.btnCopyGasCode) {
     pbEl.btnCopyGasCode.addEventListener('click', () => {
       const gasSnippet = `function doPost(e) {\n  try {\n    var body = JSON.parse(e.postData.contents || '{}');\n    var ss = SpreadsheetApp.openByUrl(body.url);\n    var allSheets = ss.getSheets();\n    var sheetsToRead = allSheets.slice(0, 12);\n    if (!body.allTabs) {\n      var m = String(body.url || '').match(/[#&?]gid=([0-9]+)/);\n      var targetGid = body.gid ? String(body.gid) : (m ? m[1] : '');\n      var picked = targetGid ? allSheets.filter(function(sh) { return String(sh.getSheetId()) === targetGid; }) : [];\n      sheetsToRead = picked.length ? picked : [allSheets[0]];\n    }\n    var tabs = sheetsToRead.map(function(sh) {\n      return { gid: String(sh.getSheetId()), name: sh.getName(), rows: sh.getDataRange().getDisplayValues() };\n    });\n    return ContentService.createTextOutput(JSON.stringify({ ok: true, tabs: tabs }))\n      .setMimeType(ContentService.MimeType.JSON);\n  } catch (err) {\n    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))\n      .setMimeType(ContentService.MimeType.JSON);\n  }\n}`;
-      copyTextToClipboard(gasSnippet, '📋 Đã copy code Apps Script (chỉ đọc đúng 1 sheet theo gid)! Dán vào script.google.com → Deploy Web App.');
+      copyTextToClipboard(gasSnippet, 'Đã copy code Apps Script (chỉ đọc đúng 1 sheet theo gid)! Dán vào script.google.com → Deploy Web App.');
     });
   }
 
@@ -10775,7 +11424,7 @@
         const res = await api('/api/prompt-builder/load-sheet', 'POST', { csvText });
         pbPopulateForm(res.meta || {}, res.answers || {});
         pbSaveVault();
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ Đã nạp <b>${res.matchedCount} mục</b> từ file "${escapeHtml(file.name)}"!`;
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `Đã nạp <b>${res.matchedCount} mục</b> từ file "${escapeHtml(file.name)}"!`;
         showToast(`Đã điền ${res.matchedCount} mục từ file "${file.name}"!`, 'success');
       } catch (err) {
         showToast('Lỗi đọc file khảo sát: ' + err.message, 'error');
@@ -10802,15 +11451,15 @@
     if (pbProgressInterval) clearInterval(pbProgressInterval);
     if (pbProgressHideTimeout) clearTimeout(pbProgressHideTimeout);
     const list = stages.length > 0 ? stages : [
-      { atSec: 0, pct: 15, text: '📋 Đang chuẩn bị dữ liệu...' },
-      { atSec: 2, pct: 45, text: '🧠 AI đang xử lý...' },
-      { atSec: 6, pct: 75, text: '⚙️ Đang tổng hợp kết quả...' },
-      { atSec: 12, pct: 92, text: '🔍 Đang hoàn thiện bước cuối...' }
+      { atSec: 0, pct: 15, text: 'Đang chuẩn bị dữ liệu...' },
+      { atSec: 2, pct: 45, text: 'AI đang xử lý...' },
+      { atSec: 6, pct: 75, text: 'Đang tổng hợp kết quả...' },
+      { atSec: 12, pct: 92, text: 'Đang hoàn thiện bước cuối...' }
     ];
     const startedAt = Date.now();
     if (pbEl.progressWrap) pbEl.progressWrap.style.display = 'block';
     if (pbEl.progressFill) {
-      pbEl.progressFill.style.background = 'linear-gradient(90deg, #243A73 0%, #4F46E5 50%, #0FA98C 100%)';
+      pbEl.progressFill.style.background = '#18181B';
       pbEl.progressFill.style.width = `${list[0].pct}%`;
     }
     if (pbEl.progressStage) pbEl.progressStage.textContent = list[0].text;
@@ -10841,7 +11490,7 @@
     }, 150);
   }
 
-  function pbFinishProgress(doneText = '✅ Hoàn tất!', isError = false) {
+  function pbFinishProgress(doneText = 'Hoàn tất!', isError = false) {
     if (pbProgressInterval) {
       clearInterval(pbProgressInterval);
       pbProgressInterval = null;
@@ -10849,15 +11498,15 @@
     if (pbEl.progressStage) pbEl.progressStage.textContent = doneText;
     if (pbEl.progressPct) {
       pbEl.progressPct.textContent = isError ? 'Lỗi' : '100%';
-      pbEl.progressPct.style.color = isError ? 'var(--danger)' : '#0FA98C';
+      pbEl.progressPct.style.color = isError ? 'var(--danger)' : '#16A34A';
     }
     if (pbEl.progressFill) {
       pbEl.progressFill.style.width = '100%';
-      pbEl.progressFill.style.background = isError ? 'var(--danger)' : 'linear-gradient(90deg, #0FA98C 0%, #10B981 100%)';
+      pbEl.progressFill.style.background = isError ? 'var(--danger)' : '#16A34A';
     }
     pbProgressHideTimeout = setTimeout(() => {
       if (pbEl.progressWrap) pbEl.progressWrap.style.display = 'none';
-      if (pbEl.progressPct) pbEl.progressPct.style.color = '#0FA98C';
+      if (pbEl.progressPct) pbEl.progressPct.style.color = '#16A34A';
     }, isError ? 5000 : 3500);
   }
 
@@ -10875,61 +11524,61 @@
 
     if (pbEl.auditScoreBadge) {
       pbEl.auditScoreBadge.textContent = `${score}/100 • ${highCount > 0 ? `${highCount} xung đột/lỗi nặng` : (issues.length > 0 ? `${issues.length} lưu ý` : 'Sạch xung đột')}`;
-      pbEl.auditScoreBadge.style.background = highCount > 0 ? 'rgba(239,68,68,0.14)' : (issues.length > 0 ? 'rgba(217,119,6,0.14)' : 'rgba(15,169,140,0.16)');
-      pbEl.auditScoreBadge.style.color = highCount > 0 ? '#DC2626' : (issues.length > 0 ? '#D97706' : '#0FA98C');
+      pbEl.auditScoreBadge.style.background = highCount > 0 ? 'rgba(239,68,68,0.14)' : (issues.length > 0 ? 'rgba(217,119,6,0.14)' : 'rgba(22, 163, 74,0.16)');
+      pbEl.auditScoreBadge.style.color = highCount > 0 ? '#DC2626' : (issues.length > 0 ? '#D97706' : '#16A34A');
     }
     if (pbEl.auditSummary) {
       pbEl.auditSummary.innerHTML = `${escapeHtml(res.summary || '')} <span style="opacity:0.75;">(${escapeHtml(res.engine || 'AI')})</span>`;
     }
     if (pbEl.btnAutofix) {
       pbEl.btnAutofix.style.display = issues.length > 0 ? 'inline-flex' : 'none';
-      pbEl.btnAutofix.textContent = `🛠️ Fix toàn bộ (${issues.length})`;
+      pbEl.btnAutofix.textContent = `Fix toàn bộ (${issues.length})`;
     }
 
     let html = '';
     if (fixedLog.length > 0) {
-      html += `<div style="padding:9px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.4);font-size:11.5px;color:#0F766E;line-height:1.5;">
-        <div style="font-weight:800;margin-bottom:3px;">✅ Đã áp dụng Fix Xung Đột thành công:</div>
+      html += `<div style="padding:9px 11px;border-radius:8px;background:rgba(22, 163, 74,0.1);border:1px solid rgba(22, 163, 74,0.4);font-size:12px;color:#166534;line-height:1.5;">
+        <div style="font-weight:800;margin-bottom:3px;">Đã áp dụng Fix Xung Đột thành công:</div>
         ${fixedLog.map(l => `<div>• ${escapeHtml(l)}</div>`).join('')}
       </div>`;
     }
 
     if (issues.length === 0) {
-      html += `<div style="padding:8px 11px;border-radius:8px;background:rgba(15,169,140,0.1);border:1px solid rgba(15,169,140,0.3);font-size:12px;color:#0F766E;font-weight:700;">✅ Không còn xung đột quy tắc hay lỗ hổng logic nào! Prompt đã sẵn sàng Copy hoặc Test QA.</div>`;
+      html += `<div style="padding:8px 11px;border-radius:8px;background:rgba(22, 163, 74,0.1);border:1px solid rgba(22, 163, 74,0.3);font-size:12px;color:#166534;font-weight:700;">Không còn xung đột quy tắc hay lỗ hổng logic nào! Prompt đã sẵn sàng Copy hoặc Test QA.</div>`;
     } else {
       issues.forEach((item, idx) => {
         const isHigh = item.severity === 'high';
         const isConflict = item.type === 'conflict';
         const borderCol = isHigh ? 'rgba(239,68,68,0.45)' : 'rgba(217,119,6,0.45)';
         const bgCol = isHigh ? 'rgba(239,68,68,0.06)' : 'rgba(217,119,6,0.06)';
-        const tagText = isConflict ? '🔴 XUNG ĐỘT LUẬT' : (isHigh ? '🔴 LỖ HỔNG NẶNG' : '🟡 LƯU Ý LOGIC');
+        const tagText = isConflict ? 'XUNG ĐỘT LUẬT' : (isHigh ? 'LỖ HỔNG NẶNG' : 'LƯU Ý LOGIC');
         const tagCol = isHigh ? '#DC2626' : '#D97706';
         html += `
-          <div style="padding:8px 10px;border-radius:8px;border:1px solid ${borderCol};background:${bgCol};font-size:11.5px;line-height:1.45;">
+          <div style="padding:8px 10px;border-radius:8px;border:1px solid ${borderCol};background:${bgCol};font-size:12px;line-height:1.45;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;flex-wrap:wrap;">
               <b style="color:${tagCol};">${tagText}: ${escapeHtml(item.title || '')}</b>
               <div style="display:flex;align-items:center;gap:5px;">
-                <span class="mono-badge" style="font-size:10px;background:var(--bg-surface);color:var(--text-secondary);">${escapeHtml(item.sections || '')}</span>
-                <button type="button" class="btn btn-secondary btn-xs pb-fix-one-btn" data-issue-idx="${idx}" style="padding:2px 8px;font-size:10.5px;font-weight:800;color:#D97706;border-color:rgba(217,119,6,0.5);background:var(--bg-surface);">⚡ Fix lỗi này</button>
+                <span class="mono-badge" style="font-size:12px;background:var(--bg-surface);color:var(--text-secondary);">${escapeHtml(item.sections || '')}</span>
+                <button type="button" class="btn btn-secondary btn-xs pb-fix-one-btn" data-issue-idx="${idx}" style="padding:2px 8px;font-size:12px;font-weight:800;color:#D97706;border-color:rgba(217,119,6,0.5);background:var(--bg-surface);">Fix lỗi này</button>
               </div>
             </div>
             ${item.detail ? `<div style="color:var(--text-primary);margin-bottom:3px;">${escapeHtml(item.detail)}</div>` : ''}
-            ${item.fix ? `<div style="color:#0F766E;font-weight:700;">💡 Gợi ý sửa: ${escapeHtml(item.fix)}</div>` : ''}
+            ${item.fix ? `<div style="color:#166534;font-weight:700;">Gợi ý sửa: ${escapeHtml(item.fix)}</div>` : ''}
           </div>
         `;
       });
 
       html += `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,0.1);border:1px solid rgba(217,119,6,0.4);flex-wrap:wrap;margin-top:2px;">
-          <span style="font-size:11.5px;font-weight:700;color:#92400E;">⚡ AI có thể tự động hóa giải toàn bộ ${issues.length} xung đột &amp; lỗ hổng trên (vẫn giữ nguyên Mục 11–12):</span>
-          <button type="button" class="btn btn-primary btn-xs pb-fix-all-inline" style="background:linear-gradient(135deg,#D97706,#EA580C);border-color:#D97706;font-weight:800;padding:6px 13px;font-size:11.5px;">🛠️ Fix toàn bộ ${issues.length} xung đột ngay</button>
+          <span style="font-size:12px;font-weight:700;color:#92400E;">AI có thể tự động hóa giải toàn bộ ${issues.length} xung đột &amp; lỗ hổng trên (vẫn giữ nguyên Mục 11–12):</span>
+          <button type="button" class="btn btn-primary btn-xs pb-fix-all-inline" style="background:#D97706;border-color:#D97706;font-weight:800;padding:6px 13px;font-size:12px;">Fix toàn bộ ${issues.length} xung đột ngay</button>
         </div>
       `;
     }
 
     if (strengths.length > 0) {
-      html += `<div style="padding:7px 10px;border-radius:8px;background:rgba(15,169,140,0.06);border:1px dashed rgba(15,169,140,0.35);font-size:11px;color:var(--text-secondary);">
-        <b style="color:#0FA98C;">🟢 Điểm mạnh:</b> ${strengths.map(s => escapeHtml(s)).join(' • ')}
+      html += `<div style="padding:7px 10px;border-radius:8px;background:rgba(22, 163, 74,0.06);border:1px dashed rgba(22, 163, 74,0.35);font-size:12px;color:var(--text-secondary);">
+        <b style="color:#16A34A;">Điểm mạnh:</b> ${strengths.map(s => escapeHtml(s)).join(' • ')}
       </div>`;
     }
     pbEl.auditBody.innerHTML = html;
@@ -10951,7 +11600,7 @@
   async function pbTriggerGenerate() {
     const data = pbGatherData();
     if (!data.meta.ten_dn && !data.answers.q1) {
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = '<span style="color:var(--danger);">⚠️ Cần điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b>.</span>';
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = '<span style="color:var(--danger);">Cần điền ít nhất <b>Tên doanh nghiệp</b> hoặc <b>Lĩnh vực kinh doanh</b>.</span>';
       showToast('Vui lòng điền ít nhất Tên doanh nghiệp hoặc Lĩnh vực kinh doanh.', 'warning');
       return;
     }
@@ -10961,40 +11610,40 @@
 
     if (pbEl.btnGenerate) {
       pbEl.btnGenerate.disabled = true;
-      pbEl.btnGenerate.textContent = '⏳ Đang tạo Prompt...';
+      pbEl.btnGenerate.textContent = 'Đang tạo Prompt...';
     }
     if (pbEl.btnGenerateInline) {
       pbEl.btnGenerateInline.disabled = true;
-      pbEl.btnGenerateInline.textContent = '⏳ Đang tạo Prompt...';
+      pbEl.btnGenerateInline.textContent = 'Đang tạo Prompt...';
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
-    if (pbEl.statusMsg) pbEl.statusMsg.textContent = `⏳ Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 12 phần...`;
+    if (pbEl.statusMsg) pbEl.statusMsg.textContent = `Đang dùng ${selectedPbModel} tổng hợp 34 trường khảo sát thành System Prompt chuẩn 12 phần...`;
     pbStartProgress([
-      { atSec: 0, pct: 14, text: '📋 Bước 1/4: Đóng gói 34 trường khảo sát & thông tin cố định...' },
-      { atSec: 1.8, pct: 38, text: `💎 Bước 2/4: Gửi dữ liệu tới ${selectedPbModel}...` },
-      { atSec: 5.5, pct: 68, text: '🧠 Bước 3/4: AI đang biên soạn Mục 1 → 10 (vai trò, chống bịa, quy trình chốt)...' },
-      { atSec: 11, pct: 90, text: '🔒 Bước 4/4: Gắn nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
+      { atSec: 0, pct: 14, text: 'Bước 1/4: Đóng gói 34 trường khảo sát & thông tin cố định...' },
+      { atSec: 1.8, pct: 38, text: `Bước 2/4: Gửi dữ liệu tới ${selectedPbModel}...` },
+      { atSec: 5.5, pct: 68, text: 'Bước 3/4: AI đang biên soạn Mục 1 → 10 (vai trò, chống bịa, quy trình chốt)...' },
+      { atSec: 11, pct: 90, text: 'Bước 4/4: Gắn nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
     ]);
     try {
       const res = await api('/api/prompt-builder/generate', 'POST', { meta: data.meta, answers: data.answers, model: selectedPbModel });
       pbReaderMode = 'preview';
       pbSyncPromptReader(res.prompt || '');
       pbSaveVault();
-      pbFinishProgress(`✅ Hoàn tất tạo Prompt 12 phần qua ${res.engine || selectedPbModel}!`);
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `✅ <b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Bạn có thể bấm <b>🔍 Check Xung Đột</b>, <b>⚡ Rút gọn</b> hoặc <b>📋 Copy Prompt</b> ngay ở khung bên phải.`;
-      showToast(res.message || '✨ Đã tạo System Prompt chuẩn 12 phần thành công!', 'success');
+      pbFinishProgress(`Hoàn tất tạo Prompt 12 phần qua ${res.engine || selectedPbModel}!`);
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<b>Hoàn tất (${escapeHtml(res.engine || 'AI')})!</b> Bạn có thể bấm <b>Check Xung Đột</b>, <b>Rút gọn</b> hoặc <b>Copy Prompt</b> ngay ở khung bên phải.`;
+      showToast(res.message || 'Đã tạo System Prompt chuẩn 12 phần thành công!', 'success');
     } catch (err) {
-      pbFinishProgress(`❌ Lỗi tạo Prompt: ${err.message}`, true);
-      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">❌ Lỗi: ${escapeHtml(err.message)}</span>`;
+      pbFinishProgress(`Lỗi tạo Prompt: ${err.message}`, true);
+      if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<span style="color:var(--danger);">Lỗi: ${escapeHtml(err.message)}</span>`;
       showToast(err.message, 'error');
     } finally {
       if (pbEl.btnGenerate) {
         pbEl.btnGenerate.disabled = false;
-        pbEl.btnGenerate.textContent = '✨ Tạo Prompt 12 Phần';
+        pbEl.btnGenerate.textContent = 'Tạo prompt';
       }
       if (pbEl.btnGenerateInline) {
         pbEl.btnGenerateInline.disabled = false;
-        pbEl.btnGenerateInline.textContent = '✨ Tạo System Prompt Ngay';
+        pbEl.btnGenerateInline.textContent = 'Tạo prompt ngay';
       }
     }
   }
@@ -11002,7 +11651,7 @@
   async function pbRunAudit(autoFix = false, specificIssues = null) {
     const currentPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
     if (!currentPrompt) {
-      showToast('Chưa có Prompt để kiểm tra! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
+      showToast('Chưa có Prompt để kiểm tra! Hãy bấm "Tạo Prompt 12 Phần" trước.', 'warning');
       return;
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
@@ -11010,13 +11659,13 @@
     if (pbEl.btnAudit) pbEl.btnAudit.disabled = true;
     if (pbEl.btnAutofix) pbEl.btnAutofix.disabled = true;
     pbStartProgress(autoFix ? [
-      { atSec: 0, pct: 18, text: `🛠️ Bước 1/3: Đang xử lý ${targetList.length || 'toàn bộ'} xung đột & lỗ hổng đã phát hiện...` },
-      { atSec: 2.5, pct: 55, text: `💎 Bước 2/3: ${selectedPbModel} đang viết lại & hóa giải xung đột quy tắc...` },
-      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Giữ nguyên văn Mục 11–12 & kiểm tra lại điểm thực tế...' }
+      { atSec: 0, pct: 18, text: `Bước 1/3: Đang xử lý ${targetList.length || 'toàn bộ'} xung đột & lỗ hổng đã phát hiện...` },
+      { atSec: 2.5, pct: 55, text: `Bước 2/3: ${selectedPbModel} đang viết lại & hóa giải xung đột quy tắc...` },
+      { atSec: 8, pct: 88, text: 'Bước 3/3: Giữ nguyên văn Mục 11–12 & kiểm tra lại điểm thực tế...' }
     ] : [
-      { atSec: 0, pct: 20, text: '🔍 Bước 1/3: Quét cấu trúc 12 phần, biến hệ thống & dữ liệu cố định...' },
-      { atSec: 2, pct: 55, text: `🧠 Bước 2/3: ${selectedPbModel} đối chiếu xung đột luật giữa các mục...` },
-      { atSec: 6, pct: 88, text: '📊 Bước 3/3: Rà soát lỗ hổng logic theo 22 tình huống QA (I→V)...' }
+      { atSec: 0, pct: 20, text: 'Bước 1/3: Quét cấu trúc 12 phần, biến hệ thống & dữ liệu cố định...' },
+      { atSec: 2, pct: 55, text: `Bước 2/3: ${selectedPbModel} đối chiếu xung đột luật giữa các mục...` },
+      { atSec: 6, pct: 88, text: 'Bước 3/3: Rà soát lỗ hổng logic theo 22 tình huống QA (I→V)...' }
     ]);
     try {
       const res = await api('/api/prompt-builder/audit', 'POST', {
@@ -11029,16 +11678,16 @@
         pbPushUndo(currentPrompt);
         pbSyncPromptReader(res.fixedPrompt);
         pbSaveVault();
-        pbFinishProgress(`✅ Đã fix xong xung đột! Điểm sau sửa: ${res.score}/100 (${res.engine || selectedPbModel})`);
-        showToast(`🛠️ Đã fix xung đột thành công (${res.score}/100 điểm)! Có thể bấm "↩️ Hoàn tác" nếu cần.`, 'success');
+        pbFinishProgress(`Đã fix xong xung đột! Điểm sau sửa: ${res.score}/100 (${res.engine || selectedPbModel})`);
+        showToast(`Đã fix xung đột thành công (${res.score}/100 điểm)! Có thể bấm "↩ Hoàn tác" nếu cần.`, 'success');
         pbRenderAuditReport(res);
       } else {
         pbRenderAuditReport(res);
-        pbFinishProgress(`✅ Hoàn tất kiểm tra: ${res.score}/100 điểm (${(res.issues || []).length} phát hiện)`);
-        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `🔍 <b>Kết quả Check Xung Đột (${res.score}/100):</b> ${escapeHtml(res.summary || '')}`;
+        pbFinishProgress(`Hoàn tất kiểm tra: ${res.score}/100 điểm (${(res.issues || []).length} phát hiện)`);
+        if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<b>Kết quả Check Xung Đột (${res.score}/100):</b> ${escapeHtml(res.summary || '')}`;
       }
     } catch (err) {
-      pbFinishProgress(`❌ Lỗi kiểm tra: ${err.message}`, true);
+      pbFinishProgress(`Lỗi kiểm tra: ${err.message}`, true);
       showToast(err.message, 'error');
     } finally {
       if (pbEl.btnAudit) pbEl.btnAudit.disabled = false;
@@ -11049,18 +11698,18 @@
   async function pbRunOptimize() {
     const currentPrompt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
     if (!currentPrompt) {
-      showToast('Chưa có Prompt để tối ưu! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
+      showToast('Chưa có Prompt để tối ưu! Hãy bấm "Tạo Prompt 12 Phần" trước.', 'warning');
       return;
     }
     const selectedPbModel = (pbEl.modelSelect && pbEl.modelSelect.value) ? pbEl.modelSelect.value : 'gemini-4-neon';
     if (pbEl.btnOptimize) {
       pbEl.btnOptimize.disabled = true;
-      pbEl.btnOptimize.textContent = '⏳ Đang rút gọn...';
+      pbEl.btnOptimize.textContent = 'Đang rút gọn...';
     }
     pbStartProgress([
-      { atSec: 0, pct: 18, text: '⚡ Bước 1/3: Tách khóa Mục 11–12 & quét câu chữ trùng lặp ở Mục 1–10...' },
-      { atSec: 2.5, pct: 55, text: `💎 Bước 2/3: ${selectedPbModel} đang nén gọn token, giữ 100% quy tắc & số liệu...` },
-      { atSec: 8, pct: 88, text: '🔒 Bước 3/3: Ghép lại nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
+      { atSec: 0, pct: 18, text: 'Bước 1/3: Tách khóa Mục 11–12 & quét câu chữ trùng lặp ở Mục 1–10...' },
+      { atSec: 2.5, pct: 55, text: `Bước 2/3: ${selectedPbModel} đang nén gọn token, giữ 100% quy tắc & số liệu...` },
+      { atSec: 8, pct: 88, text: 'Bước 3/3: Ghép lại nguyên văn Mục 11 (Ảnh/Link) & Mục 12 (Xưng hô)...' }
     ]);
     try {
       const res = await api('/api/prompt-builder/optimize', 'POST', {
@@ -11071,8 +11720,8 @@
       pbSyncPromptReader(res.prompt || currentPrompt);
       pbSaveVault();
       const summaryLine = res.savedChars > 0
-        ? `⚡ Đã rút gọn ${res.savedPct}% (${res.beforeChars.toLocaleString('vi-VN')} → ${res.afterChars.toLocaleString('vi-VN')} ký tự, giảm ${res.savedChars.toLocaleString('vi-VN')} ký tự) — giữ nguyên 100% quy tắc!`
-        : '⚡ Đã chuẩn hóa & tối ưu bố cục Prompt (giữ nguyên 100% quy tắc)!';
+        ? `Đã rút gọn ${res.savedPct}% (${res.beforeChars.toLocaleString('vi-VN')} → ${res.afterChars.toLocaleString('vi-VN')} ký tự, giảm ${res.savedChars.toLocaleString('vi-VN')} ký tự) — giữ nguyên 100% quy tắc!`
+        : 'Đã chuẩn hóa & tối ưu bố cục Prompt (giữ nguyên 100% quy tắc)!';
       pbFinishProgress(summaryLine);
       const changesHtml = (res.changesSummary && res.changesSummary.length > 0)
         ? ` <span style="opacity:0.85;">(${escapeHtml(res.changesSummary[0])})</span>`
@@ -11080,12 +11729,12 @@
       if (pbEl.statusMsg) pbEl.statusMsg.innerHTML = `<b>${escapeHtml(summaryLine)}</b>${changesHtml}`;
       showToast(summaryLine, 'success');
     } catch (err) {
-      pbFinishProgress(`❌ Lỗi tối ưu: ${err.message}`, true);
+      pbFinishProgress(`Lỗi tối ưu: ${err.message}`, true);
       showToast(err.message, 'error');
     } finally {
       if (pbEl.btnOptimize) {
         pbEl.btnOptimize.disabled = false;
-        pbEl.btnOptimize.textContent = '⚡ Rút gọn';
+        pbEl.btnOptimize.textContent = 'Rút gọn';
       }
     }
   }
@@ -11104,19 +11753,19 @@
     pbSyncPromptReader(prev);
     pbSaveVault();
     if (pbEl.btnUndo) pbEl.btnUndo.style.display = pbUndoStack.length > 0 ? 'inline-flex' : 'none';
-    showToast('↩️ Đã khôi phục phiên bản Prompt trước đó!', 'info');
+    showToast('↩ Đã khôi phục phiên bản Prompt trước đó!', 'info');
   });
 
   if (pbEl.btnCopy) {
     pbEl.btnCopy.addEventListener('click', () => {
       const txt = pbEl.outputText ? pbEl.outputText.value.trim() : '';
       if (!txt) {
-        showToast('Chưa có Prompt để sao chép! Hãy bấm "✨ Tạo Prompt 12 Phần" trước.', 'warning');
+        showToast('Chưa có Prompt để sao chép! Hãy bấm "Tạo Prompt 12 Phần" trước.', 'warning');
         return;
       }
-      copyTextToClipboard(txt, '📋 Đã copy toàn bộ System Prompt 12 phần!');
+      copyTextToClipboard(txt, 'Đã copy toàn bộ System Prompt 12 phần!');
       const orig = pbEl.btnCopy.textContent;
-      pbEl.btnCopy.textContent = '✅ Đã Copy!';
+      pbEl.btnCopy.textContent = 'Đã Copy!';
       setTimeout(() => { pbEl.btnCopy.textContent = orig; }, 1600);
     });
   }
@@ -11133,7 +11782,7 @@
       a.download = `Prompt_${dn}.txt`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('📥 Đã tải file System Prompt (.txt)!', 'success');
+      showToast('Đã tải file System Prompt (.txt)!', 'success');
     });
   }
 
@@ -11150,7 +11799,7 @@
         if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content;
         saveHistoryToLocalVault();
         updateQaContextReadiness();
-        showToast('✅ Đã áp dụng & lưu System Prompt mới vào File 2 thành công!', 'success');
+        showToast('Đã áp dụng & lưu System Prompt mới vào File 2 thành công!', 'success');
       } catch (err) {
         showToast('Lỗi lưu vào File 2: ' + err.message, 'error');
       }
@@ -11224,6 +11873,7 @@
     btnStop: document.getElementById('btn-cl22-stop'),
     autoReset: document.getElementById('cl22-auto-reset'),
     maxWait: document.getElementById('cl22-max-wait'),
+    followUp: document.getElementById('cl22-follow-up'),
     multiGuestToggle: document.getElementById('cl22-multi-guest-toggle'),
     multiGuestControls: document.getElementById('cl22-multiguest-controls'),
     guestModeSelect: document.getElementById('cl22-guest-mode'),
@@ -11258,12 +11908,34 @@
     return p + rest;
   }
 
+
+  // Tên khách test giống người thật (họ + tên đệm + tên), không trùng với khách đang có
+  const VN_LAST = ['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý','Trương','Đinh','Lâm','Mai','Tạ','Cao','Đoàn','Lương'];
+  const VN_MALE = [['Văn','Minh','Quốc','Đức','Hữu','Thanh','Gia','Hoàng','Công','Tuấn'],['Anh','Bảo','Dũng','Hùng','Khoa','Long','Nam','Phúc','Quân','Sơn','Tài','Thắng','Trung','Tùng','Việt','Hiếu','Huy','Khang','Lộc','Nhân','Phong','Thịnh','Tuấn','Vinh']];
+  const VN_FEMALE = [['Thị','Ngọc','Thu','Thanh','Minh','Bảo','Kim','Mỹ','Phương','Hồng'],['Anh','Chi','Dung','Giang','Hà','Hạnh','Hằng','Hoa','Hương','Lan','Linh','Mai','My','Nga','Ngân','Nhung','Oanh','Phương','Quỳnh','Thảo','Trang','Trinh','Uyên','Vy','Yến']];
+  function vnRandomName(used = new Set()) {
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    for (let i = 0; i < 50; i++) {
+      const g = Math.random() < 0.5 ? VN_MALE : VN_FEMALE;
+      const name = `${pick(VN_LAST)} ${pick(g[0])} ${pick(g[1])}`;
+      if (!used.has(name.toLowerCase())) { used.add(name.toLowerCase()); return name; }
+    }
+    return `${pick(VN_LAST)} ${pick(VN_FEMALE[0])} ${pick(VN_FEMALE[1])} ${Math.floor(Math.random() * 90 + 10)}`;
+  }
+  function cl22UsedGuestNames() {
+    const s = new Set();
+    (state.allTestUsers || state.testUsers || []).forEach(u => u && u.name && s.add(String(u.name).toLowerCase()));
+    (cl22State.guestThreads || []).forEach(t => t && t.name && s.add(String(t.name).toLowerCase()));
+    return s;
+  }
+
   function cl22GetNextGuestNumber() {
     let maxNum = cl22State.guestCounter || 0;
     (state.testUsers || []).forEach(u => {
       const m = String(u && u.name || '').trim().match(/^test\s+check\s+list\s+(\d+)$/i);
       if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) || 0);
     });
+    (cl22State.guestThreads || []).forEach(t => { if (t && t.number) maxNum = Math.max(maxNum, Number(t.number) || 0); });
     cl22State.guestCounter = maxNum + 1;
     return cl22State.guestCounter;
   }
@@ -11271,12 +11943,12 @@
   function cl22RenderGuestChips() {
     if (!cl22El.guestChips) return;
     if (!cl22State.guestThreads || cl22State.guestThreads.length === 0) {
-      cl22El.guestChips.innerHTML = `<span style="font-size:10px;color:var(--text-muted);">Khi bấm Chạy, hệ thống sẽ tự tạo khách <b>test check list 1, 2, ...</b> với bong bóng chat riêng biệt.</span>`;
+      cl22El.guestChips.innerHTML = `<span style="font-size:12px;color:var(--text-muted);">Khi bấm Chạy, hệ thống sẽ tự tạo khách với <b>tên người thật ngẫu nhiên</b> và bong bóng chat riêng biệt.</span>`;
       return;
     }
     cl22El.guestChips.innerHTML = cl22State.guestThreads.map(g => {
       const cls = g.status === 'active' ? 'is-active' : (g.status === 'done' ? 'is-done' : '');
-      const icon = g.status === 'active' ? '🟢' : (g.status === 'done' ? '✅' : '⏳');
+      const icon = g.status === 'active' ? '' : (g.status === 'done' ? '' : '');
       return `<span class="cl22-guest-chip ${cls}" title="Luồng ${escapeHtml(g.name)} (${g.caseIds.length} tình huống)">${icon} ${escapeHtml(g.name)} (${g.caseIds.length})</span>`;
     }).join('');
   }
@@ -11314,15 +11986,33 @@
     return { f1, f2, f3 };
   }
 
-  async function cl22GenerateUniqueChecklist(avoidQuestions = [], variationHint = '') {
+  // Ngành hàng + tên chatbot: lấy từ khảo sát Prompt Studio (nếu có) và chatbot đang chọn
+  function cl22BusinessHint() {
+    let industry = '';
+    try {
+      const v = JSON.parse(localStorage.getItem('bbh_prompt_builder_vault_v1') || 'null');
+      const all = { ...(v && v.meta || {}), ...(v && v.answers || {}) };
+      for (const [k, val] of Object.entries(all)) {
+        if (/ngành|lĩnh vực|industry|mô hình|loại hình/i.test(k) && String(val || '').trim()) { industry = String(val).trim().slice(0, 120); break; }
+      }
+    } catch (_) {}
+    const bot = (state.user?.embed_list || []).find(b => b.id === state.user?.active_embed_id) || null;
+    return { industry, botName: (bot && bot.name) || '' };
+  }
+
+  async function cl22GenerateUniqueChecklist(avoidQuestions = [], variationHint = '', genOpts = {}) {
     const { f1, f2, f3 } = cl22CollectContextFiles();
     if (!f1 && !f2 && !f3) {
       return { ok: false, noData: true, updated: 0, engine: 'AI', domain: '' };
     }
+    // Gửi đúng các tình huống đang có trong checklist (kể cả mục đã sửa/thêm), chia 2 lô
+    const itemSpecs = cl22State.items.map(it => ({ id: it.id, group: it.group, title: it.title, goal: it.goal, question: it.question }));
+    const half = Math.ceil(itemSpecs.length / 2);
     const batches = [
-      { batchIndex: 1, batchStart: 0, batchEnd: 11, count: 11 },
-      { batchIndex: 2, batchStart: 11, batchEnd: 22, count: 11 }
-    ];
+      { batchIndex: 1, batchStart: 0, batchEnd: half, count: half, items: itemSpecs.slice(0, half) },
+      { batchIndex: 2, batchStart: half, batchEnd: itemSpecs.length, count: itemSpecs.length - half, items: itemSpecs.slice(half) }
+    ].filter(b => b.items.length);
+    const bizHint = cl22BusinessHint();
     let lastEngine = 'AI';
     let detectedDomain = '';
     const allCases = [];
@@ -11335,7 +12025,10 @@
           batchStart: b.batchStart,
           batchEnd: b.batchEnd,
           batchIndex: b.batchIndex,
-          totalBatches: 2,
+          totalBatches: batches.length,
+          items: b.items,
+          industry: bizHint.industry,
+          botName: bizHint.botName,
           productKnowledge: f1,
           promptRules: f2,
           qaDataset: f3,
@@ -11353,9 +12046,21 @@
 
     let updated = 0;
     const seenInSet = new Set();
+    const caseFor = (item, idx) => allCases.find(c => Number(c.checklist_stt) === Number(item.id)) || allCases[idx];
+    if (genOpts.apply === false) {
+      const questions = {};
+      cl22State.items.forEach((item, idx) => {
+        const matched = caseFor(item, idx);
+        if (matched && matched.question && String(matched.question).trim()) {
+          questions[item.id] = String(matched.question).trim();
+          updated++;
+        }
+      });
+      return { ok: updated > 0, noData: false, updated, engine: lastEngine, domain: detectedDomain, questions };
+    }
     if (allCases.length > 0) {
       cl22State.items.forEach((item, idx) => {
-        const matched = allCases[idx];
+        const matched = caseFor(item, idx);
         if (matched && matched.question && String(matched.question).trim()) {
           let qText = String(matched.question).trim();
           const normKey = qText.toLowerCase().replace(/\s+/g, ' ');
@@ -11377,9 +12082,9 @@
     return { ok: updated > 0, noData: false, updated, engine: lastEngine, domain: detectedDomain };
   }
 
-  async function cl22SpawnAndActivateGuest(guestNumber, flowLabel = 'Checklist 22') {
+  async function cl22SpawnAndActivateGuest(guestNumber, flowLabel = 'Checklist 22', presetName = '') {
     const pageId = state.user?.page_id || state.config?.page_id || '';
-    const guestName = `test check list ${guestNumber}`;
+    const guestName = presetName || vnRandomName(cl22UsedGuestNames());
     const phone = cl22GenerateRandomPhone();
     let guestObj = { name: guestName, phone, email: `testchecklist${guestNumber}_${Date.now()}@bbh.test` };
     try {
@@ -11405,11 +12110,13 @@
     const guestCount = Math.max(1, Math.min(10, parseInt(String(mode || '1'), 10) || 1));
     const allCaseIds = targets.map(t => t.id);
     const threads = [];
+    const used = cl22UsedGuestNames();
     for (let i = 1; i <= guestCount; i++) {
+      const nm = vnRandomName(used);
       threads.push({
         index: i,
-        name: `test check list ${i}`,
-        flowLabel: `Hội thoại liền mạch đủ ${allCaseIds.length} tình huống (test check list ${i})`,
+        name: nm,
+        flowLabel: `Hội thoại liền mạch đủ ${allCaseIds.length} tình huống (${nm})`,
         status: 'pending',
         caseIds: allCaseIds
       });
@@ -11417,6 +12124,23 @@
     return threads;
   }
 
+  const cl22ParallelSwitch = document.getElementById('cl22v-parallel-switch');
+  if (cl22ParallelSwitch && cl22El.multiGuestToggle) {
+    cl22ParallelSwitch.addEventListener('click', () => {
+      cl22El.multiGuestToggle.checked = !cl22El.multiGuestToggle.checked;
+      cl22El.multiGuestToggle.dispatchEvent(new Event('change', { bubbles: true }));
+      cl22Render();
+    });
+  }
+  if (cl22El.guestModeSelect) cl22El.guestModeSelect.addEventListener('change', () => cl22Render());
+  const cl22StepGuests = (delta) => {
+    if (!cl22El.guestModeSelect || cl22State.running) return;
+    const n = Math.max(1, Math.min(5, (parseInt(cl22El.guestModeSelect.value, 10) || 1) + delta));
+    cl22El.guestModeSelect.value = String(n);
+    cl22El.guestModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  document.getElementById('cl22v-guest-dec')?.addEventListener('click', () => cl22StepGuests(-1));
+  document.getElementById('cl22v-guest-inc')?.addEventListener('click', () => cl22StepGuests(1));
   if (cl22El.multiGuestToggle) {
     cl22El.multiGuestToggle.addEventListener('change', () => {
       cl22State.multiGuestEnabled = cl22El.multiGuestToggle.checked;
@@ -11424,7 +12148,6 @@
         cl22El.multiGuestControls.style.display = cl22State.multiGuestEnabled ? 'flex' : 'none';
       }
       if (cl22State.multiGuestEnabled) {
-        cl22State.guestThreads = cl22BuildGuestThreads(cl22State.items, cl22State.guestMode);
         cl22RenderGuestChips();
       }
     });
@@ -11434,7 +12157,6 @@
     cl22El.guestModeSelect.addEventListener('change', () => {
       cl22State.guestMode = cl22El.guestModeSelect.value || 'per_group';
       if (cl22State.multiGuestEnabled) {
-        cl22State.guestThreads = cl22BuildGuestThreads(cl22State.items, cl22State.guestMode);
         cl22RenderGuestChips();
       }
     });
@@ -11445,7 +12167,7 @@
       if (cl22State.running) return;
       const nextNum = cl22GetNextGuestNumber();
       cl22El.btnSpawnGuest.disabled = true;
-      cl22El.btnSpawnGuest.textContent = '⏳ Đang tạo...';
+      cl22El.btnSpawnGuest.textContent = 'Đang tạo...';
       try {
         await cl22SpawnAndActivateGuest(nextNum, `Checklist thủ công #${nextNum}`);
       } finally {
@@ -11468,10 +12190,11 @@
           cl22State.items = CL22_DEFAULT_ITEMS.map((def, i) => ({
             ...def,
             question: (saved[i] && saved[i].question) ? String(saved[i].question) : def.question,
-            status: (saved[i] && ['pending', 'pass', 'fail'].includes(saved[i].status)) ? saved[i].status : 'pending',
+            status: (saved[i] && ['pending', 'pass', 'fail', 'noreply', 'gradeerr'].includes(saved[i].status)) ? saved[i].status : 'pending',
             botReply: (saved[i] && saved[i].botReply) ? String(saved[i].botReply) : '',
             reason: (saved[i] && saved[i].reason) ? String(saved[i].reason) : '',
             guestName: (saved[i] && saved[i].guestName) ? String(saved[i].guestName) : '',
+            override: (saved[i] && saved[i].override && typeof saved[i].override === 'object') ? saved[i].override : null,
             imageDataUrl: (saved[i] && saved[i].imageDataUrl) ? String(saved[i].imageDataUrl) : '',
             imageUrl: (saved[i] && saved[i].imageUrl) ? String(saved[i].imageUrl) : '',
             imageName: (saved[i] && saved[i].imageName) ? String(saved[i].imageName) : ''
@@ -11492,100 +12215,189 @@
         botReply: it.botReply || '',
         reason: it.reason || '',
         guestName: it.guestName || '',
+        override: it.override || null,
         imageDataUrl: it.imageDataUrl || '',
         imageUrl: it.imageUrl || '',
         imageName: it.imageName || ''
       }))));
+      wsTouch(cl22GetStorageKey());
     } catch (_) {}
+  }
+
+  // Người duyệt sửa kết quả khi AI chấm sai (Lỗi → Đạt hoặc Đạt → Lỗi). Bấm lần nữa để bỏ sửa.
+  function cl22ToggleOverride(id) {
+    const viewTh = cl22ViewThread();
+    const isGuestView = !!(viewTh && !viewTh.isPrimary);
+    const target = isGuestView ? (viewTh.results || {})[id] : cl22State.items.find(x => x.id === id);
+    if (!target) return;
+    if (target.override) {
+      target.status = target.override.from;
+      target.reason = target.override.reason || '';
+      if (target.evaluation) target.evaluation = { ...target.evaluation, verdict: target.override.from, human_override: false };
+      target.override = null;
+      showToast('Đã bỏ sửa, trả lại kết quả AI chấm', 'info');
+    } else {
+      if (target.status !== 'pass' && target.status !== 'fail') return;
+      const to = target.status === 'pass' ? 'fail' : 'pass';
+      target.override = { from: target.status, to, reason: target.reason || '', by: state.user?.name || '', at: new Date().toISOString() };
+      target.status = to;
+      target.reason = to === 'pass'
+        ? 'Người duyệt xác nhận: AI chấm sai, câu trả lời này đạt.'
+        : 'Người duyệt xác nhận: câu trả lời này chưa đạt (AI chấm sai).';
+      if (target.evaluation) {
+        target.evaluation = { ...target.evaluation, verdict: to, human_override: true,
+          error_groups: to === 'pass' ? [] : (target.evaluation.error_groups && target.evaluation.error_groups.length ? target.evaluation.error_groups : ['A']),
+          severity: to === 'pass' ? 'none' : (target.evaluation.severity && target.evaluation.severity !== 'none' ? target.evaluation.severity : 'major'),
+          is_hallucination: to === 'pass' ? false : target.evaluation.is_hallucination };
+      }
+      showToast(to === 'pass' ? 'Đã sửa thành Đạt' : 'Đã sửa thành Lỗi', 'success', { desc: 'Báo cáo tạo sau sẽ tính theo kết quả đã duyệt.' });
+    }
+    if (isGuestView) cl22SaveGuests(); else cl22SaveState();
+    cl22Render();
   }
 
   function cl22Render() {
     if (!cl22El.listContainer) return;
-    const total = cl22State.items.length;
-    const passCount = cl22State.items.filter(i => i.status === 'pass').length;
-    const failCount = cl22State.items.filter(i => i.status === 'fail').length;
+    const viewTh = cl22ViewThread();
+    const isGuestView = !!(viewTh && !viewTh.isPrimary);
+    const items = cl22ViewItems();
+    const total = items.length;
+    const passCount = items.filter(i => i.status === 'pass').length;
+    const failCount = items.filter(i => i.status === 'fail').length;
     const doneCount = passCount + failCount;
+    const isRunning = !!cl22State.running;
+    const hasQuestions = items.some(i => (i.question || '').trim());
+    const SPIN = '<svg class="cl22v-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+    const PLAY = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>';
+    const CHEV = '<svg class="cl22v-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
+    // 1) Đầu: nhãn trạng thái · dòng số liệu · thanh tiến độ
     if (cl22El.statsPill) {
-      cl22El.statsPill.textContent = `${doneCount}/${total} • ${passCount} Đạt • ${failCount} Lỗi`;
+      const st = isRunning ? ['Đang chạy', 'info', true]
+        : !hasQuestions ? ['Chưa có câu hỏi', 'muted']
+        : failCount > 0 ? [`${failCount} lỗi`, 'fail']
+        : (doneCount === total && total > 0 ? ['Hoàn tất', 'pass'] : [`${doneCount}/${total}`, 'muted']);
+      cl22El.statsPill.innerHTML = st[2] ? `${SPIN}<span>${st[0]}</span>` : st[0];
+      cl22El.statsPill.className = `cl22-status-pill is-${st[1]}`;
     }
+    const banner = document.getElementById('cl22-domain-banner');
+    if (banner) banner.textContent = `${doneCount}/${total} đã test · ${passCount} đạt · ${failCount} lỗi`;
+    const bar = document.getElementById('cl22v-progress');
+    if (bar) {
+      bar.setAttribute('aria-valuemax', String(total));
+      bar.setAttribute('aria-valuenow', String(doneCount));
+      const [bp, bf] = bar.children;
+      bp.style.width = total ? `${(passCount / total) * 100}%` : '0%';
+      bf.style.width = total ? `${(failCount / total) * 100}%` : '0%';
+    }
+    if (cl22El.btnRunAll) {
+      cl22El.btnRunAll.style.display = isRunning ? 'none' : '';
+      if (!isRunning) cl22El.btnRunAll.innerHTML = `<span>${doneCount === total && total > 0 ? 'Chạy lại' : 'Chạy tất cả'}</span>`;
+      cl22El.btnRunAll.disabled = isRunning || !hasQuestions;
+    }
+    if (cl22El.btnStop) cl22El.btnStop.style.display = isRunning ? '' : 'none';
+    if (cl22El.btnGenerateAi && !cl22El.btnGenerateAi.dataset.busy) cl22El.btnGenerateAi.disabled = isRunning;
 
+    // 2) Chip lọc
     if (cl22El.filterBar) {
+      const cnt = { all: total, pending: total - doneCount, pass: passCount, fail: failCount };
+      const LBL = { all: 'Tất cả', pending: 'Chờ', pass: 'Đạt', fail: 'Lỗi' };
       cl22El.filterBar.querySelectorAll('[data-cl22-filter]').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-cl22-filter') === cl22State.filter);
+        const k = btn.getAttribute('data-cl22-filter');
+        const on = k === cl22State.filter;
+        btn.className = `cl22v-chip${on ? ` active is-${k}` : ''}`;
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.innerHTML = `${LBL[k] || k} <span class="cl22v-num">${cnt[k] ?? 0}</span>`;
       });
     }
+
+    // 3) 5 nhóm thu gọn
+    if (!cl22State.openGroups) {
+      const firstOpen = CL22_GROUPS.find(g => items.some(i => i.group === g.id && i.status !== 'pass'));
+      cl22State.openGroups = new Set([firstOpen ? firstOpen.id : CL22_GROUPS[0].id]);
+    }
+    const matches = (i) => cl22State.filter === 'all' ? true
+      : cl22State.filter === 'pending' ? (i.status !== 'pass' && i.status !== 'fail')
+      : i.status === cl22State.filter;
 
     let html = '';
     CL22_GROUPS.forEach(grp => {
-      const grpItems = cl22State.items.filter(i => i.group === grp.id);
-      const visibleItems = grpItems.filter(i => {
-        if (cl22State.filter === 'all') return true;
-        if (cl22State.filter === 'pending') return i.status === 'pending' || i.status === 'running';
-        return i.status === cl22State.filter;
-      });
+      const grpItems = items.filter(i => i.group === grp.id);
+      const visibleItems = grpItems.filter(matches);
       if (visibleItems.length === 0) return;
+      const gPass = grpItems.filter(i => i.status === 'pass').length;
+      const gFail = grpItems.filter(i => i.status === 'fail').length;
+      const gDone = gPass + gFail;
+      const countCls = gFail > 0 ? 'is-fail' : (gDone === grpItems.length && grpItems.length > 0 ? 'is-pass' : '');
+      const forcedOpen = cl22State.filter !== 'all' || visibleItems.some(i => i.status === 'running');
+      const open = forcedOpen || cl22State.openGroups.has(grp.id);
+      const head = `<button type="button" class="cl22v-group-head" data-cl22-group="${grp.id}" aria-expanded="${open}">
+          <span class="cl22v-group-name">${CHEV}<span>${escapeHtml(grp.label)}</span></span>
+          <span class="cl22v-group-count ${countCls}">${gDone}/${grpItems.length}</span>
+        </button>`;
+      if (!open) { html += `<section class="cl22v-group is-collapsed">${head}</section>`; return; }
 
-      const grpPass = grpItems.filter(i => i.status === 'pass').length;
-      html += `<div class="cl22-group-block">
-        <div class="cl22-group-header">
-          <span>${escapeHtml(grp.label)}</span>
-          <span style="font-family:var(--font-mono);font-variant-numeric:tabular-nums;">${grpPass}/${grpItems.length}</span>
-        </div>`;
-
+      html += `<section class="cl22v-group">${head}<div class="cl22v-rows">`;
       visibleItems.forEach(item => {
-        const statusCls = item.status === 'pass' ? 'is-pass' : (item.status === 'fail' ? 'is-fail' : (item.status === 'running' ? 'is-running' : ''));
-        const dotCls = item.status === 'pass' ? 'pass' : (item.status === 'fail' ? 'fail' : (item.status === 'running' ? 'warn' : 'muted'));
-        const statusLabel = item.status === 'pass' ? 'Đạt' : (item.status === 'fail' ? 'Lỗi' : (item.status === 'running' ? 'Đang test...' : 'Chờ'));
+        const num = `#${String(item.id).padStart(2, '0')}`;
+        const st = item.status;
+        const rowCls = st === 'fail' ? 'is-fail' : st === 'running' ? 'is-running' : (st === 'noreply' || st === 'gradeerr') ? 'is-warn' : '';
+        const pill = st === 'pass' ? '<span class="cl22v-pill is-pass">Đạt</span>'
+          : st === 'fail' ? '<span class="cl22v-pill is-fail">Lỗi</span>'
+          : st === 'running' ? `<span class="cl22v-pill is-info">${SPIN}<span>Đang test</span></span>`
+          : st === 'noreply' ? '<span class="cl22v-pill is-warn">Không phản hồi</span>'
+          : st === 'gradeerr' ? '<span class="cl22v-pill is-warn">Lỗi khi chấm</span>'
+          : '<span class="cl22v-pill">Chờ</span>';
+        const testBtn = (st === 'running' || isGuestView) ? '' : `<button type="button" class="cl22v-test" data-cl22-run="${item.id}" ${isRunning ? 'disabled' : ''} aria-label="Test tình huống ${num}">${PLAY}<span>Test</span></button>`;
+        const ovTag = item.override ? '<span class="cl22v-ov-tag" title="Kết quả đã được người duyệt sửa">Đã duyệt tay</span>' : '';
+        const ovBtn = (st === 'pass' || st === 'fail') && !isRunning
+          ? `<button type="button" class="cl22v-link cl22v-ov" data-cl22-ov="${item.id}">${item.override ? 'Bỏ sửa' : (st === 'fail' ? 'AI chấm sai → Đạt' : 'AI chấm sai → Lỗi')}</button>`
+          : '';
+        const reasonBox = st === 'fail' && item.reason ? `<p class="cl22v-reason is-fail">${escapeHtml(item.reason)}</p>`
+          : (st === 'noreply' || st === 'gradeerr') && item.reason ? `<p class="cl22v-reason is-warn">${escapeHtml(item.reason)}</p>` : '';
+        const foot = st === 'fail'
+          ? `<div class="cl22v-foot"><span class="cl22v-foot-links"><button type="button" class="cl22v-link cl22-view-flow" data-cl22-flow="${item.id}">Xem trong luồng</button>${ovBtn}</span>${testBtn}</div>`
+          : `<div class="cl22v-foot"><span class="cl22v-goal" title="${escapeHtml(item.goal || '')}">Mục tiêu: ${escapeHtml(item.goal || '')}</span>${ovBtn}${testBtn}</div>`;
         const hasImg = Boolean(item.imageDataUrl || item.imageUrl);
         const imgSrc = item.imageDataUrl || item.imageUrl || '';
-        html += `
-          <div class="cl22-card ${statusCls}" data-cl22-id="${item.id}">
-            <div class="cl22-card-top">
-              <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-                <span class="emil-status-dot ${dotCls}" title="${statusLabel}"></span>
-                <span class="cl22-num">#${String(item.id).padStart(2, '0')}</span>
-                <span class="cl22-title">${escapeHtml(item.title)}</span>
-              </div>
-              <button type="button" class="emil-ghost-btn cl22-run-one-btn" data-cl22-run="${item.id}" ${cl22State.running ? 'disabled' : ''} style="font-size:10px;padding:2px 7px;flex-shrink:0;">
-                ${item.status === 'running' ? '⏳' : '▶ Test'}
-              </button>
-            </div>
-            <input type="text" class="cl22-q-input" data-cl22-q="${item.id}" value="${escapeHtml(item.question)}" placeholder="Nhập câu hỏi kiểm thử (hoặc đính kèm ảnh bên dưới)...">
+        const imgAttachHtml = !isGuestView ? `
             <div class="test-img-attach-row">
-              <button type="button" class="test-img-btn cl22-attach-img-btn" data-cl22-img="${item.id}" ${cl22State.running ? 'disabled' : ''} title="Đính kèm hình ảnh để test xem AI có hiểu ảnh & ngữ cảnh không">
+              <button type="button" class="test-img-btn cl22-attach-img-btn" data-cl22-img="${item.id}" ${isRunning ? 'disabled' : ''} title="Đính kèm hình ảnh để test xem AI có hiểu ảnh & ngữ cảnh không">
                 🖼️ ${hasImg ? 'Đổi ảnh' : 'Gửi kèm ảnh'}
               </button>
               ${hasImg ? `
                 <div class="test-img-preview-chip">
                   <img src="${escapeHtml(imgSrc)}" class="test-img-thumb" alt="Ảnh test">
                   <span class="test-img-name" title="${escapeHtml(item.imageName || 'ảnh test')}">${escapeHtml(item.imageName || 'ảnh test')}</span>
-                  <button type="button" class="test-img-remove cl22-remove-img-btn" data-cl22-rmimg="${item.id}" ${cl22State.running ? 'disabled' : ''} title="Gỡ ảnh đính kèm">✕</button>
+                  <button type="button" class="test-img-remove cl22-remove-img-btn" data-cl22-rmimg="${item.id}" ${isRunning ? 'disabled' : ''} title="Gỡ ảnh đính kèm">✕</button>
                 </div>
               ` : ''}
+            </div>` : '';
+        html += `
+          <div class="cl22v-row ${rowCls}" data-cl22-id="${item.id}">
+            <div class="cl22v-row-top">
+              <div class="cl22v-row-title"><span class="cl22v-id">${num}</span><span class="cl22v-name">${escapeHtml(item.title)}</span></div>
+              <span class="cl22v-pills">${ovTag}${pill}</span>
             </div>
-            <div class="cl22-goal">Mục tiêu: ${escapeHtml(item.goal)}</div>
-            ${(item.botReply || item.reason) ? `
-              <div class="cl22-result-box">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <b style="color:${item.status === 'pass' ? '#0D9488' : '#DC2626'};">${item.status === 'pass' ? 'ĐẠT' : 'LỖI'}</b>
-                  ${item.guestName ? `<span class="cl22-guest-tag">👤 ${escapeHtml(item.guestName)}</span>` : '<span style="font-size:10px;color:var(--text-muted);">Bot trả lời &amp; đánh giá</span>'}
-                </div>
-                ${item.botReply ? `<div style="color:var(--text-primary);white-space:pre-wrap;max-height:76px;overflow-y:auto;">${escapeHtml(item.botReply)}</div>` : ''}
-                ${item.reason ? `<div style="color:var(--text-secondary);border-top:1px solid var(--border-subtle);padding-top:4px;">${escapeHtml(item.reason)}</div>` : ''}
-              </div>
-            ` : ''}
-          </div>
-        `;
+            <input type="text" class="cl22-q-input cl22v-input" data-cl22-q="${item.id}" value="${escapeHtml(item.question || '')}" placeholder="Chưa có câu hỏi — bấm Sinh 22 câu hoặc tự nhập..." aria-label="Câu hỏi mẫu ${num}"${isGuestView ? ' readonly' : ''}>
+            ${imgAttachHtml}
+            ${reasonBox}
+            ${foot}
+          </div>`;
       });
-      html += `</div>`;
+      html += `</div></section>`;
     });
 
-    if (!html) {
-      html = `<div class="clean-card" style="text-align:center;color:var(--text-muted);font-size:11.5px;padding:18px 12px;">Không có tình huống nào khớp bộ lọc hiện tại.</div>`;
-    }
+    if (!html) html = `<div class="cl22v-empty">Không có tình huống nào khớp bộ lọc hiện tại.</div>`;
     cl22El.listContainer.innerHTML = html;
 
+    cl22El.listContainer.querySelectorAll('[data-cl22-group]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-cl22-group');
+        if (cl22State.openGroups.has(id)) cl22State.openGroups.delete(id); else cl22State.openGroups.add(id);
+        cl22Render();
+      });
+    });
     cl22El.listContainer.querySelectorAll('.cl22-q-input').forEach(inp => {
       inp.addEventListener('change', () => {
         const id = Number(inp.getAttribute('data-cl22-q'));
@@ -11596,14 +12408,22 @@
         }
       });
     });
-
-    cl22El.listContainer.querySelectorAll('.cl22-run-one-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = Number(btn.getAttribute('data-cl22-run'));
-        cl22RunCases([id]);
-      });
+    cl22El.listContainer.querySelectorAll('.cl22-view-flow').forEach(btn => {
+      btn.addEventListener('click', () => switchRightTab('transcript'));
     });
-
+    cl22El.listContainer.querySelectorAll('[data-cl22-ov]').forEach(btn => {
+      btn.addEventListener('click', () => cl22ToggleOverride(Number(btn.getAttribute('data-cl22-ov'))));
+    });
+    const rerunBtn = document.getElementById('btn-cl22-rerun-failed');
+    if (rerunBtn) {
+      const redo = isGuestView ? [] : cl22State.items.filter(i => ['fail', 'noreply', 'gradeerr'].includes(i.status) && (i.question || '').trim());
+      rerunBtn.hidden = isRunning || redo.length === 0;
+      rerunBtn.innerHTML = `<span>Chạy lại ${redo.length} câu lỗi</span>`;
+      rerunBtn.onclick = () => cl22RunCases(redo.map(i => i.id), { sequential: true });
+    }
+    cl22El.listContainer.querySelectorAll('[data-cl22-run]').forEach(btn => {
+      btn.addEventListener('click', () => cl22RunCases([Number(btn.getAttribute('data-cl22-run'))]));
+    });
     cl22El.listContainer.querySelectorAll('.cl22-attach-img-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = Number(btn.getAttribute('data-cl22-img'));
@@ -11614,7 +12434,6 @@
         sharedInput.click();
       });
     });
-
     cl22El.listContainer.querySelectorAll('.cl22-remove-img-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const id = Number(btn.getAttribute('data-cl22-rmimg'));
@@ -11628,6 +12447,34 @@
         }
       });
     });
+
+    // 4) Dòng "Nhiều khách song song"
+    const sw = document.getElementById('cl22v-parallel-switch');
+    if (sw && cl22El.multiGuestToggle) {
+      const on = !!cl22El.multiGuestToggle.checked;
+      const n = cl22El.guestModeSelect ? (parseInt(cl22El.guestModeSelect.value, 10) || 1) : 1;
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      document.getElementById('cl22v-parallel')?.classList.toggle('is-on', on);
+      const lbl = document.getElementById('cl22v-parallel-label');
+      if (lbl) lbl.textContent = on ? 'Song song' : 'Nhiều khách song song';
+      const cnt = document.getElementById('cl22v-guest-count');
+      if (cnt) cnt.textContent = `${n} khách`;
+      const stepper = document.getElementById('cl22v-guest-stepper');
+      if (stepper) stepper.hidden = !on;
+      if (cl22El.btnSpawnGuest) cl22El.btnSpawnGuest.hidden = on;
+      const dec = document.getElementById('cl22v-guest-dec');
+      const inc = document.getElementById('cl22v-guest-inc');
+      if (dec) dec.disabled = isRunning || n <= 1;
+      if (inc) inc.disabled = isRunning || n >= 5;
+    }
+    cl22RenderGuestStrip();
+    const viewNote = document.getElementById('cl22v-view-note');
+    if (viewNote) {
+      viewNote.hidden = !isGuestView;
+      if (isGuestView) viewNote.innerHTML = `Đang xem kết quả của <b>${escapeHtml(viewTh.name)}</b> · <button type="button" class="cl22v-link" id="cl22v-view-back">Về khách chính</button>`;
+      const back = document.getElementById('cl22v-view-back');
+      if (back) back.onclick = () => { cl22State.viewGuest = null; cl22SaveGuests(); cl22Render(); };
+    }
   }
 
   const cl22SharedImgInput = document.getElementById('cl22-shared-image-input');
@@ -11663,6 +12510,8 @@
     const guestLabel = opts.guestName || (state.activeTestUser && state.activeTestUser.name) || '';
 
     item.status = 'running';
+    item.evaluation = null;
+    item.override = null;
     if (guestLabel) item.guestName = guestLabel;
     cl22Render();
 
@@ -11681,7 +12530,6 @@
     const sentAt = Date.now();
     const hasAttachedImg = Boolean(item.imageDataUrl || item.imageUrl);
     if (cl22El.progressText) cl22El.progressText.textContent = `${guestLabel ? `[${guestLabel}] ` : ''}#${item.id}: Đang gửi ${hasAttachedImg ? 'hình ảnh & câu hỏi ' : ''}& chờ bot trả lời...`;
-
     const parsedItemQ = parseQuestionWithImage(item.question || '');
     const useImgData = item.imageDataUrl || parsedItemQ.imageDataUrl || '';
     const useImgUrl = item.imageUrl || parsedItemQ.imageUrl || '';
@@ -11704,17 +12552,68 @@
     const replies = waitRes.replies || [];
     const botText = replies.join('\n').trim();
 
+    // Bot không trả lời trong thời gian chờ → không chấm, không tính là lỗi bot
+    if (!botText) {
+      if (cl22State.stopRequested) { item.status = 'pending'; cl22Render(); return false; }
+      item.status = 'noreply';
+      item.botReply = '';
+      item.reason = `Bot không phản hồi sau ${maxWait} giây. Không tính là lỗi bot — hãy chạy lại ca này.`;
+      if (Array.isArray(opts.conversationHistory)) {
+        const turnNum = Math.floor(opts.conversationHistory.length / 2) + 1;
+        opts.conversationHistory.push({ role: 'user', text: item.question, turn: turnNum });
+      }
+      cl22SaveState();
+      cl22Render();
+      return true;
+    }
+
+    // Chế độ hỏi tiếp trong khung chat chính
+    const prevHist = Array.isArray(opts.conversationHistory) ? opts.conversationHistory : [];
+    const t0 = Math.floor(prevHist.length / 2) + 1;
+    const fuTurns = [...prevHist, { role: 'user', text: item.question, turn: t0 }, { role: 'bot', text: botText, turn: t0 }];
+    const fuParts = [botText];
+    const fuReplies = [...replies];
+    let fuLast = replies;
+    for (let k = 0; k < cl22FollowUpCount(); k++) {
+      if (cl22State.stopRequested || !CL22_ASKS_BACK.test(fuLast.join('\n').replace(/[\u200B-\u200D\uFEFF]/g, '').trim().split('\n').slice(-2).join('\n'))) break;
+      if (cl22El.progressText) cl22El.progressText.textContent = `#${item.id}: Bot hỏi lại — khách đang trả lời tiếp (lượt ${k + 1})...`;
+      let msg = '';
+      try {
+        const r = await api('/api/qa-tester/next-human-turn', 'POST', {
+          testCase: { case_title: `#${item.id} ${item.title}`, goal: item.goal, question: item.question, persona: guestLabel },
+          liveTranscript: fuTurns.map(m => ({ role: m.role === 'user' ? 'client' : 'bot', text: m.text })),
+          latestBotReplies: fuLast, turnIndex: k + 2, minTurns: 1, maxTurns: cl22FollowUpCount() + 1, deepToClosing: false, pageId
+        });
+        msg = String((r && r.next_message) || '').trim();
+      } catch (_) {}
+      if (!msg) break;
+      const base2 = await captureBotMessageBaselineIds(pageId);
+      const at2 = Date.now();
+      sendPromptToChat(msg);
+      const w2 = await waitForLiveBotReply(pageId, at2, maxWait, base2);
+      const r2 = w2.replies || [];
+      fuTurns.push({ role: 'user', text: msg, turn: t0 + k + 1 });
+      if (!r2.length) { fuParts.push(`↳ Khách: ${msg}\n↳ Bot: (không trả lời)`); break; }
+      fuTurns.push({ role: 'bot', text: r2.join('\n'), turn: t0 + k + 1 });
+      fuReplies.push(...r2);
+      fuParts.push(`↳ Khách: ${msg}\n↳ Bot: ${r2.join('\n')}`);
+      fuLast = r2;
+    }
+    const hasFollow = fuParts.length > 1;
+
     if (cl22El.progressText) cl22El.progressText.textContent = `#${item.id}: AI đang chấm theo mục tiêu kiểm tra...`;
     try {
-      const evalRes = await api('/api/qa-tester/evaluate-item', 'POST', {
+      const evalRes = await api('/api/qa-tester/evaluate-item', 'POST', hasFollow ? {
+        testCase: { id: `cl22_${item.id}`, mode: 'checklist_22', group: item.group, case_title: `#${item.id} ${item.title}`, question: item.question, expected_behavior: item.goal },
+        botReplies: fuReplies, conversationTurns: fuTurns, pageId, clientId: getActiveBbhClientId() || 'checklist_22'
+      } : {
         testCase: {
           id: `cl22_${item.id}`,
           mode: 'checklist_22',
           group: item.group,
           case_title: `#${item.id} ${item.title}`,
-          question: `${hasAttachedImg ? '[Khách đã gửi kèm hình ảnh sản phẩm/mẫu] ' : ''}${parsedItemQ.text || item.question}`,
-          expected_behavior: `${item.goal}${hasAttachedImg ? ' (AI phải hiểu đúng hình ảnh khách vừa gửi trong ngữ cảnh hội thoại)' : ''}`,
-          has_image: Boolean(useImgData || useImgUrl)
+          question: item.question,
+          expected_behavior: item.goal
         },
         botReplies: replies,
         conversationTurns: Array.isArray(opts.conversationHistory) && opts.conversationHistory.length > 0
@@ -11730,17 +12629,12 @@
         pageId,
         clientId: getActiveBbhClientId() || 'checklist_22'
       });
-      if (Array.isArray(opts.conversationHistory)) {
-        const turnNum = Math.floor(opts.conversationHistory.length / 2) + 1;
-        opts.conversationHistory.push(
-          { role: 'user', text: item.question, turn: turnNum },
-          { role: 'bot', text: botText || '(Không nhận được phản hồi)', turn: turnNum }
-        );
-      }
+      if (Array.isArray(opts.conversationHistory)) opts.conversationHistory.push(...fuTurns.slice(prevHist.length));
       const ev = evalRes.evaluation || {};
       const isPass = ev.verdict === 'pass' || ev.passed === true;
+      item.evaluation = ev;
       item.status = isPass ? 'pass' : 'fail';
-      item.botReply = botText || '(Không nhận được phản hồi trong thời gian chờ)';
+      item.botReply = fuParts.join('\n\n') || '(Không nhận được phản hồi trong thời gian chờ)';
       item.reason = ev.reason || ev.summary || (isPass ? 'Đạt mục tiêu kiểm tra.' : 'Chưa đạt mục tiêu kiểm tra.');
       if (evalRes.record) {
         state.evaluations.unshift(evalRes.record);
@@ -11749,16 +12643,787 @@
       }
       saveHistoryToLocalVault();
     } catch (err) {
-      item.status = 'fail';
-      item.botReply = botText || '(Không có phản hồi)';
-      item.reason = 'Lỗi chấm điểm: ' + err.message;
+      // Lỗi của AI giám khảo, không phải lỗi bot
+      item.status = 'gradeerr';
+      item.botReply = botText;
+      item.reason = 'AI giám khảo chưa chấm được: ' + err.message + '. Không tính là lỗi bot — hãy chạy lại ca này.';
     }
     cl22SaveState();
     cl22Render();
     return true;
   }
 
-  async function cl22RunCases(ids = []) {
+  // ===== Chạy NHIỀU KHÁCH CÙNG LÚC (gửi tin qua máy chủ, mỗi khách 1 client_id riêng) =====
+  const cl22Sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+  function cl22GuestsKey() { return cl22GetStorageKey() + '_guests'; }
+
+  function cl22SaveGuests() {
+    try {
+      const list = (cl22State.guestThreads || []).filter(t => t.clientId || t.status === 'error').map(t => ({
+        index: t.index, number: t.number, name: t.name, clientId: t.clientId, pageId: t.pageId,
+        isPrimary: !!t.isPrimary, questions: t.questions || {},
+        results: Object.fromEntries(Object.entries(t.results || {}).map(([k, r]) => [k, { status: r.status, botReply: r.botReply || '', reason: r.reason || '', override: r.override || null }])),
+        status: t.status === 'active' ? 'pending' : t.status, error: t.error || ''
+      }));
+      localStorage.setItem(cl22GuestsKey(), JSON.stringify({ list, viewGuest: cl22State.viewGuest || null, runAt: cl22State.guestRunAt || null }));
+      wsTouch(cl22GuestsKey());
+    } catch (_) {}
+  }
+
+  function cl22LoadGuests() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(cl22GuestsKey()) || 'null');
+      if (raw && Array.isArray(raw.list) && raw.list.length) {
+        cl22State.guestThreads = raw.list.map(t => ({ ...t, caseIds: cl22State.items.map(i => i.id) }));
+        cl22State.viewGuest = raw.viewGuest || null;
+        cl22State.guestRunAt = raw.runAt || null;
+        return;
+      }
+    } catch (_) {}
+    cl22State.guestThreads = [];
+    cl22State.viewGuest = null;
+  }
+
+  function cl22ViewThread() {
+    const v = cl22State.viewGuest;
+    if (!v) return null;
+    return (cl22State.guestThreads || []).find(t => t.index === v && t.clientId) || null;
+  }
+
+  function cl22ViewItems() {
+    const th = cl22ViewThread();
+    if (!th || th.isPrimary) return cl22State.items;
+    return cl22State.items.map(it => {
+      const r = (th.results || {})[it.id] || {};
+      return {
+        ...it,
+        question: (th.questions || {})[it.id] || it.question,
+        status: r.status || 'pending',
+        botReply: r.botReply || '',
+        reason: r.reason || ''
+      };
+    });
+  }
+
+  function cl22ThreadCounts(th) {
+    const res = Object.values(th.results || {});
+    const total = (th.caseIds || []).length || cl22State.items.length;
+    const pass = res.filter(r => r.status === 'pass').length;
+    const fail = res.filter(r => r.status === 'fail').length;
+    const warn = res.filter(r => r.status === 'noreply' || r.status === 'gradeerr').length;
+    return { total, pass, fail, warn, done: pass + fail + warn };
+  }
+
+  function cl22RenderGuestStrip() {
+    const strip = document.getElementById('cl22v-guest-strip');
+    if (!strip) return;
+    const list = (cl22State.guestThreads || []).filter(t => t.clientId || t.status === 'error' || t.status === 'active');
+    if (!list.length) { strip.hidden = true; strip.innerHTML = ''; return; }
+    strip.hidden = false;
+    const anyRunning = list.some(t => t.status === 'active');
+    const primary = list.find(t => t.isPrimary) || list[0];
+    const viewIdx = cl22ViewThread() ? cl22State.viewGuest : primary.index;
+    const when = cl22State.guestRunAt ? new Date(cl22State.guestRunAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+    const title = anyRunning
+      ? (list.length > 1 ? `Đang chạy ${list.length} khách cùng lúc` : `Đang chạy với khách ${list[0].name}`)
+      : `Lần chạy gần nhất · ${list.length} khách${when ? ` · ${when}` : ''}`;
+    const SPIN = '<svg class="cl22v-spin" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>';
+    const rows = list.map(t => {
+      const c = cl22ThreadCounts(t);
+      const pill = t.status === 'active' ? `<span class="cl22v-pill is-info">${SPIN}<span>Đang chạy</span></span>`
+        : t.status === 'error' ? '<span class="cl22v-pill is-fail">Lỗi gửi tin</span>'
+        : t.status === 'done' ? (c.fail ? '<span class="cl22v-pill is-fail">Có lỗi</span>' : (c.warn ? '<span class="cl22v-pill is-warn">Cần chạy lại</span>' : '<span class="cl22v-pill is-pass">Xong</span>'))
+        : '<span class="cl22v-pill">Đã dừng</span>';
+      const parts = [`${c.done}/${c.total} câu`];
+      if (c.pass) parts.push(`<span class="is-pass">${c.pass} đạt</span>`);
+      if (c.fail) parts.push(`<span class="is-fail">${c.fail} lỗi</span>`);
+      if (c.warn) parts.push(`<span class="is-warn">${c.warn} chưa phản hồi</span>`);
+      const sub = t.status === 'error' && t.error ? `<span class="is-fail">${escapeHtml(t.error)}</span>` : parts.join(' · ');
+      const isView = t.index === viewIdx;
+      return `<button type="button" class="cl22v-gs${isView ? ' is-view' : ''}" data-cl22-guest="${t.index}" aria-pressed="${isView}" title="Bấm để xem kết quả và mở hội thoại của ${escapeHtml(t.name)} ở khung chat giữa">
+          <span class="cl22v-gs-main"><span class="cl22v-gs-name">${escapeHtml(t.name)}${t.isPrimary ? ' <em>(chính)</em>' : ''}</span>${pill}</span>
+          <span class="cl22v-gs-sub">${sub}</span>
+        </button>`;
+    }).join('');
+    const canReport = !anyRunning && list.some(t => Object.values(t.results || {}).some(r => r && (r.status === 'pass' || r.status === 'fail')));
+    strip.innerHTML = `<div class="cl22v-gs-head"><span>${escapeHtml(title)}</span>${canReport ? '<button type="button" class="cl22v-gs-report" id="cl22v-gs-report">Tạo báo cáo</button>' : ''}</div><div class="cl22v-gs-list">${rows}</div><div class="cl22v-gs-hint">Bấm vào 1 khách để xem kết quả và hội thoại ở khung chat giữa.</div>`;
+    strip.querySelector('#cl22v-gs-report')?.addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true; b.textContent = 'Đang tạo…';
+      const items = cl22State.items || [];
+      const entries = [];
+      list.forEach(th => items.forEach(it => {
+        const r = (th.results || {})[it.id];
+        if (r && (r.status === 'pass' || r.status === 'fail')) {
+          entries.push(cl22ReportEntry(it, r.question || (th.questions || {})[it.id] || it.question, r.botReply, r.evaluation || cl22FallbackEval(r), th.name));
+        }
+      }));
+      const rep = await cl22CompileReport(entries, `Checklist 22 · ${list.length} khách chạy cùng lúc`);
+      if (!rep) showToast('Chưa đủ câu đã chấm để tạo báo cáo.', 'warning');
+      cl22RenderGuestStrip();
+    });
+    strip.querySelectorAll('[data-cl22-guest]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-cl22-guest'));
+        const th = (cl22State.guestThreads || []).find(t => t.index === idx);
+        if (!th) return;
+        cl22State.viewGuest = th.isPrimary ? null : idx;
+        cl22SaveGuests();
+        cl22Render();
+        if (th.clientId) cl22OpenGuestChat(th);
+      });
+    });
+  }
+
+  // Mở hội thoại của 1 khách test ngay trong khung chat thật ở giữa.
+  // Khung chat nhúng chỉ nạp lịch sử lúc khởi động, theo mã khách lưu trong bộ nhớ riêng của nó:
+  // ghi mã khách vào đó (postMessage), rồi nạp lại khung chat.
+  function cl22OpenGuestChat(th) {
+    if (!th || !th.clientId) return;
+    const pageId = th.pageId || state.user?.page_id || state.config?.page_id || '';
+    if (bbhOpenClientInIframe(pageId, th.clientId)) showToast(`Đang mở hội thoại của ${th.name}`, 'info');
+  }
+
+  function bbhOpenClientInIframe(pageId, clientId) {
+    const iframe = getBbhIframe();
+    if (!iframe || !iframe.contentWindow || !pageId || !clientId) {
+      showToast('Khung chat chưa sẵn sàng, thử lại sau giây lát.', 'info');
+      return false;
+    }
+    const th = { clientId };
+    const payload = { page_id: pageId, client_id: clientId };
+    cl22State.openingGuestClientId = clientId;
+    try {
+      localStorage.setItem(`data_embed_chat_${pageId}`, JSON.stringify(payload));
+      localStorage.setItem('bbh_last_client_id', th.clientId);
+      localStorage.setItem(`bbh_last_client_id_${pageId}`, th.clientId);
+    } catch (_) {}
+    state.clientId = th.clientId;
+    try { iframe.contentWindow.postMessage({ data_embed_chat: payload }, '*'); } catch (_) {}
+    setTimeout(() => {
+      if (cl22State.openingGuestClientId !== th.clientId) return;
+      const fr = getBbhIframe();
+      if (!fr) return;
+      fr.src = fr.src;
+    }, 400);
+    if (el.clientIdDisplay) el.clientIdDisplay.textContent = clientId;
+    return true;
+  }
+
+  async function cl22ReadBotIds(pageId, clientId) {
+    try {
+      const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(clientId)}&limit=100`, 'GET');
+      return (res && Array.isArray(res.messages) ? res.messages : []).filter(m => m.role === 'bot').map(m => String(m.id));
+    } catch (_) { return []; }
+  }
+
+  async function cl22WaitServerReply(pageId, clientId, baselineIds, maxWait) {
+    const deadline = Date.now() + maxWait * 1000;
+    const excludeParam = baselineIds.length ? `&exclude_ids=${encodeURIComponent(baselineIds.join(','))}` : '';
+    let replies = [], lastCount = 0, stable = 0;
+    await cl22Sleep(2600);
+    while (!cl22State.stopRequested) {
+      try {
+        const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(clientId)}&limit=100&use_baseline=1${excludeParam}`, 'GET');
+        if (res && res.ok && Array.isArray(res.botReplies) && res.botReplies.length) {
+          replies = res.botReplies.map(b => b.text).filter(Boolean);
+          if (replies.length === lastCount) {
+            if (++stable >= 2) break;
+          } else { lastCount = replies.length; stable = 0; }
+        }
+      } catch (_) {}
+      if (Date.now() >= deadline) break;
+      await cl22Sleep(2200);
+    }
+    return replies;
+  }
+
+  // Chế độ hỏi tiếp: bot hỏi lại khách → khách ảo đọc câu bot, trả lời tiếp như người thật
+  const CL22_ASKS_BACK = /\?|cho (em|mình|shop|bên em) (biết|xin|hỏi)|(anh|chị|bạn|anh\/chị|a\/c|mình)\s*(đang\s*|có\s*|muốn\s*)?(cần|muốn|dự định|quan tâm|ưng|thích|chọn|dùng|mua|đặt|ở)\b.*\b(hay|hoặc|không|chưa|nào|gì|sao|đâu|bao nhiêu|mấy)\b|bao nhiêu|loại nào|mẫu nào|gói nào|ở đâu|khu vực nào|khi nào|ngày nào|mấy (người|cái|chiếc|bộ|phòng)|số điện thoại|sđt|zalo|địa chỉ (giao|nhận)|\b(hay|hoặc)\b[^.\n]*\b(ạ|nhỉ|nha|nhé|vậy)\s*$|^\s*(hay|hoặc)\s+\S.*$|\b(không|chưa|nào|gì|sao|đâu|nhỉ|hả|chứ)\s*(ạ|nha|nhé|vậy)?\s*[.!…]*\s*$/im;
+  function cl22SessionName() {
+    return String(document.getElementById('cl22-session-name')?.value || '').trim().slice(0, 120);
+  }
+
+  function cl22FollowUpCount() {
+    return Math.max(0, Math.min(2, parseInt(cl22El.followUp?.value || '0', 10) || 0));
+  }
+  async function cl22FollowUpLoop({ item, question, replies, history, turn, pageId, clientId, name, maxWait }) {
+    const turns = [...history, { role: 'user', text: question, turn }, { role: 'bot', text: replies.join('\n'), turn }];
+    const allReplies = [...replies];
+    const parts = [replies.join('\n')];
+    let last = replies;
+    const max = cl22FollowUpCount();
+    for (let k = 0; k < max; k++) {
+      if (cl22State.stopRequested || !CL22_ASKS_BACK.test(last.join('\n').replace(/[\u200B-\u200D\uFEFF]/g, '').trim().split('\n').slice(-2).join('\n'))) break;
+      let msg = '';
+      try {
+        const r = await api('/api/qa-tester/next-human-turn', 'POST', {
+          testCase: { case_title: `#${item.id} ${item.title}`, goal: item.goal, question, persona: name },
+          liveTranscript: turns.map(m => ({ role: m.role === 'user' ? 'client' : 'bot', text: m.text })),
+          latestBotReplies: last, turnIndex: k + 2, minTurns: 1, maxTurns: max + 1, deepToClosing: false, pageId, clientId
+        });
+        msg = String((r && r.next_message) || '').trim();
+      } catch (_) {}
+      if (!msg) break;
+      const baseline = await cl22ReadBotIds(pageId, clientId);
+      const sent = await api('/api/bbh/send-message', 'POST', { page_id: pageId, client_id: clientId, text: msg, name }).catch(() => null);
+      if (!sent || !sent.ok) break;
+      const r2 = await cl22WaitServerReply(pageId, clientId, baseline, maxWait);
+      const t2 = turn + k + 1;
+      turns.push({ role: 'user', text: msg, turn: t2 });
+      if (!r2.length) { parts.push(`↳ Khách: ${msg}\n↳ Bot: (không trả lời)`); break; }
+      turns.push({ role: 'bot', text: r2.join('\n'), turn: t2 });
+      allReplies.push(...r2);
+      parts.push(`↳ Khách: ${msg}\n↳ Bot: ${r2.join('\n')}`);
+      last = r2;
+    }
+    const display = parts.join('\n\n');
+    return { turns, allReplies, display, extra: { turns, display } };
+  }
+
+  (function cl22InitFollowUp() {
+    const el = document.getElementById('cl22-follow-up');
+    if (!el) return;
+    el.value = localStorage.getItem('bbh_cl22_follow_up') ?? '1';
+    el.addEventListener('change', () => localStorage.setItem('bbh_cl22_follow_up', el.value));
+  })();
+
+  async function cl22GradeReply(item, question, replies, history, pageId, clientId, extra = null) {
+    const botText = extra && extra.display ? extra.display : replies.join('\n').trim();
+    const turn = Math.floor(history.length / 2) + 1;
+    const evalRes = await api('/api/qa-tester/evaluate-item', 'POST', {
+      testCase: {
+        id: `cl22_${item.id}`,
+        mode: 'checklist_22',
+        group: item.group,
+        case_title: `#${item.id} ${item.title}`,
+        question,
+        expected_behavior: item.goal
+      },
+      botReplies: replies,
+      conversationTurns: extra && extra.turns ? extra.turns : [...history, { role: 'user', text: question, turn }, { role: 'bot', text: botText, turn }],
+      pageId,
+      clientId
+    });
+    if (evalRes.record) {
+      state.evaluations.unshift(evalRes.record);
+      renderEvaluations();
+      updateMetrics();
+    }
+    const ev = evalRes.evaluation || {};
+    const isPass = ev.verdict === 'pass' || ev.passed === true;
+    return {
+      status: isPass ? 'pass' : 'fail',
+      botReply: botText,
+      question,
+      evaluation: ev,
+      reason: ev.reason || ev.summary || (isPass ? 'Đạt mục tiêu kiểm tra.' : 'Chưa đạt mục tiêu kiểm tra.')
+    };
+  }
+
+  function cl22SetResult(th, item, result) {
+    th.results = th.results || {};
+    th.results[item.id] = result;
+    if (th.isPrimary) {
+      item.status = result.status;
+      item.botReply = result.botReply || '';
+      item.reason = result.reason || '';
+      item.evaluation = result.evaluation || null;
+      item.override = null;
+      item.guestName = th.name;
+      cl22SaveState();
+    }
+  }
+
+  async function cl22RunGuestThread(th, targets, pageId, maxWait, onTick) {
+    th.status = 'active';
+    th.results = {};
+    cl22Render();
+    // 1) Tạo khách mới trên Botbanhang (client_id riêng)
+    let clientId = '';
+    try {
+      const init = await api(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(th.name)}`, 'GET');
+      clientId = init && init.client_id ? String(init.client_id) : '';
+    } catch (_) {}
+    if (!clientId) {
+      th.status = 'error';
+      th.error = 'Không tạo được hội thoại mới trên Botbanhang.';
+      cl22Render();
+      return;
+    }
+    th.clientId = clientId;
+    th.pageId = pageId;
+    cl22SaveGuests();
+    if (th.isPrimary && cl22State.openedGuestClient !== clientId) {
+      cl22State.openedGuestClient = clientId;
+      cl22OpenGuestChat(th);
+    }
+
+    // 2) Chạy lần lượt các tình huống trong 1 hội thoại liền mạch của khách này
+    const history = [];
+    for (const item of targets) {
+      if (cl22State.stopRequested) break;
+      const question = (th.questions || {})[item.id] || item.question;
+      if (!question) continue;
+      cl22SetResult(th, item, { status: 'running' });
+      cl22Render();
+
+      const baseline = await cl22ReadBotIds(pageId, clientId);
+      const sent = await api('/api/bbh/send-message', 'POST', { page_id: pageId, client_id: clientId, text: question, name: th.name }).catch(e => ({ ok: false, error: e.message }));
+      if (!sent || !sent.ok) {
+        const errMsg = String((sent && (sent.error || sent.message)) || 'lỗi kết nối');
+        const notSupported = !sent || typeof sent.ok === 'undefined' || /404|not found|không tìm thấy|không tồn tại|unexpected token|json/i.test(errMsg);
+        th.error = notSupported
+          ? 'Máy chủ chưa có chức năng gửi tin — hãy khởi động lại máy chủ (node server.js) rồi chạy lại.'
+          : `Không gửi được tin nhắn: ${errMsg}`;
+        cl22SetResult(th, item, { status: 'pending' });
+        th.status = 'error';
+        cl22State.parallelSendError = th.error;
+        cl22SaveGuests();
+        cl22Render();
+        return;
+      }
+      const replies = await cl22WaitServerReply(pageId, clientId, baseline, maxWait);
+      if (cl22State.stopRequested && !replies.length) {
+        cl22SetResult(th, item, { status: 'pending' });
+        break;
+      }
+      const turn = Math.floor(history.length / 2) + 1;
+      if (!replies.length) {
+        cl22SetResult(th, item, { status: 'noreply', botReply: '', reason: `Bot không phản hồi sau ${maxWait} giây. Không tính là lỗi bot — hãy chạy lại ca này.` });
+        history.push({ role: 'user', text: question, turn });
+      } else {
+        const fu = await cl22FollowUpLoop({ item, question, replies, history, turn, pageId, clientId, name: th.name, maxWait });
+        let result;
+        try {
+          result = await cl22GradeReply(item, question, fu.allReplies, history, pageId, clientId, fu.extra);
+        } catch (err) {
+          result = { status: 'gradeerr', botReply: fu.display, reason: 'AI giám khảo chưa chấm được: ' + err.message + '. Không tính là lỗi bot — hãy chạy lại ca này.' };
+        }
+        cl22SetResult(th, item, result);
+        history.push(...fu.turns.slice(history.length));
+      }
+      th.history = history;
+      cl22SaveGuests();
+      onTick();
+      cl22Render();
+    }
+    th.status = cl22State.stopRequested ? 'pending' : 'done';
+    cl22SaveGuests();
+    cl22Render();
+
+    // 3) Lưu phiên vào lịch sử
+    if (history.length) {
+      const turns = [];
+      for (let i = 0; i < history.length; i++) {
+        const u = history[i];
+        if (u.role !== 'user') continue;
+        const b = history[i + 1] && history[i + 1].role === 'bot' ? history[i + 1] : null;
+        turns.push({ turn: u.turn, user: u.text, assistant: b ? b.text : '(Không phản hồi)', timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) });
+      }
+      const c = cl22ThreadCounts(th);
+      try {
+        const res = await api('/api/chat-sessions', 'POST', {
+          title: `${cl22SessionName() ? cl22SessionName() + ' · ' : 'Checklist song song: '}${th.name} (${c.pass}/${c.total} đạt)`,
+          type: 'checklist',
+          persona: th.name,
+          turns,
+          client_id: clientId,
+          page_id: pageId,
+          verdictSummary: c.fail ? 'fail' : 'pass',
+          averageScore: c.total ? Math.round((c.pass / c.total) * 5 * 10) / 10 : 0
+        });
+        if (res && res.session) {
+          state.chatSessions.unshift(res.session);
+          renderChatSessions();
+        }
+      } catch (_) {}
+    }
+  }
+
+  async function cl22RunParallelGuests(targets, guestCount) {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    if (!pageId) {
+      showToast('Chưa chọn chatbot để test (thiếu Page ID).', 'error');
+      return;
+    }
+    const maxWait = Math.max(10, parseInt(cl22El.maxWait?.value || '28', 10) || 28);
+    const baseQuestions = {};
+    targets.forEach(it => { baseQuestions[it.id] = it.question; });
+
+    // Mỗi khách 1 số thứ tự riêng + tên người thật ngẫu nhiên
+    const threads = [];
+    const usedNames = cl22UsedGuestNames();
+    for (let i = 1; i <= guestCount; i++) {
+      const num = cl22GetNextGuestNumber();
+      threads.push({
+        index: i, number: num, name: vnRandomName(usedNames), isPrimary: i === 1,
+        status: 'pending', caseIds: targets.map(t => t.id), questions: { ...baseQuestions }, results: {}
+      });
+    }
+    cl22State.guestThreads = threads;
+    cl22State.viewGuest = null;
+    cl22State.guestRunAt = Date.now();
+    cl22State.parallelSendError = '';
+    threads.forEach(th => { th.status = 'active'; });
+    targets.forEach(it => { it.status = 'pending'; it.botReply = ''; it.reason = ''; });
+    cl22Render();
+
+    // Khách 2 trở đi: sinh bộ câu hỏi khác (cùng lúc), không đụng tới danh sách chính
+    if (guestCount > 1) {
+      if (cl22El.progressText) cl22El.progressText.textContent = `Đang sinh bộ câu hỏi riêng cho ${guestCount - 1} khách còn lại...`;
+      const avoid = Object.values(baseQuestions).filter(Boolean);
+      const gens = await Promise.all(threads.slice(1).map(th =>
+        cl22GenerateUniqueChecklist(avoid, `Khách #${th.index} (${th.name}) — BẮT BUỘC khác hoàn toàn bộ câu hỏi của khách khác`, { apply: false })
+          .catch(() => ({ ok: false }))
+      ));
+      let fallback = 0;
+      gens.forEach((g, k) => {
+        const th = threads[k + 1];
+        if (g && g.ok && g.questions) {
+          targets.forEach(it => { if (g.questions[it.id]) th.questions[it.id] = g.questions[it.id]; });
+        } else fallback++;
+      });
+      if (fallback) showToast(`${fallback} khách chưa sinh được bộ câu hỏi riêng — dùng chung bộ câu hỏi hiện tại.`, 'warning');
+      if (cl22State.stopRequested) {
+        threads.forEach(th => { th.status = 'pending'; });
+        return;
+      }
+    }
+
+    const total = threads.length * targets.length;
+    let done = 0;
+    const tick = () => {
+      done++;
+      if (cl22El.progressPct) cl22El.progressPct.textContent = `${done}/${total}`;
+      if (cl22El.progressFill) cl22El.progressFill.style.width = `${Math.round((done / total) * 100)}%`;
+      if (cl22El.progressText) cl22El.progressText.textContent = `Đang chạy ${threads.length} khách cùng lúc...`;
+    };
+    if (cl22El.progressText) cl22El.progressText.textContent = `Đang chạy ${threads.length} khách cùng lúc...`;
+    if (cl22El.progressPct) cl22El.progressPct.textContent = `0/${total}`;
+
+    // Lệch nhau 1,2s để không gửi dồn cùng một lúc
+    await Promise.all(threads.map((th, k) => cl22Sleep(k * 1200).then(() => cl22RunGuestThread(th, targets, pageId, maxWait, tick))));
+
+    const failed = threads.filter(t => t.status === 'error');
+    if (failed.length) {
+      showToast(`${failed.length}/${threads.length} khách bị dừng`, 'error', { desc: failed[0].error || '' });
+    }
+    cl22SaveGuests();
+  }
+
+  // Tự tạo Báo cáo QA (tab Báo cáo) sau mỗi lần chạy Checklist
+  async function cl22CompileReport(entries, title) {
+    const items = entries.filter(e => e && e.evaluation && e.evaluation.verdict);
+    if (items.length < 2) return null;
+    if (cl22El.progressText) cl22El.progressText.textContent = 'Đang tổng hợp Báo cáo QA...';
+    const nm = cl22SessionName();
+    const report = await compileAndOpenQaReport(items, items.length, { open: false, title: nm || title });
+    if (report) {
+      showToast('Đã tạo báo cáo cho lần chạy Checklist', 'success', { desc: `${items.length} câu đã chấm · xem ở tab Báo cáo bên phải` });
+    }
+    return report;
+  }
+
+  // Kết quả cũ chưa lưu chi tiết chấm điểm: dựng bản tóm tắt từ trạng thái Đạt/Lỗi và lý do
+  function cl22FallbackEval(r) {
+    const pass = r.status === 'pass';
+    return {
+      verdict: pass ? 'pass' : 'fail',
+      score: pass ? 5 : 2,
+      bot_reply_count: r.botReply ? 1 : 0,
+      error_groups: pass ? [] : ['A'],
+      severity: pass ? 'none' : 'major',
+      reason: r.reason || ''
+    };
+  }
+
+  function cl22ReportEntry(item, question, botReply, evaluation, guestName = '') {
+    return {
+      case_title: `${guestName ? guestName + ' · ' : ''}#${String(item.id).padStart(2, '0')} ${item.title}`,
+      question: question || item.question || '',
+      bot_response: botReply || '',
+      evaluation: evaluation ? { ...evaluation, verdict: evaluation.verdict || (evaluation.passed ? 'pass' : 'fail') } : null
+    };
+  }
+
+  // ============================================================================
+  // CHẠY TRÊN MÁY CHỦ (đóng trình duyệt vẫn chạy) + HẸN GIỜ TỰ CHẠY MỖI NGÀY
+  // ============================================================================
+  let cl22JobPollTimer = null;
+  let cl22ScheduleCache = null;
+
+  function cl22ServerMode() { return !!getUiPrefs().cl22ServerRun; }
+  function cl22JobKey() { return 'bbh_cl22_lastjob_' + getActiveBotKey(); }
+  function cl22ActiveBotName() {
+    const b = (state.user?.embed_list || []).find(x => x.id === state.user?.active_embed_id || x.is_active);
+    return b?.name || '';
+  }
+  function cl22ItemSnapshot(list) {
+    return list.map(it => ({ id: it.id, group: it.group, title: it.title, goal: it.goal, question: it.question }));
+  }
+
+  // Đưa kết quả job trên máy chủ vào giao diện Checklist (khách chính → danh sách, các khách → dải khách)
+  function cl22ApplyJob(job) {
+    if (!job || !Array.isArray(job.threads)) return;
+    const live = job.status === 'running' || job.status === 'queued';
+    const ids = (job.items || []).map(i => i.id);
+    cl22State.guestThreads = job.threads.map(th => ({
+      index: th.index, number: th.number, name: th.name, clientId: th.clientId, pageId: th.pageId || job.page_id,
+      isPrimary: !!th.isPrimary, caseIds: ids,
+      questions: Object.fromEntries((job.items || []).map(it => [it.id, (th.questions || {})[it.id] || it.question])),
+      results: th.results || {},
+      status: th.status === 'done' ? 'done' : th.status === 'error' ? 'error' : (live ? 'active' : 'pending'),
+      error: th.error || ''
+    }));
+    cl22State.guestRunAt = Date.parse(job.started_at || job.created_at) || Date.now();
+    const primary = job.threads.find(t => t.isPrimary) || job.threads[0];
+    if (primary) {
+      (job.items || []).forEach(ji => {
+        const it = cl22State.items.find(x => x.id === ji.id);
+        const r = (primary.results || {})[ji.id];
+        if (!it || !r) return;
+        it.status = r.status; it.botReply = r.botReply || ''; it.reason = r.reason || '';
+        it.evaluation = r.evaluation || null; it.override = null; it.guestName = primary.name;
+      });
+    }
+    cl22State.serverJob = { id: job.id, status: job.status, counts: job.counts, trigger: job.trigger, report_id: job.report_id };
+    // Đang chạy: tự mở hội thoại của khách chính ở khung chat giữa (1 lần cho mỗi khách)
+    const viewTh = cl22ViewThread() || cl22State.guestThreads.find(t => t.isPrimary) || cl22State.guestThreads[0];
+    if (live && viewTh && viewTh.clientId && cl22State.openedGuestClient !== viewTh.clientId) {
+      cl22State.openedGuestClient = viewTh.clientId;
+      setTimeout(() => cl22OpenGuestChat(viewTh), 300);
+    }
+    cl22State.running = live;
+    cl22SaveState();
+    cl22SaveGuests();
+    try { localStorage.setItem(cl22JobKey(), JSON.stringify({ id: job.id, status: job.status })); } catch (_) {}
+    const c = job.counts || {};
+    if (cl22El.progressWrap) cl22El.progressWrap.style.display = live ? 'block' : cl22El.progressWrap.style.display;
+    if (job.ai_warn && cl22State.aiWarnShown !== job.id + job.ai_warn) {
+      cl22State.aiWarnShown = job.id + job.ai_warn;
+      showToast(job.ai_warn, 'warning');
+    }
+    if (cl22El.progressText) cl22El.progressText.textContent = live
+      ? `Đang chạy trên máy chủ · ${c.done || 0}/${c.total || 0} câu — có thể đóng trình duyệt.${job.ai_warn ? ' ⚠ ' + job.ai_warn : ''}`
+      : (job.status === 'stopped' ? 'Đã dừng lần chạy trên máy chủ.' : `Máy chủ đã chạy xong · ${c.pass || 0} đạt · ${c.fail || 0} lỗi.`);
+    if (cl22El.progressFill && c.total) cl22El.progressFill.style.width = `${Math.round((c.done / c.total) * 100)}%`;
+    cl22Render();
+  }
+
+  async function cl22RefreshReports() {
+    try {
+      const pid = state.user?.page_id || '';
+      const res = await api(`/api/qa-reports${pid ? `?page_id=${encodeURIComponent(pid)}` : ''}`, 'GET');
+      if (res && Array.isArray(res.reports)) {
+        state.qaReports = res.reports;
+        if (typeof renderQAReportSidebar === 'function') renderQAReportSidebar();
+      }
+    } catch (_) {}
+  }
+
+  // Lần chạy trên máy chủ không tiến thêm câu nào quá 5 phút → coi như bị đứt, gửi bản mới nhất để chạy tiếp
+  async function cl22MaybeResume(job) {
+    if (!job || !job.id) return;
+    if (!cl22State.jobProgressAt || cl22State.jobProgressFor !== job.id) { cl22State.jobProgressFor = job.id; cl22State.jobProgressAt = Date.now(); return; }
+    const idle = Date.now() - cl22State.jobProgressAt;
+    if (idle < 5 * 60 * 1000 || Date.now() - (cl22State.jobResumeAt || 0) < 5 * 60 * 1000) return;
+    cl22State.jobResumeAt = Date.now();
+    try {
+      const r = await api(`/api/cl22-jobs/${encodeURIComponent(job.id)}/resume`, 'POST', { job });
+      if (r && r.resumed) showToast('Lần chạy bị gián đoạn, đã cho chạy tiếp', 'warning', { desc: 'Câu đang chạy dở sẽ được chạy lại.' });
+    } catch (_) {}
+  }
+
+  function cl22PollJob(jobId) {
+    clearTimeout(cl22JobPollTimer);
+    const botKey = getActiveBotKey();
+    const tick = async () => {
+      if (getActiveBotKey() !== botKey) return;
+      try {
+        const res = await api(`/api/cl22-jobs/${encodeURIComponent(jobId)}`, 'GET').catch(e => { if (e.status === 404) return null; throw e; });
+        // Máy chủ trên Vercel không dùng chung dữ liệu: giữ bản có tiến độ cao nhất, không lùi về bản cũ
+        const best = cl22State.jobBest && cl22State.jobBest.id === jobId ? cl22State.jobBest : null;
+        if (res && res.job) {
+          const d = (res.job.counts || {}).done || 0;
+          if (best && ((best.counts || {}).done || 0) > d && (res.job.status === 'running' || res.job.status === 'queued')) res.job = best;
+          else if (!best || d > ((best.counts || {}).done || 0) || res.job.status !== best.status) {
+            cl22State.jobBest = res.job;
+            if (!best || d > ((best.counts || {}).done || 0)) cl22State.jobProgressAt = Date.now();
+          }
+        } else if (best && (best.status === 'running' || best.status === 'queued')) {
+          await cl22MaybeResume(best);
+          cl22JobPollTimer = setTimeout(tick, 5000);
+          return;
+        }
+        if (res && res.job) {
+          if (res.job.status === 'running' || res.job.status === 'queued') await cl22MaybeResume(res.job);
+          const wasLive = cl22State.serverJob && (cl22State.serverJob.status === 'running' || cl22State.serverJob.status === 'queued');
+          cl22ApplyJob(res.job);
+          const live = res.job.status === 'running' || res.job.status === 'queued';
+          if (live && cl22State.stoppingJobId === jobId && Date.now() - (cl22State.stoppingSince || 0) < 5 * 60 * 1000) {
+            // Nhắc lại lệnh dừng mỗi lần thăm dò để máy chủ đang giữ job nhận được
+            api(`/api/cl22-jobs/${encodeURIComponent(jobId)}/stop`, 'POST').catch(() => {});
+          }
+          if (live) { cl22JobPollTimer = setTimeout(tick, 5000); return; }
+          if (cl22State.stoppingJobId === jobId) cl22State.stoppingJobId = null;
+          if (wasLive) {
+            const c = res.job.counts || {};
+            showToast(res.job.status === 'done' ? 'Máy chủ đã chạy xong Checklist' : 'Lần chạy trên máy chủ đã dừng', res.job.status === 'done' ? 'success' : 'warning',
+              { desc: `${c.pass || 0} đạt · ${c.fail || 0} lỗi${res.job.report_id ? ' · đã tạo báo cáo ở tab Báo cáo' : ''}` });
+            cl22RefreshReports();
+          }
+          return;
+        }
+      } catch (_) {}
+      cl22JobPollTimer = setTimeout(tick, 8000);
+    };
+    tick();
+  }
+
+  async function cl22StartServerJob(targets, guestCount) {
+    const pageId = state.user?.page_id || state.config?.page_id || '';
+    if (!pageId) { showToast('Chưa chọn chatbot để test (thiếu Page ID).', 'error'); return; }
+    const guestQuestions = {};
+    if (guestCount > 1) {
+      if (cl22El.progressText) cl22El.progressText.textContent = `Đang sinh bộ câu hỏi riêng cho ${guestCount - 1} khách còn lại...`;
+      const avoid = targets.map(t => t.question).filter(Boolean);
+      const gens = await Promise.all(Array.from({ length: guestCount - 1 }, (_, k) =>
+        cl22GenerateUniqueChecklist(avoid, `Khách #${k + 2} — BẮT BUỘC khác hoàn toàn bộ câu hỏi của khách khác`, { apply: false }).catch(() => ({ ok: false }))));
+      gens.forEach((g, k) => { if (g && g.ok && g.questions) guestQuestions[k + 2] = g.questions; });
+      if (cl22State.stopRequested) return;
+    }
+    cl22State.guestCounter = 0;
+    const startNumber = cl22GetNextGuestNumber();
+    cl22State.guestCounter = startNumber + guestCount - 1;
+    if (cl22El.progressText) cl22El.progressText.textContent = 'Đang gửi lên máy chủ...';
+    try {
+      const res = await api('/api/cl22-jobs', 'POST', {
+        ...(() => { const v = getMasterAiVault(state.user && state.user.email) || {}; const m = state.user?.ai_model || state.config?.ai_model || v.ai_model || ''; const k = getActiveVaultApiKey(m, v); return { aiModel: m, aiKey: k && !k.includes('•') ? k : '' }; })(),
+        items: cl22ItemSnapshot(targets), guests: guestCount, followUp: cl22FollowUpCount(), sessionName: cl22SessionName(), pageId, botKey: getActiveBotKey(), botName: cl22ActiveBotName(),
+        guestQuestions, startNumber, guestNames: (() => { const u = cl22UsedGuestNames(); return Array.from({ length: guestCount }, () => vnRandomName(u)); })()
+      });
+      if (res && res.job) {
+        cl22State.viewGuest = null;
+        cl22ApplyJob(res.job);
+        showToast('Đã chuyển sang chạy trên máy chủ', 'success', { desc: 'Có thể đóng trình duyệt; mở lại sẽ thấy kết quả.' });
+        cl22PollJob(res.job.id);
+      }
+    } catch (err) {
+      showToast('Không chạy được trên máy chủ', 'error', { desc: err.message });
+    }
+  }
+
+  async function cl22StopServerJob() {
+    const job = cl22State.serverJob;
+    if (!job || !job.id) return false;
+    cl22State.stoppingJobId = job.id;
+    cl22State.stoppingSince = Date.now();
+    try {
+      const res = await api(`/api/cl22-jobs/${encodeURIComponent(job.id)}/stop`, 'POST');
+      if (res && res.job) cl22ApplyJob(res.job);
+    } catch (_) { /* lần thăm dò kế tiếp sẽ gửi lại lệnh dừng */ }
+    showToast('Đang dừng lần chạy trên máy chủ…', 'warning', { desc: 'Câu đang chạy dở sẽ xong rồi mới dừng (thường dưới 30 giây).' });
+    return true;
+  }
+
+  // Mở app / đổi chatbot: lấy lần chạy mới nhất trên máy chủ (gồm cả lần tự chạy theo lịch)
+  async function cl22CheckServerJobs() {
+    clearTimeout(cl22JobPollTimer);
+    cl22State.serverJob = null;
+    const pid = state.user?.page_id || '';
+    if (!pid || !state.user) return;
+    const botKey = getActiveBotKey();
+    try {
+      const res = await api(`/api/cl22-jobs?page_id=${encodeURIComponent(pid)}`, 'GET');
+      if (getActiveBotKey() !== botKey) return;
+      const latest = res && Array.isArray(res.jobs) ? res.jobs[0] : null;
+      if (!latest) return;
+      let seen = null;
+      try { seen = JSON.parse(localStorage.getItem(cl22JobKey()) || 'null'); } catch (_) {}
+      const live = latest.status === 'running' || latest.status === 'queued';
+      if (live) { cl22PollJob(latest.id); return; }
+      if (!seen || seen.id !== latest.id || seen.status !== latest.status) {
+        const full = await api(`/api/cl22-jobs/${encodeURIComponent(latest.id)}`, 'GET');
+        if (full && full.job && getActiveBotKey() === botKey) {
+          cl22ApplyJob(full.job);
+          if (full.job.trigger === 'schedule') showToast('Có kết quả tự chạy theo lịch', 'info', { desc: `${full.job.counts?.pass || 0} đạt · ${full.job.counts?.fail || 0} lỗi` });
+          cl22RefreshReports();
+        }
+      } else {
+        cl22State.serverJob = { id: latest.id, status: latest.status, counts: latest.counts, trigger: latest.trigger, report_id: latest.report_id };
+      }
+    } catch (_) {}
+  }
+
+  async function cl22LoadSchedule() {
+    try {
+      const res = await api('/api/cl22-schedule', 'GET');
+      cl22ScheduleCache = res || null;
+    } catch (_) { cl22ScheduleCache = null; }
+    cl22RenderBgPanel();
+  }
+
+  async function cl22SaveSchedule(patch) {
+    const cur = (cl22ScheduleCache && cl22ScheduleCache.schedule) || {};
+    const guests = cl22State.multiGuestEnabled || (cl22El.multiGuestToggle && cl22El.multiGuestToggle.checked)
+      ? Math.max(1, Math.min(5, parseInt(String(cl22El.guestModeSelect ? cl22El.guestModeSelect.value : cl22State.guestMode || '1'), 10) || 1)) : 1;
+    const items = cl22State.items.filter(i => (i.question || '').trim());
+    if (patch.enabled && !items.length) { showToast('Chưa có câu hỏi để hẹn giờ chạy.', 'warning'); cl22RenderBgPanel(); return; }
+    try {
+      const res = await api('/api/cl22-schedule', 'PUT', {
+        enabled: patch.enabled !== undefined ? patch.enabled : !!cur.enabled,
+        hour: patch.hour !== undefined ? patch.hour : (cur.hour ?? 2),
+        guests, followUp: cl22FollowUpCount(), pageId: state.user?.page_id || '', botKey: getActiveBotKey(), botName: cl22ActiveBotName(),
+        items: cl22ItemSnapshot(items)
+      });
+      cl22ScheduleCache = res;
+      const sc = res.schedule || {};
+      if (sc.enabled) showToast('Đã bật tự chạy mỗi ngày', 'success', { desc: `${sc.bot_name || 'Chatbot'} · ${sc.item_count} câu · ${sc.guests} khách · ${res.is_vercel ? 'khoảng 2 giờ sáng' : `lúc ${sc.hour} giờ`}` });
+      else showToast('Đã tắt tự chạy mỗi ngày', 'info');
+    } catch (err) { showToast('Không lưu được lịch: ' + err.message, 'error'); }
+    cl22RenderBgPanel();
+  }
+
+  function cl22RenderBgPanel() {
+    const sw = document.getElementById('cl22v-server-switch');
+    if (sw) sw.setAttribute('aria-checked', cl22ServerMode() ? 'true' : 'false');
+    const ssw = document.getElementById('cl22v-sched-switch');
+    const hourSel = document.getElementById('cl22v-sched-hour');
+    const note = document.getElementById('cl22v-sched-note');
+    const res = cl22ScheduleCache || {};
+    const sc = res.schedule || null;
+    const on = !!(sc && sc.enabled);
+    if (ssw) ssw.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (hourSel) {
+      if (!hourSel.options.length) hourSel.innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
+      hourSel.value = String(sc ? sc.hour : 2);
+      hourSel.hidden = !!res.is_vercel;
+    }
+    if (note) {
+      const otherBot = on && sc.bot_key && sc.bot_key !== getActiveBotKey();
+      note.textContent = !on ? (res.is_vercel ? 'Chạy khoảng 2 giờ sáng (giờ VN)' : '')
+        : otherBot ? `Đang hẹn cho chatbot khác: ${sc.bot_name || sc.page_id}`
+        : `${sc.item_count} câu · ${sc.guests} khách${res.is_vercel ? ' · khoảng 2 giờ sáng' : ''}${sc.last_run_day ? ` · chạy gần nhất ${sc.last_run_day.slice(5).split('-').reverse().join('/')}` : ''}`;
+    }
+  }
+
+  document.getElementById('cl22v-server-switch')?.addEventListener('click', () => {
+    saveUiPrefs({ cl22ServerRun: !cl22ServerMode() });
+    cl22RenderBgPanel();
+    showToast(cl22ServerMode() ? 'Bật chạy trên máy chủ' : 'Tắt chạy trên máy chủ', 'info',
+      { desc: cl22ServerMode() ? 'Bấm Chạy tất cả: máy chủ tự chạy, đóng trình duyệt vẫn tiếp tục.' : 'Quay về chạy ngay trong trình duyệt.' });
+  });
+  document.getElementById('cl22v-sched-switch')?.addEventListener('click', () => {
+    const on = !!(cl22ScheduleCache && cl22ScheduleCache.schedule && cl22ScheduleCache.schedule.enabled);
+    cl22SaveSchedule({ enabled: !on });
+  });
+  document.getElementById('cl22v-sched-hour')?.addEventListener('change', (e) => {
+    cl22SaveSchedule({ hour: parseInt(e.target.value, 10) || 0 });
+  });
+
+  async function cl22RunCases(ids = [], opts = {}) {
     if (cl22State.running) return;
     const targets = ids.length > 0
       ? cl22State.items.filter(i => ids.includes(i.id))
@@ -11769,14 +13434,38 @@
     cl22State.stopRequested = false;
     if (cl22El.btnRunAll) cl22El.btnRunAll.disabled = true;
     if (cl22El.btnStop) cl22El.btnStop.style.display = 'flex';
+    cl22Render();
     if (cl22El.progressWrap) cl22El.progressWrap.style.display = 'block';
     cl22Render();
 
     try {
-      const useMultiGuest = cl22El.multiGuestToggle ? cl22El.multiGuestToggle.checked : cl22State.multiGuestEnabled;
+      const useMultiGuest = opts.sequential ? false : (cl22El.multiGuestToggle ? cl22El.multiGuestToggle.checked : cl22State.multiGuestEnabled);
       const isSingleManualClick = ids.length === 1;
+      if (cl22ServerMode() && !isSingleManualClick && !opts.sequential) {
+        const mode = cl22El.guestModeSelect ? cl22El.guestModeSelect.value : cl22State.guestMode;
+        const n = useMultiGuest ? Math.max(1, Math.min(5, parseInt(String(mode || '1'), 10) || 1)) : 1;
+        cl22State.running = false;
+        await cl22StartServerJob(targets, n);
+        return;
+      }
       if (useMultiGuest && !isSingleManualClick) {
         const mode = cl22El.guestModeSelect ? cl22El.guestModeSelect.value : cl22State.guestMode;
+        const parallelCount = Math.max(1, Math.min(5, parseInt(String(mode || '1'), 10) || 1));
+        if (parallelCount >= 2) {
+          await cl22RunParallelGuests(targets, parallelCount);
+          const entries = [];
+          (cl22State.guestThreads || []).forEach(th => {
+            targets.forEach(it => {
+              const r = (th.results || {})[it.id];
+              if (r && r.evaluation) entries.push(cl22ReportEntry(it, r.question || (th.questions || {})[it.id], r.botReply, r.evaluation, th.name));
+            });
+          });
+          await cl22CompileReport(entries, `Checklist 22 · ${parallelCount} khách chạy cùng lúc`);
+          if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
+          if (cl22El.progressText) cl22El.progressText.textContent = cl22State.stopRequested ? 'Đã dừng Checklist.' : `Hoàn tất ${parallelCount} khách chạy cùng lúc — bấm từng khách để xem kết quả và hội thoại.`;
+          return;
+        }
+        cl22State.viewGuest = null;
         const threads = cl22BuildGuestThreads(targets, mode);
         cl22State.guestThreads = threads;
         cl22RenderGuestChips();
@@ -11793,14 +13482,14 @@
 
           // From guest #2 onward, ALWAYS generate a brand-new, completely different 22-question checklist!
           if (tIdx > 0) {
-            if (cl22El.progressText) cl22El.progressText.textContent = `✨ Đang sinh bộ 22 câu hỏi MỚI hoàn toàn khác cho "${thread.name}"...`;
+            if (cl22El.progressText) cl22El.progressText.textContent = `Đang sinh bộ 22 câu hỏi MỚI hoàn toàn khác cho "${thread.name}"...`;
             try {
               const genRes = await cl22GenerateUniqueChecklist(
                 usedQuestionsAcrossGuests,
                 `Lượt khách #${thread.index} (${thread.name}) — BẮT BUỘC khác 100% các câu hỏi của ${tIdx} khách trước`
               );
               if (genRes.ok) {
-                showToast(`✨ Đã sinh bộ 22 câu hỏi RIÊNG BIỆT cho "${thread.name}"!`, 'info');
+                showToast(`Đã sinh bộ 22 câu hỏi RIÊNG BIỆT cho "${thread.name}"!`, 'info');
               }
             } catch (genErr) {
               console.warn('[CL22] Could not generate distinct questions for next guest:', genErr.message);
@@ -11808,8 +13497,8 @@
             if (cl22State.stopRequested) break;
           }
 
-          if (cl22El.progressText) cl22El.progressText.textContent = `👤 Đang mở hội thoại mới cho "${thread.name}" (chạy đủ ${thread.caseIds.length} tình huống)...`;
-          await cl22SpawnAndActivateGuest(thread.index, thread.flowLabel);
+          if (cl22El.progressText) cl22El.progressText.textContent = `Đang mở hội thoại mới cho "${thread.name}" (chạy đủ ${thread.caseIds.length} tình huống)...`;
+          await cl22SpawnAndActivateGuest(thread.index, thread.flowLabel, thread.name);
           if (cl22State.stopRequested) break;
 
           // Keep one continuous conversation history across all 22 scenarios for this guest!
@@ -11850,13 +13539,21 @@
         }
         if (cl22El.progressPct) cl22El.progressPct.textContent = `${targets.length}/${targets.length}`;
       }
+      if (!isSingleManualClick) {
+        await cl22CompileReport(
+          targets.filter(it => it.evaluation).map(it => cl22ReportEntry(it, it.question, it.botReply, it.evaluation, it.guestName || '')),
+          'Checklist 22 tình huống'
+        );
+      }
       if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
-      if (cl22El.progressText) cl22El.progressText.textContent = cl22State.stopRequested ? '⏹ Đã dừng Checklist.' : '✅ Hoàn tất kiểm thử Checklist!';
+      if (cl22El.progressText) cl22El.progressText.textContent = cl22State.stopRequested ? 'Đã dừng Checklist.' : 'Hoàn tất kiểm thử Checklist!';
     } finally {
-      cl22State.running = false;
+      const serverLive = !!(cl22State.serverJob && (cl22State.serverJob.status === 'running' || cl22State.serverJob.status === 'queued'));
+      cl22State.running = serverLive;
       cl22State.stopRequested = false;
-      if (cl22El.btnRunAll) cl22El.btnRunAll.disabled = false;
-      if (cl22El.btnStop) cl22El.btnStop.style.display = 'none';
+      if (cl22El.btnRunAll) cl22El.btnRunAll.disabled = serverLive;
+      if (cl22El.btnStop) cl22El.btnStop.style.display = serverLive ? 'flex' : 'none';
+      cl22Render();
       cl22Render();
       setTimeout(() => {
         if (!cl22State.running && cl22El.progressWrap) cl22El.progressWrap.style.display = 'none';
@@ -11866,11 +13563,18 @@
 
   if (cl22El.btnRunAll) cl22El.btnRunAll.addEventListener('click', () => cl22RunCases());
   if (cl22El.btnStop) cl22El.btnStop.addEventListener('click', () => {
+    if (cl22State.serverJob && (cl22State.serverJob.status === 'running' || cl22State.serverJob.status === 'queued')) {
+      cl22StopServerJob();
+      return;
+    }
     cl22State.stopRequested = true;
     cl22State.items.forEach(it => { if (it.status === 'running') it.status = 'pending'; });
-    if (cl22El.progressText) cl22El.progressText.textContent = '⏹ Đã dừng chạy Checklist!';
+    (cl22State.guestThreads || []).forEach(th => {
+      Object.values(th.results || {}).forEach(r => { if (r.status === 'running') r.status = 'pending'; });
+    });
+    if (cl22El.progressText) cl22El.progressText.textContent = 'Đã dừng chạy Checklist!';
     cl22Render();
-    showToast('⏹ Đã yêu cầu dừng chạy Checklist ngay lập tức!', 'warning');
+    showToast('Đã yêu cầu dừng chạy Checklist ngay lập tức!', 'warning');
   });
 
   if (cl22El.btnGenerateAi) {
@@ -11878,7 +13582,7 @@
       if (cl22State.running) return;
       const { f1, f2, f3 } = cl22CollectContextFiles();
       if (!f1 && !f2 && !f3) {
-        showToast('⚠️ Chưa có dữ liệu ngành hàng! Hãy nạp File 1/2/3 ở khung trên trước khi sinh 22 câu.', 'warning');
+        showToast('Chưa có dữ liệu ngành hàng! Hãy nạp File 1/2/3 ở khung trên trước khi sinh 22 câu.', 'warning');
         return;
       }
 
@@ -11886,10 +13590,11 @@
       const prevQuestions = cl22State.items.map(it => it.question).filter(Boolean);
 
       cl22El.btnGenerateAi.disabled = true;
+      cl22El.btnGenerateAi.dataset.busy = '1';
       const orig = cl22El.btnGenerateAi.innerHTML;
-      cl22El.btnGenerateAi.innerHTML = '<span>⏳ Đang sinh 22 câu...</span>';
+      cl22El.btnGenerateAi.innerHTML = '<span>Đang sinh 22 câu...</span>';
       if (cl22El.progressWrap) cl22El.progressWrap.style.display = 'block';
-      if (cl22El.progressText) cl22El.progressText.textContent = '⚡ Đang sinh bộ 22 câu hỏi MỚI hoàn toàn khác nhau...';
+      if (cl22El.progressText) cl22El.progressText.textContent = 'Đang sinh bộ 22 câu hỏi MỚI hoàn toàn khác nhau...';
       if (cl22El.progressPct) cl22El.progressPct.textContent = '40%';
       if (cl22El.progressFill) cl22El.progressFill.style.width = '40%';
 
@@ -11899,18 +13604,19 @@
           `Bộ Checklist mới #${Date.now().toString().slice(-4)} — BẮT BUỘC khác 100% 22 câu trước đó`
         );
         if (res.ok) {
-          if (cl22El.progressText) cl22El.progressText.textContent = `✅ Đã sinh ${res.updated}/22 câu hỏi mới không trùng lặp (${res.engine})!`;
+          if (cl22El.progressText) cl22El.progressText.textContent = `Đã sinh ${res.updated}/22 câu hỏi mới không trùng lặp (${res.engine})!`;
           if (cl22El.progressPct) cl22El.progressPct.textContent = '100%';
           if (cl22El.progressFill) cl22El.progressFill.style.width = '100%';
-          showToast(`✨ Đã sinh ${res.updated}/22 câu hỏi MỚI hoàn toàn khác nhau qua ${res.engine}!`, 'success');
+          showToast(`Đã sinh ${res.updated}/22 câu hỏi MỚI hoàn toàn khác nhau qua ${res.engine}!`, 'success');
         } else {
           showToast('Chưa sinh được câu hỏi mới — hãy kiểm tra lại API Key hoặc nội dung 3 File.', 'warning');
         }
       } catch (err) {
-        if (cl22El.progressText) cl22El.progressText.textContent = `❌ Lỗi: ${err.message}`;
+        if (cl22El.progressText) cl22El.progressText.textContent = `Lỗi: ${err.message}`;
         showToast('Lỗi sinh 22 câu hỏi: ' + err.message, 'error');
       } finally {
         cl22El.btnGenerateAi.disabled = false;
+        delete cl22El.btnGenerateAi.dataset.busy;
         cl22El.btnGenerateAi.innerHTML = orig;
         setTimeout(() => {
           if (!cl22State.running && cl22El.progressWrap) cl22El.progressWrap.style.display = 'none';
@@ -11938,6 +13644,8 @@
         it.guestName = '';
       });
       cl22State.guestThreads = [];
+      cl22State.viewGuest = null;
+      try { localStorage.removeItem(cl22GuestsKey()); wsTouch(cl22GuestsKey()); } catch (_) {}
       cl22RenderGuestChips();
       cl22SaveState();
       cl22Render();
@@ -11946,16 +13654,18 @@
   }
 
   if (cl22El.btnClearFresh) {
-    cl22El.btnClearFresh.addEventListener('click', () => {
-      if (!confirm('Dừng chạy & xóa sạch toàn bộ Checklist đang test để làm mới lại từ đầu?')) return;
+    cl22El.btnClearFresh.addEventListener('click', async () => {
+      if (!await window.uiConfirm('Dừng chạy & xóa sạch toàn bộ Checklist đang test để làm mới lại từ đầu?')) return;
       cl22State.stopRequested = true;
       cl22State.running = false;
       cl22State.filter = 'all';
       cl22State.guestThreads = [];
+      cl22State.viewGuest = null;
       cl22State.items = CL22_DEFAULT_ITEMS.map(d => ({ ...d, status: 'pending', botReply: '', reason: '', guestName: '' }));
-      try { localStorage.removeItem(cl22GetStorageKey()); } catch (_) {}
+      try { localStorage.removeItem(cl22GetStorageKey()); localStorage.removeItem(cl22GuestsKey()); wsTouch(cl22GetStorageKey()); wsTouch(cl22GuestsKey()); } catch (_) {}
       if (cl22El.btnRunAll) cl22El.btnRunAll.disabled = false;
       if (cl22El.btnStop) cl22El.btnStop.style.display = 'none';
+      cl22Render();
       if (cl22El.progressWrap) cl22El.progressWrap.style.display = 'none';
       if (cl22El.domainBanner) {
         cl22El.domainBanner.textContent = '5 nhóm chuẩn (I → V) bám sát Prompt & 3 File dữ liệu';
@@ -11963,7 +13673,7 @@
       }
       cl22RenderGuestChips();
       cl22Render();
-      showToast('🗑️ Đã dừng & xóa sạch Checklist — sẵn sàng làm mới hoàn toàn!', 'success');
+      showToast('Đã dừng & xóa sạch Checklist — sẵn sàng làm mới hoàn toàn!', 'success');
     });
   }
 
@@ -11989,7 +13699,7 @@
       a.download = `checklist-22-tinh-huong-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(a.href);
-      showToast('📥 Đã xuất file CSV 22 tình huống!', 'success');
+      showToast('Đã xuất file CSV 22 tình huống!', 'success');
     });
   }
 
@@ -12043,7 +13753,7 @@
         if (el.file1ContentInput) el.file1ContentInput.value = state.productKnowledge.content || content;
         saveHistoryToLocalVault();
         updateQaContextReadiness();
-        showToast(`✅ Đã nạp sạch (không Markdown) & lưu File 1: "${file.name}"`, 'success');
+        showToast(`Đã nạp sạch (không Markdown) & lưu File 1: "${file.name}"`, 'success');
       } catch (err) {
         showToast('Lỗi nạp File 1 Kiến thức: ' + err.message, 'error');
       } finally {
@@ -12068,7 +13778,7 @@
         if (el.file2ContentInput) el.file2ContentInput.value = state.promptRules.content || content;
         saveHistoryToLocalVault();
         updateQaContextReadiness();
-        showToast(`✅ Đã nạp & lưu File 2 Prompt: "${file.name}"`, 'success');
+        showToast(`Đã nạp & lưu File 2 Prompt: "${file.name}"`, 'success');
       } catch (err) {
         showToast('Lỗi nạp File 2 Prompt: ' + err.message, 'error');
       } finally {
@@ -12134,7 +13844,7 @@
         renderFile3UploadedBadges();
         saveHistoryToLocalVault();
         updateQaContextReadiness();
-        showToast(`✅ Đã nạp & lưu ${files.length} file Q&A vào File 3!`, 'success');
+        showToast(`Đã nạp & lưu ${files.length} file Q&A vào File 3!`, 'success');
       } catch (err) {
         showToast('Lỗi nạp File 3 Q&A: ' + err.message, 'error');
       } finally {
@@ -12143,7 +13853,7 @@
     });
   }
 
-  cl22LoadState();
+  cl22LoadState(); cl22LoadGuests();
   cl22Render();
   cl22UpdateFilesStatus();
 
@@ -12218,9 +13928,7 @@
       lastRenderHash: ''
     };
 
-    if (langSelect) {
-      langSelect.value = pkState.targetLang;
-    }
+    if (langSelect) langSelect.value = pkState.targetLang;
 
     function updatePlaceholder() {
       const langName = LANG_LABELS[pkState.targetLang] || 'ngoại ngữ';
@@ -12241,6 +13949,7 @@
           ? 'Đang xem Song song — bấm để chuyển sang chế độ Tập trung (gọn cho màn hình nhỏ)'
           : 'Đang xem Tập trung — bấm để hiện Song song cùng khung chat gốc';
       }
+      window.dispatchEvent(new Event('resize'));
     }
 
     function formatMsgTime(ts) {
@@ -12249,9 +13958,7 @@
         const d = new Date(ts);
         if (isNaN(d.getTime())) return '';
         return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-      } catch (e) {
-        return '';
-      }
+      } catch (e) { return ''; }
     }
 
     function shouldSkipTranslate(text) {
@@ -12284,7 +13991,6 @@
       const clipped = String(text || '').trim().slice(0, 3500);
       if (!clipped) return null;
 
-      // Engine 1: Google Translate gtx directly from browser (user residential IP, CORS *)
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
@@ -12300,7 +14006,6 @@
         }
       } catch (e) {}
 
-      // Engine 2: Google Chrome extension translate endpoint directly from browser (CORS *)
       try {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
@@ -12321,7 +14026,6 @@
         }
       } catch (e) {}
 
-      // Engine 3: MyMemory directly from browser (user IP + de= param = 50k chars/day, CORS *)
       try {
         const effFrom = (!fromLang || fromLang === 'auto') ? detectClientScriptLang(clipped) : fromLang;
         if (effFrom !== toLang) {
@@ -12347,12 +14051,7 @@
       const direct = await fetchDirectBrowserTranslate(text, fromLang, toLang);
       if (direct && direct.translated) return direct;
 
-      // Engine 4: Server multi-engine + AI fallback (MyMemory + Groq/Gemini/DeepSeek)
-      const resp = await api('/api/translate', 'POST', {
-        text,
-        from: fromLang,
-        to: toLang
-      });
+      const resp = await api('/api/translate', 'POST', { text, from: fromLang, to: toLang });
       if (resp && resp.ok && resp.translated) {
         return { translated: String(resp.translated).trim(), detected: resp.detected || fromLang };
       }
@@ -12461,13 +14160,11 @@
       }
       if (uniqueMissing.length === 0) return false;
 
-      // Prioritize newest messages (bottom of chat) first and cap batch per sync to prevent burst rate-limiting
       const prioritized = uniqueMissing.reverse().slice(0, 16);
       let updatedAny = false;
       let cacheChanged = false;
       const serverFallbackQueue = [];
 
-      // 1. Direct browser translation in gentle batches of 3 (avoids 429 burst & Vercel IP blocks)
       for (let i = 0; i < prioritized.length; i += 3) {
         const chunk = prioritized.slice(i, i + 3);
         await Promise.all(chunk.map(async (orig) => {
@@ -12483,15 +14180,10 @@
         }));
       }
 
-      // 2. Fallback to backend /api/translate (gtx / clients5 / MyMemory+de / Groq-Gemini AI batch)
       for (let i = 0; i < serverFallbackQueue.length; i += 25) {
         const chunk = serverFallbackQueue.slice(i, i + 25);
         try {
-          const resp = await api('/api/translate', 'POST', {
-            texts: chunk,
-            from: 'auto',
-            to: 'vi'
-          });
+          const resp = await api('/api/translate', 'POST', { texts: chunk, from: 'auto', to: 'vi' });
           if (resp && resp.ok && Array.isArray(resp.results)) {
             chunk.forEach((orig, idx) => {
               const r = resp.results[idx];
@@ -12533,7 +14225,7 @@
         const res = await api(`/api/bbh/read-messages?page_id=${encodeURIComponent(pageId)}&client_id=${encodeURIComponent(cid)}&limit=60`, 'GET');
         if (res && res.ok && Array.isArray(res.messages)) {
           const prevLen = pkState.messages.length;
-          const cleanMsgs = res.messages.filter((m) => m && String(m.text || '').trim());
+          const cleanMsgs = res.messages.filter((m) => m && (String(m.text || '').trim() || (Array.isArray(m.image_urls) && m.image_urls.length > 0)));
           pkState.messages = cleanMsgs;
           if (statusText) statusText.textContent = `${cleanMsgs.length} tin`;
           renderMessages(forceScroll || cleanMsgs.length > prevLen);
@@ -12553,9 +14245,7 @@
     function startPolling() {
       stopPolling();
       pkState.pollTimer = setInterval(() => {
-        if (pkState.isOpen && !document.hidden) {
-          pkSyncMessages(false);
-        }
+        if (pkState.isOpen && !document.hidden) pkSyncMessages(false);
       }, 2600);
     }
 
@@ -12601,10 +14291,7 @@
       if (rawOnly || viText === '/reset') {
         if (sendTextIntoBbhChat(viText)) {
           composerInput.value = '';
-          if (previewBox) {
-            previewBox.classList.remove('visible');
-            previewBox.innerHTML = '';
-          }
+          if (previewBox) { previewBox.classList.remove('visible'); previewBox.innerHTML = ''; }
           setTimeout(() => pkSyncMessages(true), 700);
           setTimeout(() => pkSyncMessages(true), 2400);
         }
@@ -12615,20 +14302,14 @@
       try {
         const resp = await smartTranslateText(viText, 'vi', pkState.targetLang);
         const targetText = (resp && resp.translated) ? resp.translated.trim() : '';
-        if (!targetText) {
-          throw new Error('Không dịch được tin nhắn');
-        }
+        if (!targetText) throw new Error('Không dịch được tin nhắn');
 
-        // Pre-cache exact Vietnamese meaning for instant Pancake display
         pkTransCache.set(`vi::${targetText}`, viText);
         savePkTransCache();
 
         if (sendTextIntoBbhChat(targetText)) {
           composerInput.value = '';
-          if (previewBox) {
-            previewBox.classList.remove('visible');
-            previewBox.innerHTML = '';
-          }
+          if (previewBox) { previewBox.classList.remove('visible'); previewBox.innerHTML = ''; }
           setTimeout(() => pkSyncMessages(true), 750);
           setTimeout(() => pkSyncMessages(true), 2500);
           setTimeout(() => pkSyncMessages(true), 5000);
@@ -12683,9 +14364,7 @@
         pkState.targetLang = langSelect.value || 'th';
         localStorage.setItem('bbh_pk_lang', pkState.targetLang);
         updatePlaceholder();
-        if (previewBox && previewBox.classList.contains('visible')) {
-          handlePreviewTranslate();
-        }
+        if (previewBox && previewBox.classList.contains('visible')) handlePreviewTranslate();
       });
     }
     if (btnTranslateSend) btnTranslateSend.addEventListener('click', () => handleTranslateAndSend(false));
@@ -12709,10 +14388,7 @@
         btnSendImage.disabled = true;
         try {
           const compressed = await compressImageFileToDataUrl(file);
-          await sendImageToBbhChat({
-            imageDataUrl: compressed.dataUrl,
-            filename: compressed.name
-          });
+          await sendImageToBbhChat({ imageDataUrl: compressed.dataUrl, filename: compressed.name });
           setTimeout(() => pkSyncMessages(true), 900);
           setTimeout(() => pkSyncMessages(true), 3200);
           setTimeout(() => pkSyncMessages(true), 6000);
@@ -12733,7 +14409,6 @@
       });
     }
 
-    // Auto-refresh when switching active chatbot
     const embedSelect = document.getElementById('stage-embed-select');
     if (embedSelect) {
       embedSelect.addEventListener('change', () => {
@@ -12746,4 +14421,1541 @@
     }
   })();
 
+})();
+
+// Đóng menu "Hiển thị" ở header khi bấm ra ngoài hoặc nhấn Esc
+(function setupDisplayMenu() {
+  const menu = document.getElementById('display-menu');
+  if (!menu) return;
+  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) menu.open = false; });
+})();
+
+// Phóng khung chat (400x600) cho vừa khoảng trống cột giữa, căn đều hai bên
+(function setupChatAutoFit() {
+  const area = document.querySelector('.stage-canvas-area');
+  if (!area) return;
+  const BASE_H = 600, GAP_X = 48, GAP_Y = 32, MAX = 1.6;
+  let raf = 0;
+  const fit = () => {
+    raf = 0;
+    const r = area.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const isPkSplit = area.classList.contains('pk-open') && area.classList.contains('pk-mode-split');
+    const baseW = isPkSplit ? 830 : 400;
+    const maxScale = isPkSplit ? 1.0 : MAX;
+    const f = Math.max(0.6, Math.min(maxScale, (r.height - GAP_Y) / BASE_H, (r.width - GAP_X) / baseW));
+    document.body.style.setProperty('--chat-fit', f.toFixed(3));
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(fit); };
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(area);
+  window.addEventListener('resize', schedule);
+  fit();
+})();
+
+// ==========================================================================
+// POPUP DÙNG CHUNG: phần phụ ([data-popup]) chuyển vào popup, tại chỗ để lại
+// 1 dòng tóm tắt + nút "Mở". Giữ nguyên node (id + sự kiện cũ vẫn chạy).
+// ==========================================================================
+(function setupSidePopups() {
+  const $ = (id) => document.getElementById(id);
+  const val = (id, d = '') => { const e = $(id); return e ? (e.value ?? d) : d; };
+  const txt = (id, d = '') => { const e = $(id); return e ? e.textContent.trim() : d; };
+  const on = (id) => { const e = $(id); return !!(e && e.checked); };
+  const shown = (id) => { const e = $(id); return !!(e && e.style.display && e.style.display !== 'none'); };
+  const optText = (id) => { const e = $(id); return e && e.selectedOptions[0] ? e.selectedOptions[0].textContent.trim() : ''; };
+
+  const SUMMARY = {
+    'qa-setup': () => {
+      const keyOk = /đã nhớ|đã gắn|đã kết nối/i.test(txt('qa-gemini-status-pill'));
+      const f = (n) => { const p = $(`qa-pill-file${n}`); return `F${n} ${p && p.classList.contains('has-data') ? '✓' : 'trống'}`; };
+      return `${keyOk ? 'Gemini đã gắn' : 'Chưa gắn Gemini'} · ${f(1)} · ${f(2)} · ${f(3)}`;
+    },
+    'qa-run-settings': () => {
+      const parts = [`Chờ ${val('qa-max-wait-sec')} giây`, `/reset ${on('qa-auto-reset-case') ? 'bật' : 'tắt'}`];
+      if (shown('qa-mode2-settings-wrap')) parts.push(`${val('qa-sample-count-select') === 'custom' ? val('qa-custom-sample-count') : val('qa-sample-count-select')} hội thoại`);
+      return parts.join(' · ');
+    },
+    'qa-eye': () => {
+      const parts = [txt('qa-eye-status-badge')];
+      if (on('qa-eye-live-watch')) parts.push('đang theo dõi');
+      if (shown('qa-eye-suggest-box')) parts.push('có câu gợi ý mới');
+      return parts.join(' · ');
+    },
+    'manual-timing': () => `Chờ ${val('runner-delay-input')} giây · ${optText('runner-mode-select')}`,
+    'cl22-files': () => txt('cl22-files-status-pill'),
+"cl22-settings": () => `Chờ ${val('cl22-max-wait')} giây · ${val('cl22-follow-up', '0') !== '0' ? 'hỏi tiếp ' + val('cl22-follow-up') + ' lượt' : 'không hỏi tiếp'} · ${on('cl22-multi-guest-toggle') ? val('cl22-guest-mode', '1') + ' khách' : '1 khách'} · /reset ${on('cl22-auto-reset') ? 'bật' : 'tắt'}`,
+  };
+
+  const CLOSE_SVG = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+  const CHEV_SVG = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
+
+  const entries = [];
+  let openEntry = null;
+
+  function close(entry) {
+    if (!entry) return;
+    entry.backdrop.classList.remove('open');
+    entry.backdrop.setAttribute('aria-hidden', 'true');
+    if (entry.noLauncher && entry.node.style.display !== 'none') entry.node.style.display = 'none';
+    if (openEntry === entry) openEntry = null;
+    refresh();
+    const back = entry.launcherBtn || entry.returnFocus;
+    if (back && back.isConnected) back.focus({ preventScroll: true });
+  }
+  function open(entry) {
+    if (openEntry && openEntry !== entry) close(openEntry);
+    openEntry = entry;
+    entry.backdrop.classList.add('open');
+    entry.backdrop.setAttribute('aria-hidden', 'false');
+    const first = entry.body.querySelector('input:not([type=hidden]):not([type=file]), select, textarea, button');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
+  }
+  function refresh() {
+    entries.forEach((e) => {
+      if (!e.summaryEl) return;
+      try { e.summaryEl.textContent = (SUMMARY[e.key] ? SUMMARY[e.key]() : '') || ''; } catch (_) {}
+    });
+  }
+
+  document.querySelectorAll('[data-popup]').forEach((node) => {
+    const key = node.dataset.popup;
+    const title = node.dataset.popupTitle || 'Cài đặt';
+    const label = node.dataset.popupLabel || title;
+    const inline = node.dataset.popupInline === '1';
+    const launcherMode = node.dataset.popupLauncher || '';
+    const noLauncher = launcherMode === 'none';
+    const viaMenu = launcherMode === 'menu';
+
+    // Popup shell (dùng lại kiểu modal sẵn có)
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop ui-popup';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-hidden', 'true');
+    backdrop.innerHTML = `<div class="modal-card ui-popup-card"><div class="modal-header"><h2>${title}</h2><button type="button" class="btn btn-secondary btn-icon ui-popup-close" aria-label="Đóng">${CLOSE_SVG}</button></div><div class="modal-body ui-popup-body"></div><div class="ui-popup-foot"><button type="button" class="btn btn-primary ui-popup-done">Xong</button></div></div>`;
+    document.body.appendChild(backdrop);
+    const body = backdrop.querySelector('.ui-popup-body');
+
+    const entry = { key, node, backdrop, body, noLauncher, summaryEl: null, launcherBtn: null };
+
+    if (!noLauncher && !viaMenu) {
+      const launcher = document.createElement(inline ? 'div' : 'div');
+      launcher.className = inline ? 'ui-launch-row' : 'clean-card ui-launch-card';
+      launcher.innerHTML = `<button type="button" class="ui-launch-btn"><span class="ui-launch-text"><span class="ui-launch-label">${label}</span><span class="ui-launch-summary"></span></span><span class="ui-launch-open">Mở ${CHEV_SVG}</span></button>`;
+      node.parentNode.insertBefore(launcher, node);
+      entry.summaryEl = launcher.querySelector('.ui-launch-summary');
+      entry.launcherBtn = launcher.querySelector('.ui-launch-btn');
+      entry.launcherBtn.addEventListener('click', () => open(entry));
+    }
+    body.appendChild(node);
+    if (!inline && !noLauncher && !viaMenu) node.classList.add('ui-popup-moved');
+    if (viaMenu) node.classList.add('ui-popup-moved');
+
+    if (noLauncher) {
+      // Node được app bật/tắt bằng style.display → mở/đóng popup theo
+      new MutationObserver(() => {
+        const visible = node.style.display !== 'none';
+        if (visible && openEntry !== entry) open(entry);
+        if (!visible && openEntry === entry) close(entry);
+      }).observe(node, { attributes: true, attributeFilter: ['style'] });
+    }
+
+    backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(entry); });
+    backdrop.querySelector('.ui-popup-close').addEventListener('click', () => close(entry));
+    backdrop.querySelector('.ui-popup-done').addEventListener('click', () => close(entry));
+    new MutationObserver(() => { if (!openEntry) scheduleRefresh(); }).observe(node, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
+    entries.push(entry);
+  });
+
+  let t = 0;
+  function scheduleRefresh() { if (!t) t = setTimeout(() => { t = 0; refresh(); }, 120); }
+  document.addEventListener('input', scheduleRefresh, true);
+  document.addEventListener('change', scheduleRefresh, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openEntry) { e.stopPropagation(); close(openEntry); } }, true);
+  refresh();
+  setTimeout(refresh, 1500);
+
+  // Cho menu "⋯" mở popup và đọc tóm tắt
+  window.__uiPopups = {
+    open: (key, returnEl) => { const e = entries.find((x) => x.key === key); if (e) { e.returnFocus = returnEl || null; open(e); } },
+    summary: (key) => { try { return SUMMARY[key] ? SUMMARY[key]() : ''; } catch (_) { return ''; } },
+  };
+})();
+
+// ==========================================================================
+// MENU "⋯" DÙNG CHUNG: tính năng chính để ngoài, tính năng phụ vào menu.
+// Nút gốc vẫn nằm trong DOM (ẩn bằng class), mục menu bấm hộ nút gốc
+// → toàn bộ handler cũ giữ nguyên. Popup mở qua window.__uiPopups.
+// ==========================================================================
+(function setupUiMenus() {
+  const $ = (id) => document.getElementById(id);
+  const MORE_SVG = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
+  const ICON = {
+    settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+    key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+    eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    report: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    shuffle: '<path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>',
+    wand: '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/>',
+    list: '<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    sparkle: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>',
+    theme: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  };
+  const ic = (n) => `<svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON[n] || ''}</svg>`;
+
+  // Ẩn nút gốc (không đụng style.display mà app.js đang điều khiển)
+  function hideOriginal(id) {
+    const b = $(id);
+    if (!b) return;
+    b.classList.add('ui-in-menu');
+    const parent = b.parentElement;
+    if (parent && parent.children.length && [...parent.children].every((c) => c.classList.contains('ui-in-menu') || c.tagName === 'INPUT' && c.type === 'file')) {
+      parent.classList.add('ui-in-menu');
+    }
+  }
+  const isAvailable = (id) => { const b = $(id); return !!b && b.style.display !== 'none' && !b.disabled; };
+
+  let openMenu = null;
+  function closeMenu() {
+    if (!openMenu) return;
+    openMenu.pop.hidden = true;
+    openMenu.btn.setAttribute('aria-expanded', 'false');
+    openMenu = null;
+  }
+  function position(m) {
+    const r = m.btn.getBoundingClientRect();
+    const pop = m.pop;
+    pop.style.top = '0px'; pop.style.left = '0px';
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    let left = r.right - w; if (left < 8) left = Math.min(r.left, window.innerWidth - w - 8);
+    let top = r.bottom + 6; if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    pop.style.left = `${Math.round(left)}px`; pop.style.top = `${Math.round(top)}px`;
+  }
+
+  /**
+   * host: phần tử chứa nút menu. opts: { label?, ariaLabel, items: [...] }
+   * item: { label, icon, target: 'id' } | { label, icon, popup: 'key' } | { section: 'Tên', nodes: [el] } | { divider: true } ; danger: true
+   */
+  function createMenu(host, opts) {
+    if (!host) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = opts.label ? 'btn btn-secondary btn-sm ui-menu-btn' : 'btn btn-secondary btn-icon ui-menu-btn';
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', opts.ariaLabel || opts.label || 'Thêm tùy chọn');
+    btn.title = opts.ariaLabel || opts.label || 'Thêm tùy chọn';
+    btn.innerHTML = opts.label ? `${ic('settings')}<span>${opts.label}</span>` : MORE_SVG;
+    if (opts.prepend) host.prepend(btn); else host.appendChild(btn);
+
+    const pop = document.createElement('div');
+    pop.className = 'ui-menu-pop';
+    pop.setAttribute('role', 'menu');
+    pop.hidden = true;
+    document.body.appendChild(pop);
+    const m = { btn, pop, items: [] };
+
+    opts.items.forEach((it) => {
+      if (it.divider) { const d = document.createElement('div'); d.className = 'ui-menu-divider'; pop.appendChild(d); return; }
+      if (it.section) {
+        const sec = document.createElement('div');
+        sec.className = 'ui-menu-section';
+        sec.innerHTML = `<div class="ui-menu-section-label">${it.section}</div>`;
+        (it.nodes || []).filter(Boolean).forEach((n) => sec.appendChild(n));
+        pop.appendChild(sec);
+        return;
+      }
+      if (it.target && !$(it.target)) return;
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'ui-menu-item' + (it.danger ? ' danger' : '');
+      row.setAttribute('role', 'menuitem');
+      row.innerHTML = `${ic(it.icon)}<span class="ui-menu-item-text"><span>${it.label}</span>${it.hint ? `<span class="ui-menu-hint"></span>` : ''}</span>${it.badge ? `<span class="ui-menu-badge">${it.badge}</span>` : ''}`;
+      row.addEventListener('click', () => {
+        closeMenu();
+        if (it.popup && window.__uiPopups) window.__uiPopups.open(it.popup, btn);
+        else if (it.target) $(it.target).click();
+      });
+      if (it.target) hideOriginal(it.target);
+      pop.appendChild(row);
+      m.items.push({ it, row });
+    });
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (openMenu === m) { closeMenu(); return; }
+      closeMenu();
+      m.items.forEach(({ it, row }) => {
+        row.hidden = it.target ? !isAvailable(it.target) : false;
+        const hint = row.querySelector('.ui-menu-hint');
+        if (hint && it.popup && window.__uiPopups) hint.textContent = window.__uiPopups.summary(it.popup);
+      });
+      pop.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      openMenu = m;
+      position(m);
+      const first = pop.querySelector('.ui-menu-item:not([hidden])');
+      if (first) first.focus({ preventScroll: true });
+    });
+    pop.addEventListener('keydown', (e) => {
+      const list = [...pop.querySelectorAll('.ui-menu-item:not([hidden])')];
+      const i = list.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); (list[i + 1] || list[0])?.focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); (list[i - 1] || list[list.length - 1])?.focus(); }
+    });
+    return m;
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (openMenu && !openMenu.pop.contains(e.target) && !openMenu.btn.contains(e.target)) closeMenu();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openMenu) { const b = openMenu.btn; closeMenu(); b.focus(); } });
+  window.addEventListener('resize', closeMenu);
+  document.addEventListener('scroll', (e) => { if (openMenu && !openMenu.pop.contains(e.target)) closeMenu(); }, true);
+
+  // Thanh công cụ đầu mỗi tab trái: tóm tắt trạng thái + nút "Thiết lập"
+  function viewToolbar(viewId, summaryFn) {
+    const view = $(viewId);
+    if (!view) return null;
+    const bar = document.createElement('div');
+    bar.className = 'ui-view-toolbar';
+    bar.innerHTML = '<span class="ui-view-summary"></span><span class="ui-view-actions"></span>';
+    view.prepend(bar);
+    const sum = bar.querySelector('.ui-view-summary');
+    const upd = () => { try { sum.textContent = summaryFn() || ''; } catch (_) {} };
+    upd();
+    setInterval(upd, 1500);
+    document.addEventListener('change', () => setTimeout(upd, 50), true);
+    return bar.querySelector('.ui-view-actions');
+  }
+  const P = (k) => (window.__uiPopups ? window.__uiPopups.summary(k) : '');
+
+  // ---------- HEADER ----------
+  const headerRight = document.querySelector('.header-right');
+  function buildThemeSeg() {
+    const seg = document.createElement('div');
+    seg.className = 'segmented-control theme-seg';
+    seg.id = 'theme-seg';
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-label', 'Giao diện');
+    seg.innerHTML = '<button type="button" class="seg-btn" role="radio" data-theme-v="light">Sáng</button><button type="button" class="seg-btn" role="radio" data-theme-v="dark">Tối</button><button type="button" class="seg-btn" role="radio" data-theme-v="system">Theo hệ thống</button>';
+    const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    const apply = (v) => {
+      const dark = v === 'dark' || (v === 'system' && mq && mq.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      seg.querySelectorAll('[data-theme-v]').forEach(b => {
+        const on = b.dataset.themeV === v;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    };
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme-v]');
+      if (!b) return;
+      localStorage.setItem('bbh_theme', b.dataset.themeV);
+      apply(b.dataset.themeV);
+    });
+    if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (localStorage.getItem('bbh_theme') === 'system') apply('system'); });
+    apply(localStorage.getItem('bbh_theme') || 'light');
+    return seg;
+  }
+  const displayMenu = $('display-menu');
+  const viewSeg = $('view-mode-control');
+  const zoomSeg = $('zoom-control');
+  if (headerRight) {
+    const userPill = $('user-profile-pill');
+    const holder = document.createElement('span');
+    holder.className = 'ui-header-menu';
+    if (userPill) headerRight.insertBefore(holder, userPill); else headerRight.appendChild(holder);
+    createMenu(holder, {
+      ariaLabel: 'Công cụ & hiển thị',
+      items: [
+        { label: 'Model AI & file huấn luyện', icon: 'file', target: 'btn-open-training-hub', keepVisible: true },
+        { label: 'Quản trị người dùng', icon: 'shield', target: 'btn-admin-manage', badge: 'Admin' },
+        { divider: true },
+        { section: 'Khung chat', nodes: [viewSeg] },
+        { section: 'Cỡ hiển thị', nodes: [zoomSeg] },
+        { section: 'Giao diện', nodes: [buildThemeSeg()] },
+      ],
+    });
+    // Chip Model vẫn hiện ở header (trạng thái key quan trọng)
+    const chip = $('btn-open-training-hub');
+    if (chip) chip.classList.remove('ui-in-menu');
+    if (chip && chip.parentElement) chip.parentElement.classList.remove('ui-in-menu');
+    if (displayMenu) displayMenu.closest('.header-center')?.classList.add('ui-in-menu');
+    const divider = document.querySelector('.emil-header-divider'); if (divider) divider.classList.add('ui-in-menu');
+  }
+
+  // ---------- TRÁI: QA TỰ ĐỘNG ----------
+  createMenu(viewToolbar('view-qa-studio', () => { const live = $('qa-eye-live-watch'); return P('qa-setup') + (live && live.checked ? ` · Mắt Thần: ${P('qa-eye')}` : ''); }), {
+    label: 'Thiết lập',
+    items: [
+      { label: 'Gemini key & 3 file ngữ cảnh', icon: 'key', popup: 'qa-setup', hint: true },
+      { label: 'Cài đặt chạy', icon: 'settings', popup: 'qa-run-settings', hint: true },
+      { label: 'Mắt Thần ngữ cảnh', icon: 'eye', popup: 'qa-eye', hint: true },
+      { divider: true },
+      { label: 'Sinh thêm kịch bản (cộng dồn)', icon: 'plus', target: 'btn-qa-append-plan' },
+      { label: 'Tổng hợp báo cáo 7 nhóm lỗi', icon: 'report', target: 'btn-qa-compile-now' },
+      { label: 'Xuất CSV kịch bản', icon: 'download', target: 'btn-qa-export-csv' },
+    ],
+  });
+
+  // ---------- TRÁI: TỰ SOẠN ----------
+  createMenu(viewToolbar('view-manual-qa', () => P('manual-timing')), {
+    label: 'Thiết lập',
+    items: [
+      { label: 'Cài đặt gửi câu hỏi', icon: 'settings', popup: 'manual-timing', hint: true },
+      { divider: true },
+      { label: 'Thêm khách hàng test', icon: 'plus', target: 'btn-tu-toggle-form' },
+      { label: 'Sinh nhanh 1 khách ngẫu nhiên', icon: 'shuffle', target: 'btn-tu-quick-random' },
+      { label: 'Quản lý danh sách khách', icon: 'users', target: 'btn-open-test-users' },
+      { divider: true },
+      { label: 'Dựng câu hỏi từ 2 file (AI)', icon: 'wand', target: 'btn-generate-qa-from-files' },
+      { label: 'Nạp câu hỏi mẫu', icon: 'file', target: 'btn-load-sample-questions' },
+      { label: 'Lọc & làm sạch câu hỏi', icon: 'list', target: 'btn-clean-qa-text' },
+      { label: 'Chuyển thành checklist đa luồng', icon: 'list', target: 'btn-convert-to-checklist' },
+      { label: 'Xóa toàn bộ câu hỏi', icon: 'trash', target: 'btn-clear-manual-text', danger: true },
+    ],
+  });
+
+  // ---------- TRÁI: CHECKLIST ----------
+  createMenu($('cl22v-actions'), {
+    ariaLabel: 'Tuỳ chọn checklist',
+    items: [
+      { label: 'Dữ liệu 3 file', icon: 'file', popup: 'cl22-files', hint: true },
+      { label: 'Cài đặt', icon: 'settings', popup: 'cl22-settings', hint: true },
+      { label: 'Xuất CSV', icon: 'download', target: 'btn-cl22-export-csv' },
+      { label: 'Làm mới', icon: 'refresh', target: 'btn-cl22-clear-fresh' },
+      { divider: true },
+      { label: 'Xoá kết quả', icon: 'trash', target: 'btn-cl22-reset-status', danger: true },
+    ],
+  });
+  ['btn-cl22-open-hub'].forEach(hideOriginal);
+  ['btn-qa-compile-now', 'btn-qa-export-csv'].forEach(hideOriginal);
+
+  // ---------- THANH CHATBOT GIỮA ----------
+  const barRight = document.querySelector('#stage-embed-bar .embed-bar-right');
+  createMenu(barRight, {
+    ariaLabel: 'Tùy chọn chatbot',
+    items: [
+      { label: 'Sao chép link gửi khách', icon: 'link', target: 'btn-copy-client-share-link' },
+      { label: 'Sao chép Page ID', icon: 'copy', target: 'btn-copy-active-page-id' },
+    ],
+  });
+
+  // ---------- CỘT PHẢI ----------
+  const rightHeadActions = $('btn-export-csv') ? $('btn-export-csv').parentElement : null;
+  if (rightHeadActions) {
+    const holder = document.createElement('span');
+    rightHeadActions.parentElement.appendChild(holder);
+    createMenu(holder, {
+      ariaLabel: 'Xuất & dọn dữ liệu',
+      items: [
+        { label: 'Xuất CSV kết quả chấm', icon: 'download', target: 'btn-export-csv' },
+        { label: 'Tổng hợp báo cáo từ lịch sử', icon: 'report', target: 'btn-compile-from-evals' },
+        { label: 'Sao chép log hội thoại', icon: 'copy', target: 'btn-copy-transcript-log' },
+        { label: 'Bắt đầu phiên hội thoại mới', icon: 'chat', target: 'btn-new-agent-chat' },
+        { label: 'Tải lại lịch sử phiên', icon: 'refresh', target: 'btn-refresh-chat-sessions' },
+        { label: 'Mở báo cáo nghiệm thu đầy đủ', icon: 'report', target: 'btn-open-full-qa-report' },
+        { divider: true },
+        { label: 'Xóa phiên hội thoại đang xem', icon: 'trash', target: 'btn-delete-agent-chat', danger: true },
+        { label: 'Xóa toàn bộ kết quả chấm', icon: 'trash', target: 'btn-clear-all-evals', danger: true },
+      ],
+    });
+    hideOriginal('btn-right-reset-ai'); // trùng nút /reset trên header
+  }
+})();
+
+// ==========================================================================
+// KHUNG CHÍNH THEO THIẾT KẾ STITCH: header (tên chatbot + Page ID),
+// tiêu đề 3 cột, thu gọn cột thành thanh icon, nút chấm ghim đáy cột phải.
+// ==========================================================================
+(function setupStitchShell() {
+  const $ = (id) => document.getElementById(id);
+  const svg = (paths, size = 16) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+  const I = {
+    collapseL: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/>',
+    collapseR: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/>',
+    panelL: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+    panelR: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+    zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    listChecks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+    clipCheck: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+    fileText: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 13H8"/><path d="M16 17H8"/><path d="M16 13h-2"/>',
+    flow: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+    sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  };
+  const body = document.body;
+  const left = document.querySelector('.side-panel.left-panel');
+  const right = document.querySelector('.side-panel.right-panel');
+
+  // ---------- HEADER: tên chatbot đang test + Page ID ----------
+  const title = document.querySelector('.brand-title');
+  const sel = $('stage-embed-select');
+  const pid = $('header-page-id-badge');
+  const subRow = document.querySelector('.brand-subtitle-row');
+  if (pid && subRow) { subRow.prepend(pid); }
+  function syncBrand() {
+    if (!title || !sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    const name = opt && opt.value ? opt.textContent.replace(/\s*\(\d{6,}\)/g, '').trim() : '';
+    title.textContent = 'Kiểm Thử AI';
+    title.title = name ? `Kiểm Thử AI · Chatbot đang test: ${name}` : 'Kiểm Thử AI';
+  }
+  if (sel) { sel.addEventListener('change', () => setTimeout(syncBrand, 50)); new MutationObserver(syncBrand).observe(sel, { childList: true, subtree: true }); }
+  syncBrand(); setTimeout(syncBrand, 1500);
+  // Thứ tự nút phải: chip model · Reset hội thoại · Prompt Studio · cài đặt · tài khoản
+  const hr = document.querySelector('.header-right');
+  const chip = $('btn-open-training-hub'), reset = $('btn-header-reset-session'), ps = $('btn-open-prompt-builder');
+  if (hr && chip && reset && ps) { hr.prepend(ps); hr.prepend(reset); hr.prepend(chip); }
+  const hMenuBtn = document.querySelector('.ui-header-menu .ui-menu-btn');
+  if (hMenuBtn) { hMenuBtn.innerHTML = svg(I.sliders); hMenuBtn.title = 'Cài đặt: hiển thị, giao diện, tài khoản'; hMenuBtn.setAttribute('aria-label', hMenuBtn.title); }
+  const logout = $('btn-logout'); if (logout) logout.classList.add('ui-in-menu');
+
+  // ---------- TIÊU ĐỀ CỘT + THU GỌN ----------
+  function makeHead(text, side) {
+    const h = document.createElement('div');
+    h.className = 'col-head';
+    h.innerHTML = `<span class="col-head-title">${text}</span>`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-secondary btn-icon col-collapse';
+    b.title = 'Thu gọn cột'; b.setAttribute('aria-label', 'Thu gọn cột');
+    b.innerHTML = svg(side === 'left' ? I.collapseL : I.collapseR);
+    b.addEventListener('click', () => setCollapsed(side, true));
+    h.appendChild(b);
+    return h;
+  }
+  function makeRail(side, items) {
+    const r = document.createElement('nav');
+    r.className = 'col-rail';
+    r.setAttribute('aria-label', side === 'left' ? 'Chuẩn bị test (thu gọn)' : 'Chấm điểm (thu gọn)');
+    const exp = document.createElement('button');
+    exp.type = 'button'; exp.className = 'rail-btn rail-toggle';
+    exp.innerHTML = `${svg(side === 'left' ? I.panelL : I.panelR)}<span class="rail-label"></span>`;
+    exp.addEventListener('click', () => setCollapsed(side, !body.classList.contains(`${side}-collapsed`)));
+    r.appendChild(exp);
+    const sep = document.createElement('span'); sep.className = 'rail-sep'; r.appendChild(sep);
+    items.forEach(([icon, label, tabId]) => {
+      const t = $(tabId); if (!t) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rail-btn'; b.title = label; b.setAttribute('aria-label', label);
+      b.dataset.tab = tabId;
+      b.innerHTML = `${svg(I[icon])}<span class="rail-label">${label}</span>`;
+      b.addEventListener('click', () => { setCollapsed(side, false); t.click(); });
+      r.appendChild(b);
+    });
+    return r;
+  }
+  if (left) {
+    left.prepend(makeHead('Chuẩn bị test', 'left'));
+    left.appendChild(makeRail('left', [['zap', 'Tự động', 'tab-btn-qa-studio'], ['pen', 'Tự soạn', 'tab-btn-manual'], ['listChecks', 'Checklist', 'tab-btn-agent']]));
+  }
+  if (right) {
+    const ph = right.querySelector('.panel-header');
+    if (ph) {
+      ph.classList.add('col-head');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-secondary btn-icon col-collapse';
+      b.title = 'Thu gọn cột'; b.setAttribute('aria-label', 'Thu gọn cột');
+      b.innerHTML = svg(I.collapseR);
+      b.addEventListener('click', () => setCollapsed('right', true));
+      ph.prepend(b);
+      const t = ph.querySelector('.panel-title svg'); if (t) t.remove();
+    }
+    right.appendChild(makeRail('right', [['clipCheck', 'Đánh giá', 'rtab-eval'], ['fileText', 'Báo cáo', 'rtab-qareport'], ['flow', 'Luồng', 'rtab-transcript'], ['history', 'Lịch sử', 'rtab-history']]));
+  }
+  function markRail() {
+    document.querySelectorAll('.col-rail .rail-toggle').forEach((b) => {
+      const side = b.closest('.left-panel') ? 'left' : 'right';
+      const c = body.classList.contains(`${side}-collapsed`);
+      b.querySelector('.rail-label').textContent = c ? 'Mở rộng' : 'Thu gọn';
+      b.title = c ? 'Mở rộng cột' : 'Thu gọn cột'; b.setAttribute('aria-label', b.title);
+      b.setAttribute('aria-expanded', c ? 'false' : 'true');
+    });
+    document.querySelectorAll('.col-rail .rail-btn[data-tab]').forEach((b) => {
+      const t = $(b.dataset.tab); b.classList.toggle('active', !!t && t.classList.contains('active'));
+    });
+  }
+  function setCollapsed(side, on) {
+    body.classList.toggle(`${side}-collapsed`, on);
+    try { localStorage.setItem(`bbh_ui_${side}_collapsed`, on ? '1' : '0'); } catch (_) {}
+    markRail();
+    window.dispatchEvent(new Event('resize'));
+  }
+  ['left', 'right'].forEach((s) => { try { if (localStorage.getItem(`bbh_ui_${s}_collapsed`) === '1') body.classList.add(`${s}-collapsed`); } catch (_) {} });
+  // Đồng bộ mục sáng trên menu dọc mỗi khi tab đổi (kể cả khi app tự khôi phục tab lúc tải)
+  const railSync = new MutationObserver(markRail);
+  document.querySelectorAll('.qa-nav-btn, .right-tabs-nav .tab-pill').forEach((t) => railSync.observe(t, { attributes: true, attributeFilter: ['class'] }));
+  markRail();
+
+  // ---------- Modal của app mở từ trong popup phụ → tự đóng popup phụ để modal không bị che ----------
+  const isShown = (m) => m.classList.contains('open') || m.classList.contains('active') || (m.style.display && m.style.display !== 'none');
+  const appModals = [...document.querySelectorAll('.modal-backdrop:not(.ui-popup)')];
+  const watcher = new MutationObserver(() => {
+    if (appModals.some(isShown)) document.querySelectorAll('.ui-popup.open .ui-popup-done').forEach((b) => b.click());
+  });
+  appModals.forEach((m) => watcher.observe(m, { attributes: true, attributeFilter: ['class', 'style'] }));
+
+  // ---------- CỘT PHẢI: nút Chấm lại / Lưu ghim ở đáy (chỉ khi tab Đánh giá) ----------
+  const actions = $('eval-actions');
+  const paneEval = $('pane-eval');
+  if (right && actions && paneEval) {
+    const foot = document.createElement('div');
+    foot.className = 'col-foot';
+    foot.appendChild(actions);
+    right.appendChild(foot);
+    const sync = () => { foot.hidden = !(paneEval.classList.contains('active') && paneEval.style.display !== 'none'); };
+    new MutationObserver(sync).observe(paneEval, { attributes: true, attributeFilter: ['class', 'style'] });
+    sync();
+  }
+})();
+
+/* ==========================================================================
+   GẮN THIẾT KẾ STITCH — hộp xác nhận, dải đang chạy, skeleton chấm, in PDF
+   ========================================================================== */
+(function setupStitchScreens() {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* 1. Hộp xác nhận thay cho confirm() của trình duyệt */
+  function actionLabel(msg) {
+    if (/đăng xuất/i.test(msg)) return { text: 'Đăng xuất', danger: false };
+    if (/ngắt kết nối/i.test(msg)) return { text: 'Ngắt kết nối', danger: true };
+    if (/khôi phục/i.test(msg)) return { text: 'Khôi phục', danger: false };
+    if (/dừng/i.test(msg) && /xó?a|xoá/i.test(msg)) return { text: 'Dừng & xoá', danger: true };
+    if (/làm trắng|xóa trắng|xoá trắng/i.test(msg)) return { text: 'Làm trống', danger: true };
+    if (/xóa|xoá/i.test(msg)) return { text: 'Xoá', danger: true };
+    return { text: 'Đồng ý', danger: false };
+  }
+  // Hộp nhập tên (đổi tên phiên / báo cáo)
+  window.uiPrompt = function uiPrompt(title, value = '') {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ui-confirm-backdrop';
+      wrap.innerHTML = `
+        <div class="ui-confirm" role="dialog" aria-modal="true" aria-labelledby="ui-prompt-title">
+          <h3 id="ui-prompt-title" class="ui-confirm-title">${esc(title)}</h3>
+          <input type="text" class="name-search" maxlength="160" style="margin:10px 0 0;height:34px;font-size:13px;" aria-label="${esc(title)}">
+          <div class="ui-confirm-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-act="cancel">Huỷ</button>
+            <button type="button" class="btn btn-sm btn-primary" data-act="ok">Lưu</button>
+          </div>
+        </div>`;
+      const input = wrap.querySelector('input');
+      input.value = value || '';
+      const done = (val) => { wrap.remove(); resolve(val); };
+      wrap.querySelector('[data-act="cancel"]').addEventListener('click', () => done(null));
+      wrap.querySelector('[data-act="ok"]').addEventListener('click', () => done(input.value.trim()));
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); done(input.value.trim()); }
+        else if (e.key === 'Escape') { e.preventDefault(); done(null); }
+      });
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) done(null); });
+      document.body.appendChild(wrap);
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+    });
+  };
+
+  window.uiConfirm = function uiConfirm(message) {
+    return new Promise((resolve) => {
+      const msg = String(message || '');
+      const parts = msg.split(/\n\s*\n|(?<=\?)\s+/);
+      const title = parts.shift().trim();
+      const desc = parts.join(' ').trim() || (/xóa|xoá/i.test(msg) ? 'Thao tác này không thể hoàn tác.' : '');
+      const act = actionLabel(msg);
+      const prevFocus = document.activeElement;
+      const wrap = document.createElement('div');
+      wrap.className = 'ui-confirm-backdrop';
+      wrap.innerHTML = `
+        <div class="ui-confirm" role="alertdialog" aria-modal="true" aria-labelledby="ui-confirm-title" aria-describedby="ui-confirm-desc">
+          <div class="ui-confirm-icon ${act.danger ? 'danger' : ''}" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${act.danger
+              ? '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
+              : '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'}</svg>
+          </div>
+          <h3 id="ui-confirm-title" class="ui-confirm-title">${esc(title)}</h3>
+          ${desc ? `<p id="ui-confirm-desc" class="ui-confirm-desc">${esc(desc)}</p>` : ''}
+          <div class="ui-confirm-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-act="cancel">Huỷ</button>
+            <button type="button" class="btn btn-sm ${act.danger ? 'btn-danger-solid' : 'btn-primary'}" data-act="ok">${esc(act.text)}</button>
+          </div>
+        </div>`;
+      const done = (val) => {
+        document.removeEventListener('keydown', onKey, true);
+        wrap.remove();
+        if (prevFocus && prevFocus.focus) prevFocus.focus();
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+        else if (e.key === 'Enter' && document.activeElement && document.activeElement.dataset.act !== 'cancel') { e.preventDefault(); e.stopPropagation(); done(true); }
+        else if (e.key === 'Tab') {
+          const btns = [...wrap.querySelectorAll('button')];
+          const i = btns.indexOf(document.activeElement);
+          e.preventDefault();
+          btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+        }
+      };
+      wrap.addEventListener('click', (e) => {
+        if (e.target === wrap) return done(false);
+        const b = e.target.closest('[data-act]');
+        if (b) done(b.dataset.act === 'ok');
+      });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(wrap);
+      wrap.querySelector(act.danger ? '[data-act="cancel"]' : '[data-act="ok"]').focus();
+    });
+  };
+
+  /* 2. Dải "Đang chạy" phía trên khung chat */
+  const stage = document.querySelector('.stage-canvas-area');
+  if (stage) {
+    const banner = document.createElement('div');
+    banner.className = 'run-banner';
+    banner.hidden = true;
+    banner.setAttribute('role', 'status');
+    banner.innerHTML = `<span class="run-banner-dot" aria-hidden="true"></span>
+      <span class="run-banner-text"></span><span class="run-banner-meta"></span>
+      <button type="button" class="btn btn-sm run-banner-stop">Dừng</button>`;
+    stage.prepend(banner);
+    const sources = [
+      { box: 'qa-running-progress-box', text: () => $('qa-run-status-text'), meta: () => $('qa-run-step-badge'), stop: 'btn-qa-stop-run', label: 'Dừng' },
+      { box: 'cl22-progress-wrap', text: () => $('cl22-progress-text'), meta: () => $('cl22-progress-pct'), stop: 'btn-cl22-stop', label: 'Dừng' },
+      { box: 'manual-running-box', text: () => $('manual-running-title'), meta: () => $('manual-countdown-timer'), stop: 'btn-runner-pause', label: 'Tạm dừng' }
+    ];
+    const visible = (n) => n && n.style.display !== 'none' && getComputedStyle(n).display !== 'none';
+    let current = null;
+    const update = () => {
+      current = sources.find(s => visible($(s.box))) || null;
+      banner.hidden = !current;
+      document.body.classList.toggle('is-running', !!current);
+      if (!current) return;
+      const t = current.text(), m = current.meta();
+      banner.querySelector('.run-banner-text').textContent = t ? t.textContent.trim() : 'Đang chạy...';
+      banner.querySelector('.run-banner-meta').textContent = m ? m.textContent.trim() : '';
+      const stopBtn = $(current.stop);
+      const sb = banner.querySelector('.run-banner-stop');
+      sb.textContent = stopBtn && current.stop === 'btn-runner-pause' ? stopBtn.textContent.trim() : current.label;
+      sb.hidden = !stopBtn;
+    };
+    banner.querySelector('.run-banner-stop').addEventListener('click', () => {
+      const b = current && $(current.stop);
+      if (b) b.click();
+    });
+    let queued = false;
+    const mo = new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; update(); });
+    });
+    sources.forEach(s => {
+      const n = $(s.box);
+      if (n) mo.observe(n, { attributes: true, attributeFilter: ['style', 'class'], childList: true, subtree: true, characterData: true });
+    });
+    update();
+  }
+
+  /* 3. Skeleton khi đang chấm */
+  const badge = $('eval-verdict-badge');
+  const card = $('eval-verdict-card');
+  if (badge && card) {
+    const sync = () => card.classList.toggle('is-grading', /đang chấm/i.test(badge.textContent));
+    new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true });
+    sync();
+  }
+
+  /* 4. Xuất PDF báo cáo nghiệm thu */
+  const printBtn = $('btn-qa-print-pdf');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      document.body.classList.add('printing-qa-report');
+      const off = () => { document.body.classList.remove('printing-qa-report'); window.removeEventListener('afterprint', off); };
+      window.addEventListener('afterprint', off);
+      window.print();
+    });
+  }
+})();
+
+/* ==========================================================================
+   THIẾT KẾ BỔ SUNG P1–P3, P7 — menu tài khoản, tab Tự động, cửa sổ 480px, tổng kết
+   ========================================================================== */
+(function setupStitchExtra() {
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ICON = (p) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+  /* ---------- P1: menu Tài khoản ---------- */
+  const pill = $('user-profile-pill');
+  if (pill) {
+    pill.setAttribute('role', 'button');
+    pill.setAttribute('tabindex', '0');
+    pill.setAttribute('aria-haspopup', 'dialog');
+    pill.setAttribute('aria-expanded', 'false');
+    const pop = document.createElement('div');
+    pop.className = 'account-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Menu tài khoản');
+    pop.hidden = true;
+    document.body.appendChild(pop);
+    const ROLE = { admin: 'Admin', tester: 'Tester', viewer: 'Quan sát viên' };
+    const render = () => {
+      const u = (window.__bbhGetUser && window.__bbhGetUser()) || {};
+      const name = u.name || u.username || 'Người dùng';
+      pop.innerHTML = `
+        <div class="account-head">
+          <span class="account-avatar" aria-hidden="true">${esc(name.trim().charAt(0).toUpperCase() || 'U')}</span>
+          <div class="account-meta">
+            <div class="account-name">${esc(name)}</div>
+            <div class="account-email">${esc(u.email || '')}</div>
+            <span class="account-role">${esc(ROLE[u.role] || 'Thành viên')}</span>
+          </div>
+        </div>
+        <div class="account-items">
+          <button type="button" class="account-item" data-act="pwd">${ICON('<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>')}<span>Đổi mật khẩu</span></button>
+          <button type="button" class="account-item danger" data-act="logout">${ICON('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>')}<span>Đăng xuất</span></button>
+        </div>
+        <div class="pop-foot"><span>Phím Esc để đóng</span><kbd>Esc</kbd></div>`;
+    };
+    const place = () => {
+      const r = pill.getBoundingClientRect();
+      pop.style.top = `${Math.round(r.bottom + 8)}px`;
+      pop.style.right = `${Math.max(8, Math.round(window.innerWidth - r.right))}px`;
+    };
+    const close = (focus) => { if (pop.hidden) return; pop.hidden = true; pill.setAttribute('aria-expanded', 'false'); if (focus) pill.focus(); };
+    const open = () => { render(); place(); pop.hidden = false; pill.setAttribute('aria-expanded', 'true'); pop.querySelector('.account-item').focus(); };
+    pill.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-logout')) return;
+      pop.hidden ? open() : close(true);
+    });
+    pill.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pop.hidden ? open() : close(true); } });
+    document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target) && !pill.contains(e.target)) close(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) close(true); });
+    window.addEventListener('resize', () => close(false));
+    pop.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      close(false);
+      if (b.dataset.act === 'logout') { const lo = $('btn-logout'); if (lo) lo.click(); }
+      if (b.dataset.act === 'pwd') openPasswordDialog();
+    });
+  }
+
+  function openPasswordDialog() {
+    const prevFocus = document.activeElement;
+    const wrap = document.createElement('div');
+    wrap.className = 'ui-confirm-backdrop';
+    wrap.innerHTML = `
+      <form class="ui-confirm pwd-dialog" role="dialog" aria-modal="true" aria-labelledby="pwd-title" novalidate>
+        <h3 id="pwd-title" class="ui-confirm-title dialog-title">Đổi mật khẩu</h3>
+        <label class="field"><span class="field-label">Mật khẩu hiện tại</span><input type="password" class="input" name="cur" autocomplete="current-password" required></label>
+        <label class="field"><span class="field-label">Mật khẩu mới (≥ 6 ký tự)</span><input type="password" class="input" name="nw" autocomplete="new-password" minlength="6" required></label>
+        <p class="field-error" hidden></p>
+        <div class="ui-confirm-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-act="cancel">Huỷ</button>
+          <button type="submit" class="btn btn-primary btn-sm">Cập nhật mật khẩu</button>
+        </div>
+      </form>`;
+    const form = wrap.querySelector('form');
+    const err = wrap.querySelector('.field-error');
+    const done = () => { document.removeEventListener('keydown', onKey, true); wrap.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+    wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-act="cancel"]')) done(); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cur = form.cur.value, nw = form.nw.value;
+      if (!cur || nw.length < 6) { err.textContent = 'Nhập mật khẩu hiện tại và mật khẩu mới từ 6 ký tự.'; err.hidden = false; return; }
+      const btn = form.querySelector('[type="submit"]');
+      btn.disabled = true; btn.textContent = 'Đang cập nhật...';
+      try {
+        await window.__bbhChangePassword(cur, nw);
+        done();
+        if (window.__toast) window.__toast('Đã đổi mật khẩu', 'success');
+      } catch (ex) {
+        err.textContent = ex.message || 'Không đổi được mật khẩu.'; err.hidden = false;
+        btn.disabled = false; btn.textContent = 'Cập nhật mật khẩu';
+      }
+    });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(wrap);
+    form.cur.focus();
+  }
+
+  /* ---------- P2: tab Tự động ---------- */
+  const setupNow = $('btn-qa-setup-now');
+  if (setupNow) setupNow.addEventListener('click', () => { if (window.__uiPopups) window.__uiPopups.open('qa-setup', setupNow); });
+
+  // Chip nhanh cho chế độ hội thoại sâu ↔ các ô gốc trong Cài đặt chạy
+  document.querySelectorAll('#qa-mode2-quick [data-bind]').forEach((group) => {
+    const src = $(group.dataset.bind);
+    if (!src) return;
+    const sync = () => group.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.v === src.value;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    group.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (!b) return;
+      if (![...src.options].some(o => o.value === b.dataset.v)) return;
+      src.value = b.dataset.v;
+      src.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+      if (b.dataset.v === 'custom' && window.__uiPopups) window.__uiPopups.open('qa-run-settings', b);
+    });
+    src.addEventListener('change', sync);
+    sync();
+  });
+  document.querySelectorAll('#qa-mode2-quick [data-bind-check]').forEach((box) => {
+    const src = $(box.dataset.bindCheck);
+    if (!src) return;
+    box.checked = src.checked;
+    box.addEventListener('change', () => { src.checked = box.checked; src.dispatchEvent(new Event('change', { bubbles: true })); });
+    src.addEventListener('change', () => { box.checked = src.checked; });
+  });
+  const real = $('btn-qa-mode-real30');
+  const quick = $('qa-mode2-quick');
+  if (real && quick) quick.hidden = !real.classList.contains('active');
+
+  const rerunBtn = $('btn-qa-rerun-failed');
+  if (rerunBtn) rerunBtn.addEventListener('click', () => window.__qaRerunFailed && window.__qaRerunFailed());
+
+  // Trạng thái thiết lập đổi → cập nhật khoá & cảnh báo
+  const status = $('qa-gemini-status-pill');
+  ['qa-gemini-status-pill', 'qa-pill-f1-len', 'qa-pill-f2-len', 'qa-pill-f3-len'].forEach((id) => {
+    const n = $(id);
+    if (n) new MutationObserver(() => { const f = $('qa-plan-filter-select'); if (f) f.dispatchEvent(new Event('change')); }).observe(n, { childList: true, characterData: true, subtree: true });
+  });
+  if (status) { const f = $('qa-plan-filter-select'); if (f) f.dispatchEvent(new Event('change')); }
+
+  /* ---------- P3: cửa sổ 480px ---------- */
+  // Gemini key & 3 file: mỗi file một dòng "Fx · Tên — độ dài — Sửa"
+  [['qa-pill-file1', 'F1 · Kiến thức sản phẩm', 'qa-pill-f1-len'], ['qa-pill-file2', 'F2 · Quy tắc prompt', 'qa-pill-f2-len'], ['qa-pill-file3', 'F3 · Bộ Q&A chuẩn', 'qa-pill-f3-len']].forEach(([id, name, lenId]) => {
+    const p = $(id), len = $(lenId);
+    if (!p || !len) return;
+    p.classList.add('file-row');
+    p.textContent = '';
+    const nm = document.createElement('span'); nm.className = 'file-row-name'; nm.textContent = name;
+    const ed = document.createElement('span'); ed.className = 'file-row-edit'; ed.textContent = 'Sửa';
+    p.append(nm, len, ed);
+    const fmt = () => { len.dataset.empty = /trống|^0$/i.test(len.textContent.trim()) ? '1' : ''; };
+    new MutationObserver(fmt).observe(len, { childList: true, characterData: true, subtree: true });
+    fmt();
+  });
+  const relabel = (id, text) => { const b = $(id); if (b) b.textContent = text; };
+  relabel('btn-qa-save-gemini-key', 'Gắn & kiểm tra');
+  relabel('btn-qa-eye-scan', 'Quét ngữ cảnh');
+  relabel('btn-qa-eye-suggest', 'Gợi ý câu khác');
+  relabel('btn-qa-eye-send-suggest', 'Gửi vào chat');
+  const live = $('qa-eye-live-watch');
+  if (live && live.nextElementSibling) live.nextElementSibling.textContent = 'Theo dõi trực tiếp';
+  const heroTitle = document.querySelector('[data-popup="qa-setup"] .qa-gemini-hero-card, [data-popup="qa-setup"]');
+  if (heroTitle) {
+    heroTitle.querySelectorAll('span').forEach(sp => {
+      if (sp.textContent.trim() === 'Gemini QA Tester') sp.textContent = 'Gemini API key';
+      if (sp.textContent.trim() === '3 Nguồn Ngữ Cảnh Bàn Giao:') sp.textContent = '3 file dữ liệu đối chiếu';
+    });
+  }
+  // Chấm báo trên nút "Thiết lập" của tab Tự động khi Mắt Thần có gợi ý mới
+  const suggestBox = $('qa-eye-suggest-box');
+  if (suggestBox) {
+    const mark = () => {
+      const btn = document.querySelector('#view-qa-studio .ui-view-toolbar .ui-menu-btn');
+      if (!btn) return;
+      const shown = suggestBox.style.display !== 'none' && getComputedStyle(suggestBox).display !== 'none';
+      btn.classList.toggle('has-dot', shown);
+    };
+    new MutationObserver(mark).observe(suggestBox, { attributes: true, attributeFilter: ['style', 'class'], childList: true, subtree: true });
+    setTimeout(mark, 800);
+  }
+
+  /* ---------- P7: hộp "Đã chạy xong" ---------- */
+  window.__showRunSummary = function ({ title, total, pass, fail, noReply, onReport, onRerun }) {
+    document.querySelectorAll('.run-summary').forEach(n => n.remove());
+    const stage = document.querySelector('.stage-canvas-area') || document.body;
+    const rate = total ? (pass / total) * 100 : 0;
+    const rateTxt = rate.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%';
+    const box = document.createElement('div');
+    box.className = 'run-summary';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-labelledby', 'run-summary-title');
+    const parts = [`${total} ca`, `${pass} đạt`, `${fail} lỗi`];
+    if (noReply > 0) parts.push(`${noReply} bot không phản hồi`);
+    box.innerHTML = `
+      <div class="run-summary-head">
+        <span class="run-summary-icon" aria-hidden="true">${ICON('<path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/>')}</span>
+        <div><h3 id="run-summary-title" class="run-summary-title">Đã chạy xong</h3><div class="run-summary-sub">${esc(title)}</div></div>
+        <button type="button" class="toast-close" data-act="close" aria-label="Đóng hộp tổng kết">${ICON('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button>
+      </div>
+      <div class="run-summary-rate">${esc(rateTxt)}</div>
+      <div class="run-summary-label">Tỷ lệ đạt</div>
+      <div class="run-summary-meta">${esc(parts.join(' · '))}</div>
+      <div class="run-summary-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="report">Xem báo cáo</button>
+        ${fail > 0 ? '<button type="button" class="btn btn-secondary btn-sm" data-act="rerun">Chạy lại các ca lỗi</button>' : ''}
+      </div>`;
+    const close = () => box.remove();
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      close();
+      if (b.dataset.act === 'report' && onReport) onReport();
+      if (b.dataset.act === 'rerun' && onRerun) onRerun();
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    stage.appendChild(box);
+    box.querySelector('[data-act="report"]').focus();
+    if (window.__toast) window.__toast(`Đã chạy xong ${total} tình huống`, 'success', { desc: `Tỷ lệ đạt ${rateTxt} · ${fail} lỗi cần rà soát.`, action: { label: 'Xem báo cáo', onClick: () => onReport && onReport() } });
+  };
+})();
+
+/* ==========================================================================
+   P6 — Cột phải "Đánh giá": tester tự chấm / ghi đè AI + trạng thái đặc biệt
+   ========================================================================== */
+(function setupEvalReview() {
+  const $ = (id) => document.getElementById(id);
+  const actions = $('eval-actions');
+  const input = $('eval-response-input');
+  const card = $('eval-verdict-card');
+  const badge = $('eval-verdict-badge');
+  const prompt = $('active-prompt-display');
+  if (!actions || !input || !card || !badge) return;
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (...a) => window.__toast && window.__toast(...a);
+
+  // Dòng thời gian phản hồi + khung trạng thái đặc biệt
+  const latency = document.createElement('div');
+  latency.className = 'eval-latency';
+  latency.hidden = true;
+  card.parentNode.insertBefore(latency, card);
+  const special = document.createElement('div');
+  special.className = 'eval-special';
+  special.hidden = true;
+  card.parentNode.insertBefore(special, card.nextSibling);
+
+  // Khối "Kết luận của tester"
+  const groups = (window.__bbhErrorGroups && window.__bbhErrorGroups()) || {};
+  const review = document.createElement('section');
+  review.className = 'tester-review';
+  review.innerHTML = `
+    <div class="tester-review-head">
+      <h3 class="tester-review-title">Kết luận của tester</h3>
+      <span class="override-tag" hidden>Tester ghi đè kết quả AI</span>
+    </div>
+    <div class="segmented-control tester-verdict" role="radiogroup" aria-label="Kết luận của tester">
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-v="pass">Đạt</button>
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-v="warning">Cần sửa</button>
+      <button type="button" class="seg-btn" role="radio" aria-checked="false" data-v="fail">Lỗi</button>
+    </div>
+    <div class="tester-groups-wrap">
+      <span class="field-label">Nhóm lỗi (chọn nhanh)</span>
+      <div class="tester-groups">${Object.keys(groups).map(k => `<button type="button" class="group-chip" data-g="${k}" aria-pressed="false">${esc(String(groups[k]).replace(/^([A-G])\.\s*/, '$1 '))}</button>`).join('')}</div>
+    </div>
+    <label class="tester-note-wrap"><span class="field-label">Ghi chú tester</span>
+      <textarea class="textarea tester-note" rows="2" placeholder="Ghi chú tester..."></textarea></label>`;
+  special.parentNode.insertBefore(review, special.nextSibling);
+
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn btn-primary eval-save-btn';
+  saveBtn.textContent = 'Chấm & lưu';
+  actions.innerHTML = '';
+  actions.appendChild(saveBtn);
+  ['btn-auto-evaluate', 'btn-submit-eval'].forEach(id => { const b = document.getElementById(id); if (b) { b.hidden = true; actions.appendChild(b); } });
+
+  const tag = review.querySelector('.override-tag');
+  const note = review.querySelector('.tester-note');
+  let tv = null;               // kết luận tester
+  let picked = new Set();      // nhóm lỗi
+  let lastRecord = null;       // bản ghi AI vừa chấm
+  let lastResponse = '';
+
+  const aiVerdict = () => lastRecord && lastResponse === input.value.trim() ? (lastRecord.ai_result || lastRecord.result) : null;
+  const syncReview = () => {
+    review.querySelectorAll('.tester-verdict [data-v]').forEach(b => {
+      const on = b.dataset.v === tv;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    review.querySelectorAll('.group-chip').forEach(b => {
+      const on = picked.has(b.dataset.g);
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (!b.dataset.label) b.dataset.label = b.textContent;
+      b.textContent = on ? `✓ ${b.dataset.label}` : b.dataset.label;
+    });
+    review.classList.toggle('show-groups', tv === 'fail' || tv === 'warning' || picked.size > 0);
+    const ai = aiVerdict();
+    tag.hidden = !(tv && ai && tv !== ai);
+  };
+  review.querySelector('.tester-verdict').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-v]');
+    if (!b) return;
+    tv = tv === b.dataset.v ? null : b.dataset.v;
+    if (tv === 'pass') picked.clear();
+    syncReview();
+  });
+  review.querySelector('.tester-groups').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-g]');
+    if (!b) return;
+    picked.has(b.dataset.g) ? picked.delete(b.dataset.g) : picked.add(b.dataset.g);
+    if (picked.size && (!tv || tv === 'pass')) tv = 'fail';
+    syncReview();
+  });
+  const resetReview = () => { tv = null; picked = new Set(); note.value = ''; syncReview(); };
+
+  // Trạng thái đặc biệt
+  const ALERT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>';
+  let mode = 'normal';
+  const setMode = (m, opts = {}) => {
+    mode = m;
+    card.hidden = m === 'no-reply' || m === 'grade-error' || m === 'empty';
+    special.hidden = m === 'normal';
+    review.hidden = m === 'no-reply' || m === 'empty';
+    special.className = `eval-special is-${m}`;
+    if (m === 'no-reply') {
+      special.innerHTML = `
+        <div class="eval-special-head"><span class="eval-special-badge">${ALERT}Bot không phản hồi</span><span class="eval-special-note">Không tính là lỗi bot</span></div>
+        <p class="eval-special-desc">Đã quá thời gian chờ <span class="mono">${opts.sec || 30} giây</span> nhưng chưa nhận được tin nhắn trả lời từ chatbot.</p>
+        <div class="eval-special-actions"><button type="button" class="btn btn-secondary btn-sm" data-act="wait">Chờ thêm</button><button type="button" class="btn btn-secondary btn-sm" data-act="skip">Bỏ qua</button></div>`;
+    } else if (m === 'grade-error') {
+      special.innerHTML = `
+        <div class="eval-special-head"><span class="eval-special-badge">${ALERT}Lỗi khi chấm</span><span class="eval-special-note">Không tính là lỗi bot</span></div>
+        <p class="eval-special-desc">${esc(/429|quota|rate/i.test(opts.message || '') ? 'API AI giám khảo phản hồi chậm hoặc vượt giới hạn lượt gọi (HTTP 429). Bạn có thể chấm lại hoặc tự kết luận bên dưới.' : `AI giám khảo chưa chấm được: ${opts.message || 'lỗi không xác định'}. Bạn có thể chấm lại hoặc tự kết luận bên dưới.`)}</p>
+        <div class="eval-special-actions"><button type="button" class="btn btn-secondary btn-sm" data-act="regrade">Chấm lại</button></div>`;
+    } else if (m === 'empty') {
+      special.innerHTML = `
+        <div class="eval-empty-row"><span>Chưa có câu trả lời của bot</span><button type="button" class="eval-mini-btn" disabled>Chấm lại</button></div>`;
+    } else {
+      special.innerHTML = '';
+    }
+    saveBtn.disabled = m === 'empty' || m === 'no-reply' || busy;
+  };
+  special.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'wait') { setMode('normal'); startWait(); }
+    if (b.dataset.act === 'skip') { stopWait(); setMode(input.value.trim() ? 'normal' : 'empty'); }
+    if (b.dataset.act === 'regrade') grade(false);
+  });
+
+  // Theo dõi thời gian bot trả lời (input bị gán bằng JS nên phải dò định kỳ)
+  let sentAt = 0, waitTimer = null, pollTimer = null;
+  const waitSec = () => Math.max(10, parseInt(($('qa-max-wait-sec') || {}).value || '30', 10) || 30);
+  const stopWait = () => { clearTimeout(waitTimer); clearInterval(pollTimer); waitTimer = pollTimer = null; };
+  const startWait = () => {
+    stopWait();
+    const sec = waitSec();
+    waitTimer = setTimeout(() => { if (!input.value.trim()) setMode('no-reply', { sec }); stopWait(); }, sec * 1000);
+    pollTimer = setInterval(() => {
+      if (input.value.trim()) {
+        const s = (Date.now() - sentAt) / 1000;
+        latency.textContent = `Bot trả lời sau ${s.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} giây`;
+        latency.hidden = false;
+        stopWait();
+        setMode('normal');
+      }
+    }, 500);
+  };
+  if (prompt) new MutationObserver(() => {
+    const t = prompt.textContent.trim();
+    if (!t || t === '(Chưa gửi câu hỏi)') return;
+    sentAt = Date.now();
+    latency.hidden = true;
+    lastRecord = null;
+    resetReview();
+    if (!input.value.trim()) startWait();
+  }).observe(prompt, { childList: true, characterData: true, subtree: true });
+
+  let lastVal = input.value;
+  setInterval(() => {
+    if (input.value === lastVal) return;
+    lastVal = input.value;
+    if (mode === 'empty' && input.value.trim()) setMode('normal');
+    syncReview();
+  }, 600);
+  input.addEventListener('input', () => { lastVal = input.value; if (mode === 'empty' && input.value.trim()) setMode('normal'); syncReview(); });
+
+  window.addEventListener('bbh:evaluated', (e) => {
+    lastRecord = e.detail.record;
+    lastResponse = (e.detail.response || '').trim();
+    if (mode === 'grade-error') setMode('normal');
+    const r = lastRecord && lastRecord.result;
+    if (badge && r) badge.textContent = `AI chấm: ${r === 'pass' ? 'ĐẠT' : r === 'warning' ? 'CẦN SỬA' : 'LỖI'}`;
+    syncReview();
+  });
+  window.addEventListener('bbh:eval-error', (e) => setMode('grade-error', { message: e.detail.message }));
+
+  // Một nút duy nhất: AI chấm (nếu chưa) rồi lưu kết luận tester
+  let busy = false;
+  async function grade(withReview) {
+    const resp = input.value.trim();
+    if (!resp) { setMode('empty'); return; }
+    busy = true;
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Đang chấm...';
+    try {
+      let rec = aiVerdict() ? lastRecord : null;
+      if (!rec || !withReview) {
+        const q = prompt && prompt.textContent.trim() !== '(Chưa gửi câu hỏi)' ? prompt.textContent.trim() : null;
+        const res = await window.__bbhEvaluate(resp, q);
+        rec = res && res.record;
+      }
+      if (withReview && rec && (tv || picked.size || note.value.trim())) {
+        saveBtn.textContent = 'Đang lưu...';
+        lastRecord = await window.__bbhPatchEval(rec.id, {
+          tester_verdict: tv || undefined,
+          tester_error_groups: [...picked],
+          tester_note: note.value.trim()
+        });
+      }
+      if (withReview) {
+        toast('Đã chấm & lưu vào lịch sử', 'success', { desc: tag.hidden ? '' : 'Kết luận của tester được dùng thay cho AI.' });
+        resetReview();
+      }
+    } catch (err) {
+      if (mode !== 'grade-error') toast('Chưa lưu được kết quả', 'error', { desc: err.message });
+    } finally {
+      busy = false;
+      saveBtn.textContent = 'Chấm & lưu';
+      saveBtn.disabled = mode === 'empty' || mode === 'no-reply';
+    }
+  }
+  saveBtn.addEventListener('click', () => grade(true));
+
+  syncReview();
+  setMode(input.value.trim() ? 'normal' : 'normal');
+})();
+
+/* ==========================================================================
+   P4 — Tab Tự soạn: dòng gợi ý thời gian chờ + Kết luận dạng nút phân đoạn
+   ========================================================================== */
+(function setupManualTab() {
+  const $ = (id) => document.getElementById(id);
+  const hint = $('manual-runner-hint');
+  const delay = $('runner-delay-input');
+  const modeSel = $('runner-mode-select');
+  const update = () => {
+    if (!hint) return;
+    const sec = parseInt(delay && delay.value, 10) || 30;
+    hint.textContent = modeSel && modeSel.value === 'manual'
+      ? 'Chờ bạn bấm "Xong, câu tiếp" hoặc phím Space để sang câu kế'
+      : `Mỗi câu chờ ${sec} giây · tự sang câu tiếp`;
+  };
+  [delay, modeSel].forEach(n => n && ['input', 'change'].forEach(ev => n.addEventListener(ev, update)));
+  const presets = $('timer-presets-group');
+  if (presets) presets.addEventListener('click', () => setTimeout(update, 0));
+  update();
+
+  // Kết luận trường hợp: select → nút phân đoạn Đạt / Cần sửa / Lỗi
+  const sel = $('mf-pause-verdict-select');
+  if (sel) {
+    const seg = document.createElement('div');
+    seg.className = 'segmented-control case-verdict';
+    seg.setAttribute('role', 'radiogroup');
+    seg.setAttribute('aria-label', 'Kết luận trường hợp');
+    seg.innerHTML = [...sel.options].map(o => `<button type="button" class="seg-btn" role="radio" data-v="${o.value}">${o.textContent}</button>`).join('');
+    sel.after(seg);
+    sel.hidden = true;
+    const sync = () => seg.querySelectorAll('[data-v]').forEach(b => {
+      const on = b.dataset.v === sel.value;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b) return;
+      sel.value = b.dataset.v;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      sync();
+    });
+    sel.addEventListener('change', sync);
+    // App đổi giá trị bằng JS khi mở hộp ghi chú → đồng bộ lại khi hộp hiện
+    const box = $('mf-pause-note-box');
+    if (box) new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ['style'] });
+    sync();
+  }
+  const title = $('mf-pause-note-title');
+  if (title) {
+    const fix = () => {
+      const m = title.textContent.match(/\((.+)\):?\s*$/) || title.textContent.match(/#(\d+)/);
+      const want = m ? `Ghi chú hậu kiểm · ${/^\d+$/.test(m[1]) ? 'TH' + m[1] : m[1]}` : 'Ghi chú hậu kiểm';
+      if (title.textContent !== want) title.textContent = want;
+    };
+    new MutationObserver(fix).observe(title, { childList: true, characterData: true, subtree: true });
+    fix();
+  }
+})();
+
+/* ==========================================================================
+   P8 — Màn hẹp (≤ 1100px): 2 cột bên thành ngăn kéo 400px mở từ header
+   ========================================================================== */
+(function setupNarrowDrawers() {
+  const body = document.body;
+  const left = document.querySelector('.side-panel.left-panel');
+  const right = document.querySelector('.side-panel.right-panel');
+  const hr = document.querySelector('.header-right');
+  if (!left || !right || !hr) return;
+  const mq = window.matchMedia('(max-width: 1100px)');
+  const ICON = (p) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'drawer-triggers';
+  wrap.innerHTML = `
+    <button type="button" class="emil-header-btn drawer-trigger" data-side="left" aria-expanded="false" aria-controls="drawer-left">${ICON('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>')}<span>Chuẩn bị test</span></button>
+    <button type="button" class="emil-header-btn drawer-trigger" data-side="right" aria-expanded="false" aria-controls="drawer-right">${ICON('<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>')}<span>Chấm điểm</span></button>`;
+  hr.prepend(wrap);
+  left.id = left.id || 'drawer-left';
+  right.id = right.id || 'drawer-right';
+  const backdrop = document.createElement('div');
+  backdrop.className = 'drawer-backdrop';
+  document.body.appendChild(backdrop);
+
+  let lastTrigger = null;
+  const setHeaderVar = () => {
+    const h = document.querySelector('.top-header');
+    if (h) document.documentElement.style.setProperty('--hdr-h', `${Math.round(h.getBoundingClientRect().height)}px`);
+  };
+  const close = (focus = true) => {
+    const was = body.classList.contains('drawer-left') || body.classList.contains('drawer-right');
+    body.classList.remove('drawer-left', 'drawer-right');
+    wrap.querySelectorAll('.drawer-trigger').forEach(b => b.setAttribute('aria-expanded', 'false'));
+    if (was && focus && lastTrigger) lastTrigger.focus();
+  };
+  const open = (side, trigger) => {
+    if (body.classList.contains(`drawer-${side}`)) { close(); return; }
+    close(false);
+    setHeaderVar();
+    lastTrigger = trigger;
+    body.classList.add(`drawer-${side}`);
+    trigger.setAttribute('aria-expanded', 'true');
+    body.classList.remove(`${side}-collapsed`);
+    const panel = side === 'left' ? left : right;
+    setTimeout(() => { const f = panel.querySelector('.col-collapse, button, [tabindex="0"]'); if (f) f.focus({ preventScroll: true }); }, 220);
+  };
+  wrap.addEventListener('click', (e) => {
+    const b = e.target.closest('.drawer-trigger');
+    if (b) open(b.dataset.side, b);
+  });
+  backdrop.addEventListener('click', () => close());
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !body.classList.contains('is-narrow')) return;
+    if (document.querySelector('.ui-popup.open, .ui-confirm-backdrop, .modal-backdrop.open, .modal-backdrop.active')) return;
+    close();
+  });
+  // Nút "Thu gọn cột" trong ngăn kéo = đóng ngăn kéo
+  [left, right].forEach(p => p.addEventListener('click', (e) => {
+    if (!body.classList.contains('is-narrow')) return;
+    const c = e.target.closest('.col-collapse, .rail-toggle');
+    if (c) { e.stopPropagation(); e.preventDefault(); close(); }
+  }, true));
+
+  const apply = () => {
+    body.classList.toggle('is-narrow', mq.matches);
+    if (!mq.matches) close(false);
+    setHeaderVar();
+  };
+  mq.addEventListener ? mq.addEventListener('change', apply) : mq.addListener(apply);
+  window.addEventListener('resize', setHeaderVar);
+  apply();
+})();
+
+/* ==========================================================================
+   Trạng thái khung chính: đang tải (skeleton) · lỗi tải · widget không phản hồi
+   ========================================================================== */
+(function setupShellStates() {
+  const body = document.body;
+  const toast = (...a) => window.__toast && window.__toast(...a);
+  const hasToken = !!localStorage.getItem('bbh_auth_token');
+  const cols = [document.querySelector('.left-panel > .panel-body'), document.querySelector('.right-panel > .panel-body')].filter(Boolean);
+
+  // 1) Đang tải: khung xương trong 2 cột tới khi workspace về
+  const skels = [];
+  if (hasToken) {
+    body.classList.add('is-booting');
+    cols.forEach((c) => {
+      const sk = document.createElement('div');
+      sk.className = 'boot-skeleton';
+      sk.setAttribute('aria-hidden', 'true');
+      sk.innerHTML = '<div class="sk-card"><i style="width:40%"></i><i></i><i style="width:80%"></i></div><div class="sk-card"><i style="width:55%"></i><i></i><i></i><i style="width:65%"></i></div><div class="sk-card"><i style="width:35%"></i><i style="width:90%"></i></div>';
+      c.prepend(sk);
+      skels.push(sk);
+    });
+  }
+  const done = () => { body.classList.remove('is-booting'); skels.forEach(s => s.remove()); };
+  const bootTimer = setTimeout(done, 12000);
+
+  // 3) Widget chatbot không phản hồi sau 15 giây
+  let widgetTimer = null;
+  const stage = document.querySelector('.stage-canvas-area');
+  const showWidgetError = () => {
+    if (!stage || stage.querySelector('.stage-error')) return;
+    const card = document.createElement('div');
+    card.className = 'stage-error';
+    card.setAttribute('role', 'alert');
+    card.innerHTML = `
+      <span class="stage-error-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg></span>
+      <h3 class="empty-title">Không tải được khung chat</h3>
+      <p class="empty-desc">Widget chatbot không phản hồi sau 15 giây. Kiểm tra lại Page ID hoặc mã nhúng.</p>
+      <div class="stage-error-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="retry">Thử lại kết nối</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-act="edit">Sửa mã nhúng</button>
+      </div>`;
+    card.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      if (b.dataset.act === 'retry') location.reload();
+      if (b.dataset.act === 'edit') { card.remove(); const ed = document.getElementById('btn-quick-edit-embed'); if (ed) ed.click(); }
+    });
+    stage.appendChild(card);
+  };
+  const watchWidget = () => {
+    clearTimeout(widgetTimer);
+    if (!window.__bbhHasBot || !window.__bbhHasBot()) return;
+    widgetTimer = setTimeout(() => {
+      if (window.__bbhSdkReady && !window.__bbhSdkReady() && window.__bbhHasBot()) showWidgetError();
+    }, 15000);
+  };
+  window.addEventListener('message', () => {
+    if (window.__bbhSdkReady && window.__bbhSdkReady()) {
+      clearTimeout(widgetTimer);
+      const e = stage && stage.querySelector('.stage-error');
+      if (e) e.remove();
+    }
+  });
+
+  // 2) Lỗi tải dữ liệu
+  window.addEventListener('bbh:workspace', (e) => {
+    clearTimeout(bootTimer);
+    done();
+    if (e.detail.ok) { watchWidget(); return; }
+    toast('Không tải được dữ liệu', 'error', {
+      desc: `Kết nối tới máy chủ bị gián đoạn${e.detail.message ? ` (${e.detail.message})` : ''}.`,
+      action: { label: 'Thử lại', onClick: () => location.reload() },
+      duration: 12000
+    });
+  });
+})();
+
+
+/* ==========================================================================
+   P2 · Tab Tự động — khi đang chạy: "Bước 2: Đang chạy tự động..." + dòng
+   "Ca x/y · lượt a/b · còn ~n phút" + nút Dừng trong ô tiến độ.
+   ========================================================================== */
+(function setupAutoRunHeadline() {
+  const $ = (id) => document.getElementById(id);
+  const box = $('qa-running-progress-box');
+  const runBtn = $('btn-qa-run-all');
+  const stop = $('btn-qa-stop-run');
+  const slot = $('qa-run-stop-slot');
+  if (!box || !runBtn) return;
+  if (stop && slot) { slot.replaceWith(stop); stop.className = 'qa-runbox-stop'; }
+  const IDLE = '<span>Bước 2: Chạy tự động</span>';
+  const BUSY = '<span class="qa-run-dot" aria-hidden="true"></span><span>Bước 2: Đang chạy tự động...</span>';
+  let lastCase = '', caseStart = 0, durations = [], wasRunning = false;
+  function tick() {
+    const info = typeof window.__qaRunInfo === 'function' ? window.__qaRunInfo() : { running: false };
+    const visible = box.style.display !== 'none';
+    const running = info.running && visible;
+    if (running !== wasRunning) {
+      runBtn.innerHTML = running ? BUSY : IDLE;
+      runBtn.classList.toggle('is-running', running);
+      if (!running) { lastCase = ''; durations = []; }
+      wasRunning = running;
+    }
+    if (!visible) return;
+    const badge = ($('qa-run-step-badge') || {}).textContent || '';
+    const m = badge.match(/^(\d+)\/(\d+)$/);
+    const head = $('qa-run-headline');
+    const detail = ($('qa-run-status-text') || {}).textContent || '';
+    if (!head) return;
+    if (!m || !info.running) { head.textContent = detail || 'Đang khởi chạy...'; head.title = ''; return; }
+    if (badge !== lastCase) { if (lastCase && caseStart) durations.push(Date.now() - caseStart); lastCase = badge; caseStart = Date.now(); }
+    const cur = +m[1], total = +m[2];
+    const parts = [`Ca ${cur}/${total}`];
+    if (info.turn) parts.push(`lượt ${info.turn}`);
+    if (durations.length) {
+      const avg = durations.reduce((a, b) => a + b, 0) / durations.length;
+      const remain = Math.max(0, avg * (total - cur + 1) - (Date.now() - caseStart));
+      parts.push(`còn ~${Math.max(1, Math.round(remain / 60000))} phút`);
+    }
+    head.textContent = parts.join(' · ');
+    head.title = detail;
+  }
+  setInterval(tick, 1000);
+  tick();
+})();
+
+
+/* ==========================================================================
+   Cột phải · Đánh giá — trạng thái "Chưa có câu hỏi để chấm" (thiết kế cột phải 1)
+   ========================================================================== */
+(function setupEvalEmptyState() {
+  const pane = document.getElementById('pane-eval');
+  const empty = document.getElementById('eval-empty');
+  const prompt = document.getElementById('active-prompt-display');
+  const input = document.getElementById('eval-response-input');
+  if (!pane || !empty || !prompt || !input) return;
+  const update = () => {
+    const q = prompt.textContent.trim();
+    const isEmpty = (!q || q === '(Chưa gửi câu hỏi)') && !input.value.trim();
+    pane.classList.toggle('is-empty', isEmpty);
+    empty.hidden = !isEmpty;
+  };
+  new MutationObserver(update).observe(prompt, { childList: true, characterData: true, subtree: true });
+  input.addEventListener('input', update);
+  setInterval(update, 1000);
+  update();
+})();
+
+// ==========================================================================
+// CỘT PHẢI · 3 tab Báo cáo / Luồng / Lịch sử theo thiết kế cột phải
+// ==========================================================================
+(function setupRightTabsDesign() {
+  const $ = (id) => document.getElementById(id);
+  // Lịch sử: bộ lọc dạng nhóm phân đoạn
+  const fAll = $('btn-filter-all');
+  if (fAll && fAll.parentElement) {
+    const grp = fAll.parentElement;
+    grp.classList.add('hist-filter');
+    grp.setAttribute('role', 'group');
+    grp.setAttribute('aria-label', 'Lọc kết quả');
+    ['btn-filter-pass', 'btn-filter-fails'].forEach((id) => { const b = $(id); if (b && !b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', 'false'); });
+    const wrap = grp.parentElement;
+    if (wrap) { wrap.classList.add('hist-toolbar'); wrap.parentElement.insertBefore(grp, wrap); }
+  }
+  // Luồng: thanh tiêu đề "Luồng hội thoại hiện tại · N bước"
+  const sel = $('transcript-session-select');
+  const feed = $('agent-transcript-feed');
+  if (sel && feed) {
+    const bar = sel.closest('#pane-transcript > div');
+    if (bar) bar.classList.add('flow-head');
+    sel.setAttribute('aria-label', 'Chọn phiên hội thoại');
+    const count = document.createElement('span');
+    count.className = 'flow-count';
+    sel.parentElement.after(count);
+    const upd = () => {
+      const n = feed.querySelectorAll('.flow-step').length;
+      count.textContent = n ? `${n} bước` : '';
+      feed.classList.toggle('has-steps', n > 0);
+    };
+    new MutationObserver(upd).observe(feed, { childList: true });
+    upd();
+  }
 })();

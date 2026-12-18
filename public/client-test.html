@@ -3,17 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Trải Nghiệm Chatbot Trực Tiếp</title>
+  <title>Phiên test chatbot</title>
   <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
   <style>
     :root {
-      --bg-page: #f4f6f9;
-      --bg-surface: #ffffff;
-      --text-primary: #111827;
-      --text-muted: #6b7280;
-      --border: rgba(15, 23, 42, 0.1);
-      --accent: #0d9488;
-      --accent-soft: rgba(13, 148, 136, 0.1);
+      --bg-page: #F7F7F8;
+      --bg-surface: #FFFFFF;
+      --bg-muted: #F4F4F5;
+      --text-primary: #18181B;
+      --text-muted: #52525B;
+      --border: #E4E4E7;
+      --accent: #4F46E5;
+      --accent-hover: #4338CA;
+      --accent-soft: #EEF2FF;
+      --success: #16A34A;
     }
 
     * {
@@ -28,7 +33,7 @@
       height: 100%;
       height: 100dvh;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background: var(--bg-page);
       color: var(--text-primary);
     }
@@ -324,6 +329,49 @@
         font-size: 11px;
       }
     }
+    /* ===== Thiết kế Stitch: trang công khai tự test chatbot ===== */
+    .client-header { height: 48px; padding: 0 24px; gap: 16px; }
+    .client-brand { gap: 12px; }
+    .client-avatar { width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); }
+    .client-title { font-size: 16px; font-weight: 600; line-height: 24px; white-space: normal; overflow: visible; }
+    .client-divider { width: 1px; height: 16px; background: var(--border); flex-shrink: 0; }
+    .client-tag { flex-shrink: 0; font-size: 12px; line-height: 16px; padding: 4px 8px; border-radius: 6px; background: var(--bg-muted); color: var(--text-muted); }
+    .client-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+    .client-status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+    .status-dot { width: 8px; height: 8px; background: var(--success); box-shadow: none; }
+    .client-reset-btn, .client-ghost-btn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-primary); font-size: 14px; font-weight: 500; gap: 8px; }
+    .client-reset-btn code { font-family: inherit; font-size: 14px; font-weight: 500; }
+    .client-reset-btn:hover, .client-ghost-btn:hover { background: var(--bg-muted); color: var(--text-primary); border-color: var(--border); }
+    .client-ghost-btn { display: none; cursor: pointer; font-family: inherit; }
+    .client-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
+    .client-stage { padding: 24px; background-image: radial-gradient(#E4E4E7 1.25px, transparent 1.25px); background-size: 24px 24px; }
+    #BBH-EMBED-CONTAINER { width: min(420px, 100%) !important; border-radius: 14px !important; box-shadow: 0 12px 32px rgba(24, 24, 27, 0.08), 0 0 0 1px var(--border) !important; }
+    .client-aside { background: var(--bg-surface); border-left: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 24px; overflow-y: auto; }
+    .aside-section { display: flex; flex-direction: column; gap: 8px; }
+    .aside-section + .aside-section { border-top: 1px solid var(--border); padding-top: 24px; }
+    .aside-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+    .aside-desc { margin: 0 0 4px; font-size: 13px; line-height: 20px; color: var(--text-muted); }
+    .prompt-list { display: flex; flex-direction: column; gap: 8px; }
+    .prompt-btn { width: 100%; text-align: left; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: 13px; line-height: 20px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+    .prompt-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .prompt-btn:focus-visible, .client-reset-btn:focus-visible, .client-ghost-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .prompt-btn.sent { border-color: var(--success); }
+    .aside-tips { margin: 0; padding-left: 18px; font-size: 13px; line-height: 20px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
+    .aside-tips b { color: var(--text-primary); font-weight: 600; }
+    .client-notice-bar { display: none; }
+    @media (max-width: 900px) {
+      .client-header { padding: 0 12px; gap: 8px; }
+      .client-divider, .client-tag, .client-status { display: none; }
+      .client-title { font-size: 14px; line-height: 20px; }
+      .client-ghost-btn { display: inline-flex; align-items: center; }
+      .client-reset-btn code { display: none; }
+      .client-reset-btn { width: 32px; padding: 0; }
+      .client-body { grid-template-columns: minmax(0, 1fr); position: relative; }
+      .client-stage { padding: 12px; }
+      .client-aside { position: absolute; left: 0; right: 0; bottom: 0; max-height: 70%; z-index: 30; border-left: 0; border-top: 1px solid var(--border); border-radius: 14px 14px 0 0; box-shadow: 0 -12px 32px rgba(24, 24, 27, 0.12); transform: translateY(105%); transition: transform 200ms ease; }
+      body.aside-open .client-aside { transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) { .client-aside, .prompt-btn { transition: none; } }
   </style>
 </head>
 <body>
@@ -331,25 +379,23 @@
     <header class="client-header">
       <div class="client-brand">
         <div class="client-avatar">
-          <img src="/logo.png" alt="Logo" onerror="this.style.display='none'">
+          <img src="/logo.png" alt="" onerror="this.style.display='none'">
         </div>
-        <div class="client-title-wrap">
-          <div class="client-title" id="client-bot-name">Trợ lý AI Trực Tuyến</div>
-          <div class="client-status">
-            <span class="status-dot"></span>
-            <span>Đang trực tuyến • Chat trực tiếp</span>
-          </div>
-        </div>
+        <div class="client-title" id="client-bot-name">Trợ lý AI trực tuyến</div>
+        <span class="client-divider" aria-hidden="true"></span>
+        <span class="client-tag">Phiên test chatbot</span>
       </div>
-      <button type="button" class="client-reset-btn" id="btn-client-reset" title="Ấn vào để làm mới cuộc hội thoại">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-        <code>/reset</code>
-      </button>
+      <div class="client-actions">
+        <span class="client-status"><span class="status-dot" aria-hidden="true"></span><span>Sẵn sàng trò chuyện</span></span>
+        <button type="button" class="client-ghost-btn" id="btn-client-tips" aria-controls="client-aside" aria-expanded="false">Gợi ý</button>
+        <button type="button" class="client-reset-btn" id="btn-client-reset" title="Gửi /reset để bắt đầu lại cuộc hội thoại">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <code>Bắt đầu lại</code>
+        </button>
+      </div>
     </header>
-    <div class="client-notice-bar">
-      <span>Ấn nút <code>/reset</code> ở góc phải để làm mới cuộc hội thoại</span>
-    </div>
 
+    <div class="client-body">
     <main class="client-stage">
       <div id="BBH-EMBED-CONTAINER">
         <div class="loading-overlay" id="client-loading">
@@ -364,6 +410,23 @@
         <p>Đường link chưa kèm mã định danh Chatbot (<code>page_id</code>). Vui lòng liên hệ người gửi để lấy lại đường link kiểm thử hợp lệ.</p>
       </div>
     </main>
+
+    <aside class="client-aside" id="client-aside" aria-label="Gợi ý câu hỏi">
+      <section class="aside-section">
+        <h2 class="aside-title">Gợi ý câu hỏi nên thử</h2>
+        <p class="aside-desc">Bấm vào một câu bên dưới để gửi nhanh vào khung chat.</p>
+        <div class="prompt-list" id="client-prompt-list"></div>
+      </section>
+      <section class="aside-section">
+        <h2 class="aside-title">Mẹo kiểm thử</h2>
+        <ul class="aside-tips">
+          <li>Hỏi như khách thật: giá, phí ship, đổi trả, khuyến mãi.</li>
+          <li>Thử hỏi điều bot không biết để xem bot có bịa thông tin không.</li>
+          <li>Bấm <b>Bắt đầu lại</b> để test một tình huống mới từ đầu.</li>
+        </ul>
+      </section>
+    </aside>
+    </div>
   </div>
 
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
@@ -376,7 +439,9 @@
       const trailingIdMatch = pathVal.match(/(?:^|-)(\d{6,})$/);
       const rawPageId = serverBot.page_id || (trailingIdMatch ? trailingIdMatch[1] : '') || params.get('page_id') || params.get('id') || '';
       const pageId = String(rawPageId).trim();
-      const fallbackSlugName = trailingIdMatch ? pathVal.slice(0, pathVal.length - trailingIdMatch[0].length).replace(/-/g, ' ').trim() : '';
+      const fallbackSlugName = trailingIdMatch
+        ? pathVal.slice(0, pathVal.length - trailingIdMatch[0].length).replace(/-/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase())
+        : '';
       const botName = String(serverBot.name || params.get('name') || params.get('title') || fallbackSlugName || '').trim();
 
       const titleEl = document.getElementById('client-bot-name');
@@ -386,7 +451,7 @@
 
       if (botName) {
         if (titleEl) titleEl.textContent = botName;
-        document.title = botName + ' — Chat Trực Tiếp';
+        document.title = botName + ' — Phiên test chatbot';
       }
 
       if (!pageId) {
@@ -496,16 +561,58 @@
               payload: { text: '/reset' }
             }, '*');
             const codeEl = btnReset.querySelector('code');
-            if (codeEl) codeEl.textContent = '✓ /reset';
+            if (codeEl) codeEl.textContent = 'Đã gửi /reset';
             clearTimeout(btnReset._t);
             btnReset._t = setTimeout(() => {
-              if (codeEl) codeEl.textContent = '/reset';
+              if (codeEl) codeEl.textContent = 'Bắt đầu lại';
             }, 1200);
           } catch (_) {}
         });
       }
 
       mountClientChat();
+    })();
+  </script>
+  <script>
+    (function () {
+      var info = (window.__BOT_INFO && typeof window.__BOT_INFO === 'object') ? window.__BOT_INFO : {};
+      var defaults = [
+        'Shop đang có những sản phẩm nào bán chạy?',
+        'Giá sản phẩm này bao nhiêu, có khuyến mãi không?',
+        'Phí ship về Hà Nội bao nhiêu, mấy ngày nhận được hàng?',
+        'Nếu hàng lỗi thì đổi trả thế nào?',
+        'Cho mình xin địa chỉ cửa hàng và giờ mở cửa nhé.'
+      ];
+      var list = Array.isArray(info.suggestions) && info.suggestions.length ? info.suggestions.slice(0, 8) : defaults;
+      var host = document.getElementById('client-prompt-list');
+      function iframe() { return document.getElementById('BBH-EMBED-IFRAME') || document.querySelector('#BBH-EMBED-CONTAINER iframe'); }
+      list.forEach(function (q) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'prompt-btn';
+        b.textContent = String(q);
+        b.addEventListener('click', function () {
+          var f = iframe();
+          if (!f || !f.contentWindow) return;
+          f.contentWindow.postMessage({ type: 'AI.SEND_TEXT_FROM_WEBSITE', payload: { text: String(q) } }, '*');
+          b.classList.add('sent');
+          document.body.classList.remove('aside-open');
+          var t = document.getElementById('btn-client-tips');
+          if (t) t.setAttribute('aria-expanded', 'false');
+        });
+        host.appendChild(b);
+      });
+      var tips = document.getElementById('btn-client-tips');
+      if (tips) tips.addEventListener('click', function () {
+        var open = document.body.classList.toggle('aside-open');
+        tips.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && document.body.classList.contains('aside-open')) {
+          document.body.classList.remove('aside-open');
+          if (tips) { tips.setAttribute('aria-expanded', 'false'); tips.focus(); }
+        }
+      });
     })();
   </script>
 </body>
