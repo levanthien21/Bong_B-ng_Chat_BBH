@@ -5203,52 +5203,72 @@ select.ps-input { cursor: pointer; padding-right: 28px; }
    REFINED CONTRAST & DEPTH POLISH (SLATE MIST + NAVY HEADER)
    ================================================================ */
 html:not(.dark) .top-header {
-  background: linear-gradient(90deg, #0F172A 0%, #1E293B 100%);
-  border-bottom: 1px solid #334155;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
-  color: #F8FAFC;
+  background: linear-gradient(90deg, #0F172A 0%, #1E293B 100%) !important;
+  border-bottom: 1px solid #334155 !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.22) !important;
+  color: #F8FAFC !important;
 }
 
 html:not(.dark) .top-header .brand-title {
-  color: #FFFFFF;
+  color: #FFFFFF !important;
 }
 
 html:not(.dark) .top-header .page-id-badge,
 html:not(.dark) .top-header .brand-subtitle-row {
-  color: #94A3B8;
+  color: #94A3B8 !important;
 }
 
 html:not(.dark) .top-header .emil-header-btn,
 html:not(.dark) .top-header .emil-header-icon-btn {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #F1F5F9;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #F1F5F9 !important;
 }
 
 html:not(.dark) .top-header .emil-header-btn:hover,
 html:not(.dark) .top-header .emil-header-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.17);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  color: #FFFFFF !important;
 }
 
 html:not(.dark) .top-header .emil-header-btn.emil-header-cta,
 html:not(.dark) .top-header .emil-header-btn.emil-header-cta:hover {
-  background: #3B5BDB;
-  border-color: #4F6EF7;
-  color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(59, 91, 219, 0.38);
+  background: #3B5BDB !important;
+  border-color: #6382FF !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(59, 91, 219, 0.42) !important;
 }
 
 html:not(.dark) .top-header .model-status-chip .emil-model-chip {
-  color: #F8FAFC;
+  color: #F8FAFC !important;
+}
+
+html:not(.dark) .top-header .emil-header-divider {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+html:not(.dark) .top-header .user-pill,
+html:not(.dark) .top-header .emil-user-pill {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  color: #F8FAFC !important;
+}
+
+html:not(.dark) .top-header .user-name {
+  color: #FFFFFF !important;
+}
+
+html:not(.dark) .top-header .user-avatar {
+  background: #3B5BDB !important;
+  color: #FFFFFF !important;
 }
 
 html:not(.dark) .top-header .display-menu-pop {
-  background: #FFFFFF;
-  color: #0F172A;
-  border-color: #CBD5E1;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22) !important;
 }
 
 html:not(.dark) .stage-embed-bar {
