@@ -14449,10 +14449,15 @@
     raf = 0;
     const r = area.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const isPkSplit = area.classList.contains('pk-open') && area.classList.contains('pk-mode-split');
-    const baseW = isPkSplit ? 830 : 400;
-    const maxScale = isPkSplit ? 1.0 : MAX;
-    const f = Math.max(0.6, Math.min(maxScale, (r.height - GAP_Y) / BASE_H, (r.width - GAP_X) / baseW));
+    const isPkOpen = area.classList.contains('pk-open');
+    const wantsSplit = isPkOpen && area.classList.contains('pk-mode-split');
+    const autoFocus = wantsSplit && r.width < 720;
+    area.classList.toggle('pk-auto-focus', autoFocus);
+
+    const isTrueSplit = wantsSplit && !autoFocus;
+    const baseW = isTrueSplit ? 824 : 400;
+    const maxScale = isTrueSplit ? 1.0 : (isPkOpen ? 1.08 : MAX);
+    const f = Math.max(0.5, Math.min(maxScale, (r.height - GAP_Y) / BASE_H, (r.width - GAP_X) / baseW));
     document.body.style.setProperty('--chat-fit', f.toFixed(3));
   };
   const schedule = () => { if (!raf) raf = requestAnimationFrame(fit); };
