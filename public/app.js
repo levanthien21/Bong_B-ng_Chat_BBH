@@ -3801,10 +3801,16 @@
         el.deepseekTestFeedback.style.color = 'var(--success)';
         el.deepseekTestFeedback.innerHTML = `<b>Thành công!</b> ${res.message} (Mô hình: ${res.model})`;
         showToast('Kết nối AI Model thành công!', 'success');
-        state.config.has_ai_key = res.has_ai_key;
-        state.config.has_deepseek_key = res.has_ai_key;
-        state.config.ai_model = selectedModel;
-        state.config.deepseek_model = selectedModel;
+        const keyReady = res.has_ai_key !== undefined ? Boolean(res.has_ai_key) : true;
+        state.config.has_ai_key = keyReady;
+        state.config.has_deepseek_key = keyReady;
+        state.config.ai_model = res.model || selectedModel;
+        state.config.deepseek_model = res.model || selectedModel;
+        if (state.user) {
+          state.user.has_ai_key = keyReady;
+          state.user.has_deepseek_key = keyReady;
+          state.user.ai_model = res.model || selectedModel;
+        }
         applyAuthState();
         updateDeepSeekModalStatus();
       } catch (err) {
@@ -3886,19 +3892,21 @@
       el.deepseekTestFeedback.style.color = 'var(--success)';
       el.deepseekTestFeedback.innerHTML = `<b>Thành công &amp; Đã ghi nhớ Key!</b> ${res.message} (Mô hình: ${res.model})`;
       showToast('Kết nối AI Model thành công & đã ghi nhớ Key vĩnh viễn!', 'success');
-      state.config.has_ai_key = res.has_ai_key;
-      state.config.has_deepseek_key = res.has_ai_key;
-      state.config.ai_model = model;
-      state.config.deepseek_model = model;
+      const keyReady = res.has_ai_key !== undefined ? Boolean(res.has_ai_key) : true;
+      const finalModel = res.model || model;
+      state.config.has_ai_key = keyReady;
+      state.config.has_deepseek_key = keyReady;
+      state.config.ai_model = finalModel;
+      state.config.deepseek_model = finalModel;
       if (apiKey) {
         const masked = '••••••••' + apiKey.slice(-4);
         state.config.masked_ai_key = masked;
         state.config.deepseek_api_key = masked;
       }
       if (state.user) {
-        state.user.ai_model = model;
-        state.user.has_ai_key = res.has_ai_key;
-        state.user.has_deepseek_key = res.has_ai_key;
+        state.user.ai_model = finalModel;
+        state.user.has_ai_key = keyReady;
+        state.user.has_deepseek_key = keyReady;
         if (apiKey && apiKey.startsWith('AIzaSy')) {
           state.user.has_gemini_key = true;
           state.user.masked_gemini_key = '••••••••' + apiKey.slice(-4);

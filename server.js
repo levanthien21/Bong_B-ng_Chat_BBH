@@ -8030,6 +8030,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
           ok: true,
           message: 'Mô hình Smart Local AI sẵn sàng 100% (Miễn phí 0đ, không cần API Key, chạy vĩnh viễn trên máy chủ)!',
           model: 'local-free',
+          has_ai_key: true,
           data: { status: 'ok', engine: 'Smart Local AI' }
         });
       }
@@ -8038,6 +8039,12 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       if (testModel === 'ollama' || testModel.startsWith('ollama')) {
         const baseUrl = body.ollama_base_url || auth.user?.ollama_base_url || db.config.ollama_base_url || 'http://localhost:11434';
         const ollamaModel = body.ollama_model || auth.user?.ollama_model || db.config.ollama_model || 'qwen2.5:latest';
+        if (IS_VERCEL && /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?/i.test(baseUrl)) {
+          return sendJSON(res, 400, {
+            ok: false,
+            message: `Web đang chạy trên máy chủ Cloud (Vercel) nên không thể kết nối tới "${baseUrl}" trên máy tính cá nhân của bạn. Để dùng Ollama Local, hãy: (1) chạy web ở chế độ máy cá nhân (start-server.bat → http://localhost:3000), hoặc (2) mở đường dẫn công khai (Cloudflare Tunnel / ngrok) cho cổng 11434 rồi dán vào ô Host Ollama.`
+          });
+        }
         try {
           const tags = await testOllamaConnection(baseUrl);
           if (body.save) {
@@ -8074,7 +8081,19 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
         }
       }
 
-      const aiConfig = getEffectiveAIConfig(auth.user, testModel);
+      // Auto-match provider if user pasted a key from another provider (e.g. AIzaSy... or gsk_...)
+      let effectiveTestModel = testModel;
+      if (testKey && !testKey.startsWith('••••') && !testKey.includes('•')) {
+        if (testKey.startsWith('AIzaSy') && !String(effectiveTestModel).startsWith('gemini')) {
+          effectiveTestModel = 'gemini-2.5-flash';
+        } else if (testKey.startsWith('gsk_') && !String(effectiveTestModel).startsWith('llama')) {
+          effectiveTestModel = 'llama-3.3-70b-versatile';
+        } else if (testKey.startsWith('sk-') && !String(effectiveTestModel).startsWith('deepseek')) {
+          effectiveTestModel = 'deepseek-chat';
+        }
+      }
+
+      const aiConfig = getEffectiveAIConfig(auth.user, effectiveTestModel, testKey);
       if (testKey && !testKey.startsWith('••••') && !testKey.includes('•')) {
         aiConfig.apiKey = testKey;
         aiConfig.hasKey = true;
@@ -8095,14 +8114,14 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
 
         if (body.save) {
           if (auth.user) {
-            auth.user.ai_model = testModel;
+            auth.user.ai_model = effectiveTestModel;
             if (aiConfig.provider === 'gemini') auth.user.gemini_api_key = aiConfig.apiKey;
             else if (aiConfig.provider === 'groq') auth.user.groq_api_key = aiConfig.apiKey;
             else auth.user.deepseek_api_key = aiConfig.apiKey;
             auth.user.ai_api_key = aiConfig.apiKey;
             const u = db.users.find(x => x.id === auth.user.id);
             if (u) {
-              u.ai_model = testModel;
+              u.ai_model = effectiveTestModel;
               if (aiConfig.provider === 'gemini') u.gemini_api_key = aiConfig.apiKey;
               else if (aiConfig.provider === 'groq') u.groq_api_key = aiConfig.apiKey;
               else u.deepseek_api_key = aiConfig.apiKey;
@@ -8110,7 +8129,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
             }
           }
           if (auth.user?.role === 'admin' && body.isGlobal) {
-            db.config.ai_model = testModel;
+            db.config.ai_model = effectiveTestModel;
             if (aiConfig.provider === 'gemini') db.config.gemini_api_key = aiConfig.apiKey;
             else if (aiConfig.provider === 'groq') db.config.groq_api_key = aiConfig.apiKey;
             else db.config.deepseek_api_key = aiConfig.apiKey;
@@ -8121,7 +8140,10 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
         return sendJSON(res, 200, {
           ok: true,
           message: `Kết nối ${aiConfig.displayName} thành công cho tài khoản ${auth.user?.name || ''}!`,
-          model: testModel,
+          model: effectiveTestModel,
+          has_ai_key: true,
+          has_deepseek_key: true,
+          masked_key: '••••••••' + aiConfig.apiKey.slice(-4),
           data: testRes
         });
       } catch (err) {
