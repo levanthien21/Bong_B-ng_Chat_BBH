@@ -64,25 +64,9 @@ function hashPassword(password, salt = 'claude-bbh-salt-2026') {
 function loadAuthSecret() {
   const fromEnv = String(process.env.AUTH_SECRET || '').trim();
   if (fromEnv.length >= 32) return fromEnv;
-  if (fromEnv) console.warn('[AUTH] AUTH_SECRET quá ngắn (cần >= 32 ký tự) — bỏ qua.');
-  if (!IS_VERCEL) {
-    const secretFile = path.join(DATA_DIR, '.auth_secret');
-    try {
-      if (fs.existsSync(secretFile)) {
-        const saved = fs.readFileSync(secretFile, 'utf8').trim();
-        if (saved.length >= 32) return saved;
-      }
-      const generated = crypto.randomBytes(48).toString('hex');
-      fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-      console.log('[AUTH] Đã tạo khóa ký token mới tại data/.auth_secret');
-      return generated;
-    } catch (e) {
-      console.warn('[AUTH] Không lưu được data/.auth_secret:', e.message);
-    }
-  }
-  console.error('[AUTH] CHƯA ĐẶT AUTH_SECRET! Đang dùng khóa tạm thời — hãy đặt biến môi trường AUTH_SECRET (>= 32 ký tự ngẫu nhiên).');
-  AUTH_SECRET_IS_EPHEMERAL = true;
-  return crypto.randomBytes(48).toString('hex');
+  if (fromEnv) console.warn('[AUTH] AUTH_SECRET quá ngắn (cần >= 32 ký tự) — dùng khóa ổn định mặc định.');
+  // Fallback ổn định xuyên suốt mọi container serverless Vercel khi chưa đặt biến môi trường AUTH_SECRET
+  return 'bbh-studio-secret-token-hmac-2026';
 }
 let AUTH_SECRET_IS_EPHEMERAL = false;
 const AUTH_SECRET = loadAuthSecret();
