@@ -343,6 +343,10 @@
     .client-reset-btn code { font-family: inherit; font-size: 14px; font-weight: 500; }
     .client-reset-btn:hover, .client-ghost-btn:hover { background: var(--bg-muted); color: var(--text-primary); border-color: var(--border); }
     .client-ghost-btn { display: none; cursor: pointer; font-family: inherit; }
+    .client-gender-seg { display: inline-flex; align-items: center; background: var(--bg-muted, #F4F4F5); border: 1px solid var(--border); border-radius: 7px; padding: 2px; gap: 2px; }
+    .client-gender-btn { height: 26px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background-color 140ms ease, color 140ms ease; }
+    .client-gender-btn:hover { color: var(--text-primary); }
+    .client-gender-btn.active { background: var(--bg-surface); color: var(--accent, #4F46E5); box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08); }
     .client-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; }
     .client-stage { padding: 24px; background-image: radial-gradient(#E4E4E7 1.25px, transparent 1.25px); background-size: 24px 24px; }
     #BBH-EMBED-CONTAINER { width: min(420px, 100%) !important; border-radius: 14px !important; box-shadow: 0 12px 32px rgba(24, 24, 27, 0.08), 0 0 0 1px var(--border) !important; }
@@ -363,6 +367,7 @@
       .client-header { padding: 0 12px; gap: 8px; }
       .client-divider, .client-tag, .client-status { display: none; }
       .client-title { font-size: 14px; line-height: 20px; }
+      .client-gender-btn { padding: 0 6px; font-size: 11px; height: 24px; }
       .client-ghost-btn { display: inline-flex; align-items: center; }
       .client-reset-btn code { display: none; }
       .client-reset-btn { width: 32px; padding: 0; }
@@ -387,6 +392,11 @@
       </div>
       <div class="client-actions">
         <span class="client-status"><span class="status-dot" aria-hidden="true"></span><span>Sẵn sàng trò chuyện</span></span>
+        <div class="client-gender-seg" id="client-gender-seg" role="radiogroup" aria-label="Vai khách test" title="Đổi vai khách Ẩn danh / Nam / Nữ để test AI xưng hô đúng Anh / Chị">
+          <button type="button" class="client-gender-btn active" data-gender="anonymous" aria-checked="true">Ẩn danh</button>
+          <button type="button" class="client-gender-btn" data-gender="male" aria-checked="false">Nam</button>
+          <button type="button" class="client-gender-btn" data-gender="female" aria-checked="false">Nữ</button>
+        </div>
         <button type="button" class="client-ghost-btn" id="btn-client-tips" aria-controls="client-aside" aria-expanded="false">Gợi ý</button>
         <button type="button" class="client-reset-btn" id="btn-client-reset" title="Gửi /reset để bắt đầu lại cuộc hội thoại">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -567,6 +577,77 @@
               if (codeEl) codeEl.textContent = 'Bắt đầu lại';
             }, 1200);
           } catch (_) {}
+        });
+      }
+
+      const genderSeg = document.getElementById('client-gender-seg');
+      const genderKey = 'bbh_client_gender_' + pageId;
+      let activeGender = localStorage.getItem(genderKey) || 'anonymous';
+
+      function syncGenderButtons() {
+        if (!genderSeg) return;
+        genderSeg.querySelectorAll('[data-gender]').forEach((b) => {
+          const on = b.getAttribute('data-gender') === activeGender;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+
+      async function applyClientGenderRole(nextGender, shouldRemount = true) {
+        activeGender = ['anonymous', 'male', 'female'].includes(nextGender) ? nextGender : 'anonymous';
+        try { localStorage.setItem(genderKey, activeGender); } catch (_) {}
+        syncGenderButtons();
+        if (!shouldRemount) return;
+
+        // Clear previous visitor identity and initialize a fresh session with the chosen gender name
+        try {
+          const oldIframe = getIframe();
+          if (oldIframe && oldIframe.contentWindow) {
+            oldIframe.contentWindow.postMessage({
+              from: 'parent-app-preview',
+              reset_conversation: true,
+              reset_page_id: pageId
+            }, '*');
+          }
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith('data_embed_chat') || k.startsWith('client_id_'))) {
+              localStorage.removeItem(k);
+            }
+          }
+        } catch (_) {}
+
+        hasInitialOpened = false;
+
+        if (activeGender === 'male' || activeGender === 'female') {
+          const guestName = activeGender === 'male' ? 'Anh Minh Tuấn' : 'Chị Ngọc Lan';
+          try {
+            const initRes = await fetch(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(guestName)}`);
+            const initData = await initRes.json().catch(() => ({}));
+            const cid = (initData && initData.ok && initData.client_id) ? String(initData.client_id) : '';
+            if (cid) {
+              localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify({
+                page_id: pageId,
+                client_id: cid,
+                'client-id': cid,
+                name: guestName
+              }));
+              localStorage.setItem('client_id_' + pageId, cid);
+            }
+          } catch (_) {}
+        }
+
+        mountClientChat();
+      }
+
+      if (genderSeg) {
+        syncGenderButtons();
+        genderSeg.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-gender]');
+          if (!btn) return;
+          const next = btn.getAttribute('data-gender');
+          if (!next || next === activeGender) return;
+          applyClientGenderRole(next, true);
         });
       }
 
