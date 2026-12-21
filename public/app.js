@@ -7913,18 +7913,6 @@
 
     const isNew = await openTestUserChat(user);
 
-    if (isNew && (user.gender === 'male' || user.gender === 'female')) {
-      const p = user.gender === 'female' ? 'chị' : 'anh';
-      const opening = user.name
-        ? `Chào shop, ${p} là ${user.name}, tư vấn giúp ${p} nhé!`
-        : `Chào shop, tư vấn giúp ${p} nhé!`;
-      setTimeout(() => {
-        if (state.activeTestUser && state.activeTestUser.id === user.id) {
-          sendPromptToChat(opening);
-        }
-      }, 1500);
-    }
-
     if (notify) {
       showToast(isNew ? `Đã tạo hội thoại mới cho "${user.name}"` : `Đang mở lại hội thoại của "${user.name}"`, 'success');
     }

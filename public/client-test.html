@@ -705,18 +705,7 @@
         if (container) container.style.removeProperty('display');
       }
 
-      function buildGenderOpeningMsg(rawName, gender) {
-        const clean = String(rawName || '').trim();
-        if (gender === 'female') {
-          return clean ? `Chào shop, chị là ${clean}, tư vấn giúp chị nhé!` : 'Chào shop, tư vấn giúp chị nhé!';
-        }
-        if (gender === 'male') {
-          return clean ? `Chào shop, anh là ${clean}, tư vấn giúp anh nhé!` : 'Chào shop, tư vấn giúp anh nhé!';
-        }
-        return '';
-      }
-
-      async function applyClientProfile(nextGender, nextName, shouldRemount = true, sendOpening = false) {
+      async function applyClientProfile(nextGender, nextName, shouldRemount = true) {
         activeGender = ['anonymous', 'male', 'female'].includes(nextGender) ? nextGender : 'anonymous';
         activeCustomName = String(nextName !== undefined ? nextName : activeCustomName).trim();
         try {
@@ -775,41 +764,20 @@
         await new Promise((r) => setTimeout(r, 180));
         mountClientChat();
 
-        const openingMsg = sendOpening ? buildGenderOpeningMsg(displayName, activeGender) : '';
-        let openingSent = false;
-        const triggerOpeningOnce = () => {
-          if (!openingMsg || openingSent) return;
-          const f = getIframe();
-          if (!f || !f.contentWindow) return;
-          openingSent = true;
-          try {
-            f.contentWindow.postMessage({
-              type: 'AI.SEND_TEXT_FROM_WEBSITE',
-              payload: { text: openingMsg }
-            }, '*');
-          } catch (_) {}
-        };
-
-        if (activeClientPayload || openingMsg) {
+        if (activeClientPayload) {
           const syncLoop = () => {
             const f = getIframe();
             if (!f) return;
             f.addEventListener('load', () => {
               pushActiveClientToIframe();
               setTimeout(pushActiveClientToIframe, 300);
-              setTimeout(() => {
-                pushActiveClientToIframe();
-                triggerOpeningOnce();
-              }, 1100);
+              setTimeout(pushActiveClientToIframe, 900);
             }, { once: true });
             pushActiveClientToIframe();
           };
           setTimeout(syncLoop, 120);
           setTimeout(pushActiveClientToIframe, 800);
-          setTimeout(() => {
-            pushActiveClientToIframe();
-            triggerOpeningOnce();
-          }, 2200);
+          setTimeout(pushActiveClientToIframe, 1600);
         }
       }
 
@@ -824,20 +792,20 @@
       if (btnOnboardStart) {
         btnOnboardStart.addEventListener('click', () => {
           const typedName = onboardNameInput ? onboardNameInput.value.trim() : '';
-          applyClientProfile(activeGender, typedName, true, true);
+          applyClientProfile(activeGender, typedName, true);
         });
       }
       if (onboardNameInput) {
         onboardNameInput.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            applyClientProfile(activeGender, onboardNameInput.value.trim(), true, true);
+            applyClientProfile(activeGender, onboardNameInput.value.trim(), true);
           }
         });
       }
       if (btnOnboardSkip) {
         btnOnboardSkip.addEventListener('click', () => {
-          applyClientProfile('anonymous', '', true, false);
+          applyClientProfile('anonymous', '', true);
         });
       }
 
@@ -848,14 +816,14 @@
           if (!btn) return;
           const next = btn.getAttribute('data-gender');
           if (!next) return;
-          applyClientProfile(next, activeCustomName, true, next === 'male' || next === 'female');
+          applyClientProfile(next, activeCustomName, true);
         });
       }
 
       if (!savedProfile || !savedProfile.started) {
         showOnboardingCard();
       } else if (buildDisplayName(activeCustomName) || ['male', 'female'].includes(activeGender)) {
-        applyClientProfile(activeGender, activeCustomName, true, false);
+        applyClientProfile(activeGender, activeCustomName, true);
       } else {
         hideOnboardingCard();
         mountClientChat();
