@@ -9502,25 +9502,36 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
 
         const lookupBotInDb = () => {
           const keyLower = rawKey.toLowerCase();
-          const slugOnly = trailingIdMatch ? rawKey.slice(0, rawKey.length - trailingIdMatch[0].length).toLowerCase() : keyLower;
+          const urlPageId = resolvedPageId;
+          // Pass 1: exact page_id match (NEVER let a slug collision overwrite an explicit page_id from the URL!)
           for (const u of (db.users || [])) {
             const list = Array.isArray(u.embed_list) ? u.embed_list : [];
             for (const b of list) {
               if (!b || !b.page_id) continue;
-              const bSlug = (b.slug ? String(b.slug).toLowerCase() : slugifyBot(b.name));
-              if (
-                (resolvedPageId && String(b.page_id) === resolvedPageId) ||
-                String(b.page_id) === rawKey ||
-                (bSlug && (bSlug === keyLower || (slugOnly && bSlug === slugOnly)))
-              ) {
+              if ((urlPageId && String(b.page_id).trim() === urlPageId) || String(b.page_id).trim() === rawKey) {
                 resolvedPageId = String(b.page_id).trim();
                 if (!resolvedName && b.name) resolvedName = String(b.name).trim();
                 return true;
               }
             }
-            if (u.page_id && (String(u.page_id) === rawKey || (resolvedPageId && String(u.page_id) === resolvedPageId))) {
+            if (u.page_id && (String(u.page_id).trim() === rawKey || (urlPageId && String(u.page_id).trim() === urlPageId))) {
               resolvedPageId = String(u.page_id).trim();
               return true;
+            }
+          }
+          // Pass 2: slug-only fallback ONLY when the URL did NOT specify an explicit numeric page_id
+          if (!urlPageId) {
+            for (const u of (db.users || [])) {
+              const list = Array.isArray(u.embed_list) ? u.embed_list : [];
+              for (const b of list) {
+                if (!b || !b.page_id) continue;
+                const bSlug = (b.slug ? String(b.slug).toLowerCase() : slugifyBot(b.name));
+                if (bSlug && bSlug === keyLower) {
+                  resolvedPageId = String(b.page_id).trim();
+                  if (!resolvedName && b.name) resolvedName = String(b.name).trim();
+                  return true;
+                }
+              }
             }
           }
           return false;
