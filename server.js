@@ -2129,10 +2129,13 @@ async function sendBbhEmbedMessage(pageId, clientId, text, name = '') {
   }
 }
 
-async function initBbhEmbedClient(pageId, name = 'QA Tester AI', phone = '') {
+async function initBbhEmbedClient(pageId, name = 'QA Tester AI', phone = '', gender = '') {
   if (!pageId) return null;
   const params = new URLSearchParams({ page_id: pageId, name: name || 'QA Tester AI' });
   if (phone) params.set('phone', phone);
+  if (gender && ['male', 'female'].includes(String(gender).toLowerCase())) {
+    params.set('gender', String(gender).toLowerCase());
+  }
   const url = `https://chatbox-public-v2.botbanhang.vn/embed/conversation/init_identify?${params.toString()}`;
   try {
     const res = await httpsRequest(url, {
@@ -5009,7 +5012,8 @@ async function handleRequest(req, res) {
     if (pathname === '/api/bbh/init-client' && req.method === 'GET') {
       const pageId = String(parsedUrl.searchParams.get('page_id') || '').trim();
       const name = String(parsedUrl.searchParams.get('name') || 'QA Tester AI').trim();
-      const clientId = await initBbhEmbedClient(pageId, name);
+      const gender = String(parsedUrl.searchParams.get('gender') || '').trim().toLowerCase();
+      const clientId = await initBbhEmbedClient(pageId, name, '', gender);
       return sendJSON(res, 200, { ok: Boolean(clientId), client_id: clientId || '' });
     }
 
@@ -9033,6 +9037,8 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       const email = String(body.email || '').trim().toLowerCase() || autoEmail;
       const flowName = String(body.flow_name || body.scenario || body.luong || '').trim() || 'Luồng kiểm thử tự do';
       const notes = String(body.notes || body.ghi_chu || '').trim();
+      const rawGender = String(body.gender || 'auto').trim().toLowerCase();
+      const gender = ['male', 'female', 'anonymous', 'auto'].includes(rawGender) ? rawGender : 'auto';
       const autoPass = body.password ? String(body.password).trim() : '123456';
 
       const currentUser = auth?.user || (db.users || []).find(u => isSuperAdmin(u)) || (db.users || [])[0] || {};
@@ -9050,6 +9056,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       const newTestUser = {
         id: testUserId,
         name,
+        gender,
         phone,
         email,
         flow_name: flowName,

@@ -636,17 +636,8 @@
       let activeCustomName = (savedProfile && typeof savedProfile.name === 'string') ? savedProfile.name.trim() : '';
       let activeClientPayload = null;
 
-      function buildDisplayName(rawName, gender) {
-        const clean = String(rawName || '').trim();
-        if (gender === 'male') {
-          if (!clean) return 'Anh';
-          return /^(anh|chú|ông|mr\.?)\s/i.test(clean) ? clean : `Anh ${clean}`;
-        }
-        if (gender === 'female') {
-          if (!clean) return 'Chị';
-          return /^(chị|cô|bà|ms\.?|mrs\.?)\s/i.test(clean) ? clean : `Chị ${clean}`;
-        }
-        return clean;
+      function buildDisplayName(rawName) {
+        return String(rawName || '').trim();
       }
 
       function syncGenderButtons() {
@@ -665,13 +656,20 @@
           });
         }
         if (statusTextEl) {
-          const disp = buildDisplayName(activeCustomName, activeGender);
-          if (disp) {
-            const gTag = activeGender === 'male' ? ' (Nam)' : (activeGender === 'female' ? ' (Nữ)' : '');
-            statusTextEl.textContent = `Khách: ${disp}${gTag}`;
+          const disp = buildDisplayName(activeCustomName);
+          const gLabel = activeGender === 'male' ? 'Nam' : (activeGender === 'female' ? 'Nữ' : '');
+          if (disp && gLabel) {
+            statusTextEl.textContent = `Khách: ${disp} · ${gLabel}`;
+          } else if (disp) {
+            statusTextEl.textContent = `Khách: ${disp}`;
+          } else if (gLabel) {
+            statusTextEl.textContent = `Giới tính: ${gLabel}`;
           } else {
             statusTextEl.textContent = 'Sẵn sàng trò chuyện';
           }
+        }
+        if (typeof window.__renderClientSuggestions === 'function') {
+          window.__renderClientSuggestions(activeGender);
         }
       }
 
@@ -738,11 +736,15 @@
         hasInitialOpened = false;
         activeClientPayload = null;
 
-        // 2. Initialize Botbanhang visitor ONLY with customer's real name + chosen gender prefix (no fake hardcoded names!)
-        const displayName = buildDisplayName(activeCustomName, activeGender);
-        if (displayName) {
+        // 2. Initialize Botbanhang visitor with customer's exact name (never prefix Anh/Chị onto name) + separate gender param
+        const displayName = buildDisplayName(activeCustomName);
+        const genderParam = ['male', 'female'].includes(activeGender) ? activeGender : '';
+        if (displayName || genderParam) {
           try {
-            const initRes = await fetch(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(displayName)}`);
+            const q = new URLSearchParams({ page_id: pageId });
+            if (displayName) q.set('name', displayName);
+            if (genderParam) q.set('gender', genderParam);
+            const initRes = await fetch(`/api/bbh/init-client?${q.toString()}`);
             const initData = await initRes.json().catch(() => ({}));
             const cid = (initData && initData.ok && initData.client_id) ? String(initData.client_id) : '';
             if (cid) {
@@ -750,7 +752,8 @@
                 page_id: pageId,
                 client_id: cid,
                 'client-id': cid,
-                name: displayName
+                name: displayName,
+                gender: genderParam
               };
               localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify(activeClientPayload));
               localStorage.setItem('client_id_' + pageId, cid);
@@ -819,7 +822,7 @@
 
       if (!savedProfile || !savedProfile.started) {
         showOnboardingCard();
-      } else if (buildDisplayName(activeCustomName, activeGender)) {
+      } else if (buildDisplayName(activeCustomName) || ['male', 'female'].includes(activeGender)) {
         applyClientProfile(activeGender, activeCustomName, true);
       } else {
         hideOnboardingCard();
@@ -830,32 +833,64 @@
   <script>
     (function () {
       var info = (window.__BOT_INFO && typeof window.__BOT_INFO === 'object') ? window.__BOT_INFO : {};
-      var defaults = [
-        'Shop đang có những sản phẩm nào bán chạy?',
-        'Giá sản phẩm này bao nhiêu, có khuyến mãi không?',
-        'Phí ship về Hà Nội bao nhiêu, mấy ngày nhận được hàng?',
-        'Nếu hàng lỗi thì đổi trả thế nào?',
-        'Cho mình xin địa chỉ cửa hàng và giờ mở cửa nhé.'
-      ];
-      var list = Array.isArray(info.suggestions) && info.suggestions.length ? info.suggestions.slice(0, 8) : defaults;
       var host = document.getElementById('client-prompt-list');
       function iframe() { return document.getElementById('BBH-EMBED-IFRAME') || document.querySelector('#BBH-EMBED-CONTAINER iframe'); }
-      list.forEach(function (q) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'prompt-btn';
-        b.textContent = String(q);
-        b.addEventListener('click', function () {
-          var f = iframe();
-          if (!f || !f.contentWindow) return;
-          f.contentWindow.postMessage({ type: 'AI.SEND_TEXT_FROM_WEBSITE', payload: { text: String(q) } }, '*');
-          b.classList.add('sent');
-          document.body.classList.remove('aside-open');
-          var t = document.getElementById('btn-client-tips');
-          if (t) t.setAttribute('aria-expanded', 'false');
+      function getSuggestionsForGender(g) {
+        if (Array.isArray(info.suggestions) && info.suggestions.length) {
+          return info.suggestions.slice(0, 8);
+        }
+        if (g === 'male') {
+          return [
+            'Tư vấn giúp anh sản phẩm bán chạy nhất bên shop nhé?',
+            'Giá sản phẩm này bao nhiêu, có khuyến mãi không em?',
+            'Phí ship về Hà Nội bao nhiêu, mấy ngày anh nhận được hàng?',
+            'Nếu hàng lỗi thì bên em đổi trả thế nào?',
+            'Cho anh xin địa chỉ cửa hàng và giờ mở cửa nhé.'
+          ];
+        }
+        if (g === 'female') {
+          return [
+            'Tư vấn giúp chị sản phẩm bán chạy nhất bên shop nhé?',
+            'Giá sản phẩm này bao nhiêu, có khuyến mãi không em?',
+            'Phí ship về Hà Nội bao nhiêu, mấy ngày chị nhận được hàng?',
+            'Nếu hàng lỗi thì bên em đổi trả thế nào?',
+            'Cho chị xin địa chỉ cửa hàng và giờ mở cửa nhé.'
+          ];
+        }
+        return [
+          'Shop đang có những sản phẩm nào bán chạy?',
+          'Giá sản phẩm này bao nhiêu, có khuyến mãi không?',
+          'Phí ship về Hà Nội bao nhiêu, mấy ngày nhận được hàng?',
+          'Nếu hàng lỗi thì đổi trả thế nào?',
+          'Cho mình xin địa chỉ cửa hàng và giờ mở cửa nhé.'
+        ];
+      }
+      window.__renderClientSuggestions = function (g) {
+        if (!host) return;
+        host.innerHTML = '';
+        getSuggestionsForGender(g).forEach(function (q) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'prompt-btn';
+          b.textContent = String(q);
+          b.addEventListener('click', function () {
+            var f = iframe();
+            if (!f || !f.contentWindow) return;
+            f.contentWindow.postMessage({ type: 'AI.SEND_TEXT_FROM_WEBSITE', payload: { text: String(q) } }, '*');
+            b.classList.add('sent');
+            document.body.classList.remove('aside-open');
+            var t = document.getElementById('btn-client-tips');
+            if (t) t.setAttribute('aria-expanded', 'false');
+          });
+          host.appendChild(b);
         });
-        host.appendChild(b);
-      });
+      };
+      var initialGender = 'anonymous';
+      try {
+        var activeBtn = document.querySelector('#client-gender-seg .active');
+        if (activeBtn) initialGender = activeBtn.getAttribute('data-gender') || 'anonymous';
+      } catch (_) {}
+      window.__renderClientSuggestions(initialGender);
       var tips = document.getElementById('btn-client-tips');
       if (tips) tips.addEventListener('click', function () {
         var open = document.body.classList.toggle('aside-open');

@@ -7705,18 +7705,21 @@
     'Dịch vụ tiệc nướng BBQ & mang thú cưng'
   ];
 
-  function formatNameWithGender(rawName, gender = 'auto') {
-    const clean = String(rawName || '').trim();
-    if (!clean) return '';
-    if (gender === 'male' && !/^(anh|chú|ông|mr\.?)\s/i.test(clean)) return `Anh ${clean}`;
-    if (gender === 'female' && !/^(chị|cô|bà|ms\.?|mrs\.?)\s/i.test(clean)) return `Chị ${clean}`;
-    return clean;
+  function formatNameWithGender(rawName) {
+    return String(rawName || '').trim();
+  }
+
+  function genderBadgeText(gender) {
+    if (gender === 'male') return 'Nam';
+    if (gender === 'female') return 'Nữ';
+    return '';
   }
 
   function generateRandomUserData(gender = 'auto') {
-    const maleNames = ['Anh Minh Tuấn', 'Anh Hoàng Nam', 'Anh Quốc Bảo', 'Anh Đức Anh', 'Anh Thành Đạt', 'Anh Quang Huy', 'Anh Văn Hùng'];
-    const femaleNames = ['Chị Ngọc Lan', 'Chị Thanh Thảo', 'Chị Minh Anh', 'Chị Thu Hà', 'Chị Bảo Ngọc', 'Chị Phương Linh', 'Chị Mai Hương'];
+    const maleNames = ['Minh Tuấn', 'Hoàng Nam', 'Quốc Bảo', 'Đức Anh', 'Thành Đạt', 'Quang Huy', 'Văn Hùng'];
+    const femaleNames = ['Ngọc Lan', 'Thanh Thảo', 'Minh Anh', 'Thu Hà', 'Bảo Ngọc', 'Phương Linh', 'Mai Hương'];
     let name = '';
+    let resolvedGender = gender;
     if (gender === 'male') {
       name = maleNames[Math.floor(Math.random() * maleNames.length)];
     } else if (gender === 'female') {
@@ -7724,7 +7727,9 @@
     } else if (gender === 'anonymous') {
       name = `Khách Web #${Math.floor(100 + Math.random() * 900)}`;
     } else {
-      const pool = Math.random() < 0.5 ? maleNames : femaleNames;
+      const isMale = Math.random() < 0.5;
+      resolvedGender = isMale ? 'male' : 'female';
+      const pool = isMale ? maleNames : femaleNames;
       name = pool[Math.floor(Math.random() * pool.length)];
     }
     const prefixes = ['098', '097', '096', '091', '090', '093', '086'];
@@ -7734,7 +7739,7 @@
     const cleanSlug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
     const email = `${cleanSlug || 'khach'}${Math.floor(Math.random() * 900 + 100)}@gmail.com`;
     const flow = RANDOM_FLOWS[Math.floor(Math.random() * RANDOM_FLOWS.length)];
-    return { name, phone, email, flow, gender };
+    return { name, phone, email, flow, gender: resolvedGender };
   }
 
   function updateTestUserBadge() {
@@ -7820,9 +7825,11 @@
       chip.className = `tu-chip ${isActive ? 'is-active' : ''}`;
       chip.title = `Kích hoạt test với: ${u.name} (${u.phone || u.email || 'Không có SĐT'}) - Luồng: ${u.flow_name || 'Tự do'}`;
 
+      const gLabel = genderBadgeText(u.gender);
       chip.innerHTML = `
         <span class="tu-chip-dot"></span>
         <span style="font-weight:700;">${escapeHtml(u.name)}</span>
+        ${gLabel ? `<span style="font-size:11px;opacity:0.75;padding:1px 5px;border-radius:4px;background:rgba(15,23,42,0.06);">${gLabel}</span>` : ''}
         ${u.phone ? `<span style="font-size:12px;opacity:0.8;font-family:var(--font-mono);">${escapeHtml(u.phone)}</span>` : ''}
       `;
 
@@ -7842,7 +7849,8 @@
     }
 
     el.tuActiveBox.style.display = 'block';
-    if (el.tuActiveName) el.tuActiveName.textContent = u.name || 'Khách test';
+    const activeGenderLabel = genderBadgeText(u.gender);
+    if (el.tuActiveName) el.tuActiveName.textContent = (u.name || 'Khách test') + (activeGenderLabel ? ` (${activeGenderLabel})` : '');
     if (el.tuActivePhone) el.tuActivePhone.textContent = u.phone ? `${u.phone}` : (u.email || 'Chưa có SĐT');
     if (el.tuActiveFlow) el.tuActiveFlow.textContent = u.flow_name || u.scenario || 'Luồng tự do';
   }
@@ -7875,7 +7883,8 @@
     let isNew = false;
     if (!cid) {
       try {
-        const init = await api(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(user.name || 'Khách test')}`, 'GET');
+        const gParam = (user.gender && ['male', 'female'].includes(user.gender)) ? `&gender=${encodeURIComponent(user.gender)}` : '';
+        const init = await api(`/api/bbh/init-client?page_id=${encodeURIComponent(pageId)}&name=${encodeURIComponent(user.name || 'Khách test')}${gParam}`, 'GET');
         cid = init && init.client_id ? String(init.client_id) : '';
         isNew = true;
       } catch (_) {}
@@ -8019,7 +8028,9 @@
       showToast('Vui lòng chọn hoặc tạo 1 User test trước.', 'warning');
       return;
     }
-    const introMsg = `Chào bạn, mình là ${u.name}${u.phone ? ` - SĐT: ${u.phone}` : ''}. Mình đang tìm hiểu về ${u.flow_name || 'dịch vụ bên mình'}, tư vấn giúp mình nhé!`;
+    const pronoun = u.gender === 'female' ? 'chị' : (u.gender === 'male' ? 'anh' : 'mình');
+    const capPronoun = pronoun.charAt(0).toUpperCase() + pronoun.slice(1);
+    const introMsg = `Chào shop, ${pronoun} là ${u.name}${u.phone ? ` - SĐT: ${u.phone}` : ''}. ${capPronoun} đang tìm hiểu về ${u.flow_name || 'dịch vụ bên mình'}, tư vấn giúp ${pronoun} nhé!`;
     sendPromptToChat(introMsg);
     showToast(`Đã gửi lời chào của "${u.name}" vào khung chat!`, 'success');
   }
@@ -8208,6 +8219,7 @@
       try {
         await createTestUser({
           name: rand.name,
+          gender: rand.gender,
           phone: rand.phone,
           email: rand.email,
           flow_name: rand.flow
@@ -8227,8 +8239,7 @@
     el.btnTuInlineSubmit.addEventListener('click', async () => {
       const genderEl = document.getElementById('tu-inline-gender');
       const chosenGender = (genderEl && genderEl.value) || 'auto';
-      const rawName = el.tuInlineName ? el.tuInlineName.value.trim() : '';
-      const name = formatNameWithGender(rawName, chosenGender);
+      const name = el.tuInlineName ? el.tuInlineName.value.trim() : '';
       const phone = el.tuInlinePhone ? el.tuInlinePhone.value.trim() : '';
       const email = el.tuInlineEmail ? el.tuInlineEmail.value.trim() : '';
       const flow = el.tuInlineFlow ? el.tuInlineFlow.value.trim() : '';
@@ -8244,6 +8255,7 @@
       try {
         await createTestUser({
           name,
+          gender: chosenGender,
           phone,
           email,
           flow_name: flow
@@ -11975,11 +11987,10 @@
     for (let i = 0; i < 50; i++) {
       const isMale = mode === 'male' ? true : (mode === 'female' ? false : Math.random() < 0.5);
       const g = isMale ? VN_MALE : VN_FEMALE;
-      const prefix = isMale ? 'Anh' : 'Chị';
-      const name = `${prefix} ${pick(VN_LAST)} ${pick(g[0])} ${pick(g[1])}`;
+      const name = `${pick(VN_LAST)} ${pick(g[0])} ${pick(g[1])}`;
       if (!used.has(name.toLowerCase())) { used.add(name.toLowerCase()); return name; }
     }
-    return `Chị ${pick(VN_LAST)} ${pick(VN_FEMALE[0])} ${pick(VN_FEMALE[1])} ${Math.floor(Math.random() * 90 + 10)}`;
+    return `${pick(VN_LAST)} ${pick(VN_FEMALE[0])} ${pick(VN_FEMALE[1])} ${Math.floor(Math.random() * 90 + 10)}`;
   }
   function cl22UsedGuestNames() {
     const s = new Set();
