@@ -414,10 +414,19 @@
                   <span>Thêm khách hàng test</span>
                   <button type="button" id="btn-tu-close-inline-form" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                 </div>
-                <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 6px; margin-bottom: 6px;">
+                <div style="display: grid; grid-template-columns: 1.15fr 0.85fr 0.9fr; gap: 6px; margin-bottom: 6px;">
                   <div>
                     <label style="font-size: 12px; color: var(--text-secondary); font-weight: 700; display: block; margin-bottom: 2px;">Tên khách hàng *</label>
                     <input type="text" class="input input-xs" id="tu-inline-name" placeholder="VD: Anh Thiện, Chị Mai" style="font-size: 12px; width: 100%;" required>
+                  </div>
+                  <div>
+                    <label style="font-size: 12px; color: var(--text-secondary); font-weight: 600; display: block; margin-bottom: 2px;">Giới tính</label>
+                    <select class="select select-xs" id="tu-inline-gender" style="font-size: 12px; width: 100%;" title="Chọn giới tính để đặt danh xưng Anh / Chị giúp AI nhận diện đúng">
+                      <option value="auto" selected>Tự động</option>
+                      <option value="male">Nam (Anh)</option>
+                      <option value="female">Nữ (Chị)</option>
+                      <option value="anonymous">Ẩn danh</option>
+                    </select>
                   </div>
                   <div>
                     <label style="font-size: 12px; color: var(--text-secondary); font-weight: 600; display: block; margin-bottom: 2px;">SĐT</label>
@@ -785,6 +794,15 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
                 <div class="cl22v-bg-row">
                   <span class="cl22v-bg-label">Tên phiên test</span>
                   <input type="text" class="cl22v-bg-select cl22v-name-input" id="cl22-session-name" maxlength="120" placeholder="VD: Test sau sửa prompt v3 (để trống = tự đặt)" aria-label="Tên phiên test">
+                </div>
+                <div class="cl22v-bg-row" title="Chọn giới tính khách ảo để test AI nhận diện và xưng hô đúng Anh / Chị">
+                  <span class="cl22v-bg-label">Giới tính khách test</span>
+                  <select class="cl22v-bg-select" id="cl22-guest-gender" aria-label="Giới tính khách test">
+                    <option value="auto" selected>Ngẫu nhiên Nam / Nữ</option>
+                    <option value="male">Khách Nam (Anh)</option>
+                    <option value="female">Khách Nữ (Chị)</option>
+                    <option value="anonymous">Khách ẩn danh</option>
+                  </select>
                 </div>
                 <div class="cl22v-bg-row" title="Khi bot hỏi lại khách (VD: cần dùng cho cửa hàng hay công ty?), khách ảo đọc câu bot rồi trả lời tiếp như người thật trước khi sang câu kế, rồi chấm cả đoạn">
                   <span class="cl22v-bg-label">Bot hỏi lại → khách trả lời tiếp</span>
@@ -2224,6 +2242,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=21.3"></script>
+  <script src="/app.js?v=21.4"></script>
 </body>
 </html>

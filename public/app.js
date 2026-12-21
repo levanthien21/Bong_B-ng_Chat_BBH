@@ -7705,8 +7705,28 @@
     'Dịch vụ tiệc nướng BBQ & mang thú cưng'
   ];
 
-  function generateRandomUserData() {
-    const name = RANDOM_VN_NAMES[Math.floor(Math.random() * RANDOM_VN_NAMES.length)];
+  function formatNameWithGender(rawName, gender = 'auto') {
+    const clean = String(rawName || '').trim();
+    if (!clean) return '';
+    if (gender === 'male' && !/^(anh|chú|ông|mr\.?)\s/i.test(clean)) return `Anh ${clean}`;
+    if (gender === 'female' && !/^(chị|cô|bà|ms\.?|mrs\.?)\s/i.test(clean)) return `Chị ${clean}`;
+    return clean;
+  }
+
+  function generateRandomUserData(gender = 'auto') {
+    const maleNames = ['Anh Minh Tuấn', 'Anh Hoàng Nam', 'Anh Quốc Bảo', 'Anh Đức Anh', 'Anh Thành Đạt', 'Anh Quang Huy', 'Anh Văn Hùng'];
+    const femaleNames = ['Chị Ngọc Lan', 'Chị Thanh Thảo', 'Chị Minh Anh', 'Chị Thu Hà', 'Chị Bảo Ngọc', 'Chị Phương Linh', 'Chị Mai Hương'];
+    let name = '';
+    if (gender === 'male') {
+      name = maleNames[Math.floor(Math.random() * maleNames.length)];
+    } else if (gender === 'female') {
+      name = femaleNames[Math.floor(Math.random() * femaleNames.length)];
+    } else if (gender === 'anonymous') {
+      name = `Khách Web #${Math.floor(100 + Math.random() * 900)}`;
+    } else {
+      const pool = Math.random() < 0.5 ? maleNames : femaleNames;
+      name = pool[Math.floor(Math.random() * pool.length)];
+    }
     const prefixes = ['098', '097', '096', '091', '090', '093', '086'];
     const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
     const randomSuffix = Math.floor(1000000 + Math.random() * 9000000).toString().substring(0, 7);
@@ -7714,7 +7734,7 @@
     const cleanSlug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
     const email = `${cleanSlug || 'khach'}${Math.floor(Math.random() * 900 + 100)}@gmail.com`;
     const flow = RANDOM_FLOWS[Math.floor(Math.random() * RANDOM_FLOWS.length)];
-    return { name, phone, email, flow };
+    return { name, phone, email, flow, gender };
   }
 
   function updateTestUserBadge() {
@@ -8170,7 +8190,9 @@
 
   if (el.btnTuInlineRandom) {
     el.btnTuInlineRandom.addEventListener('click', () => {
-      const rand = generateRandomUserData();
+      const genderEl = document.getElementById('tu-inline-gender');
+      const chosenGender = (genderEl && genderEl.value) || 'auto';
+      const rand = generateRandomUserData(chosenGender);
       if (el.tuInlineName) el.tuInlineName.value = rand.name;
       if (el.tuInlinePhone) el.tuInlinePhone.value = rand.phone;
       if (el.tuInlineEmail) el.tuInlineEmail.value = rand.email;
@@ -8180,7 +8202,9 @@
 
   if (el.btnTuQuickRandom) {
     el.btnTuQuickRandom.addEventListener('click', async () => {
-      const rand = generateRandomUserData();
+      const genderEl = document.getElementById('tu-inline-gender');
+      const chosenGender = (genderEl && genderEl.value) || 'auto';
+      const rand = generateRandomUserData(chosenGender);
       try {
         await createTestUser({
           name: rand.name,
@@ -8201,7 +8225,10 @@
 
   if (el.btnTuInlineSubmit) {
     el.btnTuInlineSubmit.addEventListener('click', async () => {
-      const name = el.tuInlineName ? el.tuInlineName.value.trim() : '';
+      const genderEl = document.getElementById('tu-inline-gender');
+      const chosenGender = (genderEl && genderEl.value) || 'auto';
+      const rawName = el.tuInlineName ? el.tuInlineName.value.trim() : '';
+      const name = formatNameWithGender(rawName, chosenGender);
       const phone = el.tuInlinePhone ? el.tuInlinePhone.value.trim() : '';
       const email = el.tuInlineEmail ? el.tuInlineEmail.value.trim() : '';
       const flow = el.tuInlineFlow ? el.tuInlineFlow.value.trim() : '';
@@ -11921,14 +11948,38 @@
   const VN_LAST = ['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý','Trương','Đinh','Lâm','Mai','Tạ','Cao','Đoàn','Lương'];
   const VN_MALE = [['Văn','Minh','Quốc','Đức','Hữu','Thanh','Gia','Hoàng','Công','Tuấn'],['Anh','Bảo','Dũng','Hùng','Khoa','Long','Nam','Phúc','Quân','Sơn','Tài','Thắng','Trung','Tùng','Việt','Hiếu','Huy','Khang','Lộc','Nhân','Phong','Thịnh','Tuấn','Vinh']];
   const VN_FEMALE = [['Thị','Ngọc','Thu','Thanh','Minh','Bảo','Kim','Mỹ','Phương','Hồng'],['Anh','Chi','Dung','Giang','Hà','Hạnh','Hằng','Hoa','Hương','Lan','Linh','Mai','My','Nga','Ngân','Nhung','Oanh','Phương','Quỳnh','Thảo','Trang','Trinh','Uyên','Vy','Yến']];
-  function vnRandomName(used = new Set()) {
+  function cl22GuestGender() {
+    const gEl = document.getElementById('cl22-guest-gender');
+    return (gEl && gEl.value) || localStorage.getItem('bbh_cl22_guest_gender') || 'auto';
+  }
+  (function initCl22GenderSelect() {
+    const gEl = document.getElementById('cl22-guest-gender');
+    if (!gEl) return;
+    const saved = localStorage.getItem('bbh_cl22_guest_gender');
+    if (saved && ['auto', 'male', 'female', 'anonymous'].includes(saved)) gEl.value = saved;
+    gEl.addEventListener('change', () => {
+      try { localStorage.setItem('bbh_cl22_guest_gender', gEl.value || 'auto'); } catch (_) {}
+    });
+  })();
+
+  function vnRandomName(used = new Set(), genderOverride = '') {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const mode = genderOverride || cl22GuestGender();
+    if (mode === 'anonymous') {
+      for (let i = 0; i < 30; i++) {
+        const name = `Khách Web #${Math.floor(100 + Math.random() * 900)}`;
+        if (!used.has(name.toLowerCase())) { used.add(name.toLowerCase()); return name; }
+      }
+      return `Khách Web #${Date.now().toString().slice(-4)}`;
+    }
     for (let i = 0; i < 50; i++) {
-      const g = Math.random() < 0.5 ? VN_MALE : VN_FEMALE;
-      const name = `${pick(VN_LAST)} ${pick(g[0])} ${pick(g[1])}`;
+      const isMale = mode === 'male' ? true : (mode === 'female' ? false : Math.random() < 0.5);
+      const g = isMale ? VN_MALE : VN_FEMALE;
+      const prefix = isMale ? 'Anh' : 'Chị';
+      const name = `${prefix} ${pick(VN_LAST)} ${pick(g[0])} ${pick(g[1])}`;
       if (!used.has(name.toLowerCase())) { used.add(name.toLowerCase()); return name; }
     }
-    return `${pick(VN_LAST)} ${pick(VN_FEMALE[0])} ${pick(VN_FEMALE[1])} ${Math.floor(Math.random() * 90 + 10)}`;
+    return `Chị ${pick(VN_LAST)} ${pick(VN_FEMALE[0])} ${pick(VN_FEMALE[1])} ${Math.floor(Math.random() * 90 + 10)}`;
   }
   function cl22UsedGuestNames() {
     const s = new Set();
@@ -12037,6 +12088,7 @@
           items: b.items,
           industry: bizHint.industry,
           botName: bizHint.botName,
+          guestGender: cl22GuestGender(),
           productKnowledge: f1,
           promptRules: f2,
           qaDataset: f3,

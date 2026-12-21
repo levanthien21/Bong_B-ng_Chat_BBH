@@ -2527,6 +2527,15 @@ async function generateChecklist22WithAI(pkText, prText, qaText, aiConfig = {}, 
 
   const existingQuestions = Array.isArray(options.existingQuestions) ? options.existingQuestions.filter(Boolean) : [];
   const variationHint = String(options.variationHint || '').trim();
+  const guestGender = String(options.guestGender || 'auto').trim().toLowerCase();
+  const genderRuleHint = guestGender === 'male'
+    ? ' GIỚI TÍNH KHÁCH TEST = NAM: Khách tự xưng "anh" một cách tự nhiên trong các câu hỏi phù hợp để kiểm tra xem Bot có nhận diện đúng Nam và gọi "anh" không.'
+    : (guestGender === 'female'
+      ? ' GIỚI TÍNH KHÁCH TEST = NỮ: Khách tự xưng "chị" một cách tự nhiên trong các câu hỏi phù hợp để kiểm tra xem Bot có nhận diện đúng Nữ và gọi "chị" không.'
+      : (guestGender === 'anonymous'
+        ? ' GIỚI TÍNH KHÁCH TEST = ẨN DANH: Khách không tự xưng "anh" hay "chị" (dùng "mình" hoặc không xưng) để kiểm tra Bot có gọi trung tính "anh/chị", không đoán bừa giới tính.'
+        : ''));
+  const combinedVariationHint = `${variationHint}${genderRuleHint}`.trim();
 
   if (aiConfig.hasKey && aiConfig.provider !== 'local') {
     const checklistSpec = slice.map(item =>
@@ -2537,8 +2546,8 @@ async function generateChecklist22WithAI(pkText, prText, qaText, aiConfig = {}, 
       ? `\n\nDANH SÁCH CÂU HỎI ĐÃ DÙNG Ở CÁC BỘ CHECKLIST TRƯỚC (BẮT BUỘC 100% KHÁC BIỆT — CẤM LẶP LẠI CÂU HỎI, CẤM DÙNG CHUNG CÙNG CÁCH HỎI HOẶC CÙNG 1 MẪU SẢN PHẨM NHƯ CÁC BỘ TRƯỚC):\n${existingQuestions.slice(-70).map((q, i) => `${i + 1}. ${String(q).slice(0, 120)}`).join('\n')}`
       : '';
 
-    const variationBlock = variationHint
-      ? `\n\nYÊU CẦU ĐA DẠNG HÓA CHO LƯỢT NÀY (${variationHint}):\n- Đổi hoàn toàn chân dung khách hàng (xưng hô, độ tuổi, nhu cầu, ngân sách, góc hỏi, sản phẩm/gói dịch vụ khác trong dữ liệu).\n- Tất cả ${slice.length} câu hỏi trong lượt này PHẢI KHÁC NHAU từng câu một và KHÁC HOÀN TOÀN so với mọi bộ checklist trước đó.`
+    const variationBlock = combinedVariationHint
+      ? `\n\nYÊU CẦU ĐA DẠNG HÓA CHO LƯỢT NÀY (${combinedVariationHint}):\n- Đổi hoàn toàn chân dung khách hàng (xưng hô, độ tuổi, nhu cầu, ngân sách, góc hỏi, sản phẩm/gói dịch vụ khác trong dữ liệu).\n- Tất cả ${slice.length} câu hỏi trong lượt này PHẢI KHÁC NHAU từng câu một và KHÁC HOÀN TOÀN so với mọi bộ checklist trước đó.`
       : `\n\nYÊU CẦU ĐA DẠNG HÓA:\n- Tất cả ${slice.length} câu hỏi PHẢI KHÁC NHAU hoàn toàn về câu chữ và góc hỏi, không được lặp ý giữa các STT.`;
 
     const systemPrompt = `Bạn là Chuyên gia QA Kiểm thử AI Chatbot thực chiến (Checklist tình huống chuẩn).
@@ -6894,6 +6903,7 @@ Bạn là chuyên viên tư vấn của ${dn} — chuyên cung cấp ${linhVuc}.
 
 2 · [STYLE]
 Phong cách: ${phongCach}. ${xungHo}. ${doDai} Ngôn ngữ: ${val(answers.q10, 'Tiếng Việt chuẩn, dễ hiểu')}.
+Nhận diện giới tính & xưng hô: ưu tiên đọc tên khách hoặc cách khách tự xưng ("anh"/"chị") để gọi đúng "anh" (Nam) hoặc "chị" (Nữ) xuyên suốt hội thoại; nếu chưa rõ giới tính thì gọi trung tính "anh/chị", không đoán bừa, và ngay khi khách lộ giới tính ở lượt sau thì tự chuyển sang gọi đúng.
 
 3 · [PRIORITY]
 Khi nhiều luật xung đột, ưu tiên:
@@ -7191,7 +7201,7 @@ YÊU CẦU CẤU TRÚC BẮT BUỘC — GIỮ ĐÚNG TIÊU ĐỀ TỪNG MỤC NH
 Bạn là [vai trò phù hợp] của [TÊN CÔNG TY] — [mô tả sản phẩm/dịch vụ trong một câu dựa trên khảo sát]. Khách hỏi ngoài quy trình thì trả lời ngắn gọn rồi khéo léo đưa về nhu cầu của khách.
 
 2 · [STYLE]
-Phong cách: [từ khảo sát]. Xưng "[...]", gọi khách "[...]". Mỗi tin ngắn (dưới [số] câu), mỗi tin một mục tiêu, tối đa 1 câu hỏi. Ghi rõ ngoại lệ độ dài (nếu có) và quy tắc emoji/ngôn ngữ từ khảo sát.
+Phong cách: [từ khảo sát]. Xưng "[...]", gọi khách "[...]". Nhận diện giới tính & xưng hô: ưu tiên đọc tên khách hoặc cách khách tự xưng ("anh"/"chị") để gọi đúng "anh" (Nam) hoặc "chị" (Nữ) xuyên suốt hội thoại; chưa rõ giới tính thì gọi trung tính "anh/chị", không đoán bừa, và tự chuyển ngay khi khách lộ giới tính. Mỗi tin ngắn (dưới [số] câu), mỗi tin một mục tiêu, tối đa 1 câu hỏi. Ghi rõ ngoại lệ độ dài (nếu có) và quy tắc emoji/ngôn ngữ từ khảo sát.
 
 3 · [PRIORITY]
 Khi nhiều luật xung đột, ưu tiên:
@@ -8325,6 +8335,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
           startCustomerNumber: body.startCustomerNumber,
           existingQuestions: Array.isArray(body.existingQuestions) ? body.existingQuestions : [],
           variationHint: String(body.variationHint || '').trim(),
+          guestGender: String(body.guestGender || 'auto').trim().slice(0, 16),
           items: Array.isArray(body.items) ? body.items.slice(0, 60) : undefined,
           industry: String(body.industry || '').slice(0, 120),
           botName: String(body.botName || '').slice(0, 120),
