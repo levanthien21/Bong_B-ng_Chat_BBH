@@ -610,6 +610,14 @@
             type: 'CLIENT_ID',
             data_embed_chat: activeClientPayload
           }, '*');
+          // Official Botbanhang embed-ui hook: from='parent-app' without 'action' sets user_name + client_id in Redux!
+          if (activeClientPayload.name) {
+            iframe.contentWindow.postMessage({
+              from: 'parent-app',
+              user_name: activeClientPayload.name,
+              client_id: activeClientPayload.client_id
+            }, '*');
+          }
         } catch (_) {}
       }
 
