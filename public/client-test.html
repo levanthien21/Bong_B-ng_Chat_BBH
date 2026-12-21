@@ -581,8 +581,10 @@
       }
 
       const genderSeg = document.getElementById('client-gender-seg');
+      const statusTextEl = document.querySelector('.client-status span:last-child');
       const genderKey = 'bbh_client_gender_' + pageId;
       let activeGender = localStorage.getItem(genderKey) || 'anonymous';
+      let activeClientPayload = null;
 
       function syncGenderButtons() {
         if (!genderSeg) return;
@@ -591,6 +593,24 @@
           b.classList.toggle('active', on);
           b.setAttribute('aria-checked', on ? 'true' : 'false');
         });
+        if (statusTextEl) {
+          if (activeGender === 'male') statusTextEl.textContent = 'Vai khách: Anh Minh Tuấn (Nam)';
+          else if (activeGender === 'female') statusTextEl.textContent = 'Vai khách: Chị Ngọc Lan (Nữ)';
+          else statusTextEl.textContent = 'Sẵn sàng trò chuyện';
+        }
+      }
+
+      function pushActiveClientToIframe() {
+        if (!activeClientPayload || !activeClientPayload.client_id) return;
+        const iframe = getIframe();
+        if (!iframe || !iframe.contentWindow) return;
+        try {
+          iframe.contentWindow.postMessage({
+            from: 'RETION_EMBED',
+            type: 'CLIENT_ID',
+            data_embed_chat: activeClientPayload
+          }, '*');
+        } catch (_) {}
       }
 
       async function applyClientGenderRole(nextGender, shouldRemount = true) {
@@ -599,7 +619,7 @@
         syncGenderButtons();
         if (!shouldRemount) return;
 
-        // Clear previous visitor identity and initialize a fresh session with the chosen gender name
+        // 1. Wipe old cross-origin iframe session & local keys
         try {
           const oldIframe = getIframe();
           if (oldIframe && oldIframe.contentWindow) {
@@ -618,7 +638,9 @@
         } catch (_) {}
 
         hasInitialOpened = false;
+        activeClientPayload = null;
 
+        // 2. Initialize real Botbanhang visitor profile with Male/Female name before mounting iframe
         if (activeGender === 'male' || activeGender === 'female') {
           const guestName = activeGender === 'male' ? 'Anh Minh Tuấn' : 'Chị Ngọc Lan';
           try {
@@ -626,18 +648,36 @@
             const initData = await initRes.json().catch(() => ({}));
             const cid = (initData && initData.ok && initData.client_id) ? String(initData.client_id) : '';
             if (cid) {
-              localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify({
+              activeClientPayload = {
                 page_id: pageId,
                 client_id: cid,
                 'client-id': cid,
                 name: guestName
-              }));
+              };
+              localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify(activeClientPayload));
               localStorage.setItem('client_id_' + pageId, cid);
             }
           } catch (_) {}
         }
 
+        // Brief pause so iframe reset_conversation finishes before destroying & remounting
+        await new Promise((r) => setTimeout(r, 180));
         mountClientChat();
+
+        // Push the new client_id immediately after iframe loads (instead of waiting 2s for sdk.min.js)
+        const syncLoop = () => {
+          const f = getIframe();
+          if (!f) return;
+          f.addEventListener('load', () => {
+            pushActiveClientToIframe();
+            setTimeout(pushActiveClientToIframe, 300);
+            setTimeout(pushActiveClientToIframe, 900);
+          }, { once: true });
+          pushActiveClientToIframe();
+        };
+        setTimeout(syncLoop, 120);
+        setTimeout(pushActiveClientToIframe, 800);
+        setTimeout(pushActiveClientToIframe, 1600);
       }
 
       if (genderSeg) {
@@ -651,7 +691,11 @@
         });
       }
 
-      mountClientChat();
+      if (activeGender === 'male' || activeGender === 'female') {
+        applyClientGenderRole(activeGender, true);
+      } else {
+        mountClientChat();
+      }
     })();
   </script>
   <script>
