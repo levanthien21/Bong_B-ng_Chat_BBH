@@ -4429,13 +4429,18 @@ function sanitizeUser(user) {
   const { password_hash, deepseek_api_key, gemini_api_key, groq_api_key, ai_api_key, workspace, ...safe } = user;
   const roleObj = db.roles[user.role] || db.roles.tester;
   const aiCfg = getEffectiveAIConfig(user);
-  const pageId = user.page_id || extractPageId(user.embed_code) || '';
   const embedList = Array.isArray(user.embed_list) ? user.embed_list : [];
   let activeEmbedId = user.active_embed_id || '';
-  if (!activeEmbedId && embedList.length > 0) {
-    const activeItem = embedList.find(b => b.is_active) || embedList[0];
+  const activeItem = embedList.find(b => b.id === activeEmbedId)
+    || embedList.find(b => b.is_active)
+    || embedList[0]
+    || null;
+  if (!activeEmbedId && activeItem) {
     activeEmbedId = activeItem.id;
   }
+  const pageId = (activeItem && activeItem.page_id)
+    ? String(activeItem.page_id).trim()
+    : (user.page_id || extractPageId(user.embed_code) || '');
   const rawGeminiKey = user.gemini_api_key
     || (user.ai_api_key && String(user.ai_api_key).startsWith('AIzaSy') ? user.ai_api_key : '')
     || (user.deepseek_api_key && String(user.deepseek_api_key).startsWith('AIzaSy') ? user.deepseek_api_key : '')

@@ -594,6 +594,21 @@
           }
         } else if (d.type === 'CLIENT_ID' || d.type === 'READY') {
           hideLoading();
+          if (d.type === 'CLIENT_ID' && d.data_embed_chat) {
+            try {
+              const raw = d.data_embed_chat;
+              const cid = typeof raw === 'string'
+                ? raw
+                : String(raw.client_id || raw['client-id'] || raw.clientId || '').trim();
+              if (cid) {
+                const payload = (typeof raw === 'object' && raw)
+                  ? { ...raw, page_id: pageId, client_id: cid, 'client-id': cid }
+                  : { page_id: pageId, client_id: cid, 'client-id': cid };
+                localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify(payload));
+                localStorage.setItem('client_id_' + pageId, cid);
+              }
+            } catch (_) {}
+          }
         }
       });
 
@@ -683,6 +698,9 @@
             type: 'CLIENT_ID',
             data_embed_chat: activeClientPayload
           }, '*');
+          iframe.contentWindow.postMessage({
+            data_embed_chat: activeClientPayload
+          }, '*');
           if (activeClientPayload.name) {
             iframe.contentWindow.postMessage({
               from: 'parent-app',
@@ -691,6 +709,58 @@
             }, '*');
           }
         } catch (_) {}
+      }
+
+      function readSavedClientPayload() {
+        try {
+          const raw = localStorage.getItem('data_embed_chat_' + pageId);
+          if (raw) {
+            const p = JSON.parse(raw);
+            const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || '').trim();
+            if (cid) {
+              return {
+                page_id: pageId,
+                client_id: cid,
+                'client-id': cid,
+                name: String((p && p.name) || activeCustomName || '').trim(),
+                gender: String((p && p.gender) || (['male', 'female'].includes(activeGender) ? activeGender : '')).trim()
+              };
+            }
+          }
+          const cidOnly = String(localStorage.getItem('client_id_' + pageId) || '').trim();
+          if (cidOnly) {
+            return {
+              page_id: pageId,
+              client_id: cidOnly,
+              'client-id': cidOnly,
+              name: buildDisplayName(activeCustomName),
+              gender: ['male', 'female'].includes(activeGender) ? activeGender : ''
+            };
+          }
+        } catch (_) {}
+        return null;
+      }
+
+      function restoreExistingSession() {
+        syncGenderButtons();
+        hideOnboardingCard();
+        activeClientPayload = readSavedClientPayload();
+        mountClientChat();
+        if (activeClientPayload) {
+          const syncLoop = () => {
+            const f = getIframe();
+            if (!f) return;
+            f.addEventListener('load', () => {
+              pushActiveClientToIframe();
+              setTimeout(pushActiveClientToIframe, 350);
+              setTimeout(pushActiveClientToIframe, 1000);
+            }, { once: true });
+            pushActiveClientToIframe();
+          };
+          setTimeout(syncLoop, 120);
+          setTimeout(pushActiveClientToIframe, 800);
+          setTimeout(pushActiveClientToIframe, 1600);
+        }
       }
 
       function showOnboardingCard() {
@@ -822,6 +892,9 @@
 
       if (!savedProfile || !savedProfile.started) {
         showOnboardingCard();
+      } else if (readSavedClientPayload()) {
+        // Reload / reopen: ALWAYS preserve existing client_id & full message history!
+        restoreExistingSession();
       } else if (buildDisplayName(activeCustomName) || ['male', 'female'].includes(activeGender)) {
         applyClientProfile(activeGender, activeCustomName, true);
       } else {

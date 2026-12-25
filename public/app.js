@@ -1184,6 +1184,25 @@
     return empty;
   }
 
+  function getLastBotForUser(identifier) {
+    if (!identifier) return '';
+    const clean = String(identifier).toLowerCase().trim();
+    try {
+      return localStorage.getItem('bbh_last_bot_' + clean)
+        || (clean.includes('@') ? localStorage.getItem('bbh_last_bot_' + clean.split('@')[0]) : '')
+        || '';
+    } catch (_) { return ''; }
+  }
+
+  function saveLastBotForUser(identifier, botId) {
+    if (!identifier || !botId) return;
+    const clean = String(identifier).toLowerCase().trim();
+    try {
+      localStorage.setItem('bbh_last_bot_' + clean, String(botId));
+      if (clean.includes('@')) localStorage.setItem('bbh_last_bot_' + clean.split('@')[0], String(botId));
+    } catch (_) {}
+  }
+
   function getEmbedsFromLocalVault(identifier) {
     if (!identifier) return { embeds: [], active_embed_id: null };
     const clean = identifier.toLowerCase().trim();
@@ -1278,12 +1297,13 @@
     try {
       const voucher = getVoucherForIdentifier(identifier);
       const localVault = getEmbedsFromLocalVault(identifier);
+      const lastBotId = getLastBotForUser(identifier) || localVault.active_embed_id || null;
       const data = await api('/api/auth/login', 'POST', {
         identifier,
         password,
         voucher,
         client_embeds: localVault.embeds || [],
-        active_embed_id: localVault.active_embed_id || null
+        active_embed_id: lastBotId
       });
       state.token = data.token;
       state.user = data.user;
@@ -1378,8 +1398,7 @@
       el.btnAdminManage.style.display = 'none';
       if (el.headerUserRole) el.headerUserRole.style.display = 'none';
       if (el.stageEmbedBar) el.stageEmbedBar.style.display = 'none';
-      const defaultPageId = (state.config && state.config.page_id) || '161229837938141';
-      mountUserChatbox(defaultPageId);
+      mountUserChatbox('');
       restoreSavedCredentials();
       return;
     }
@@ -1388,17 +1407,43 @@
     el.body.classList.remove('auth-locked');
     if (el.stageEmbedBar) el.stageEmbedBar.style.display = 'flex';
 
-    // Multi-user Session Isolation: Each user gets their own dedicated client ID for Botbanhang
-    const userScopedKey = 'bbh_client_id_for_' + state.user.id;
-    let userClientId = localStorage.getItem(userScopedKey);
-    if (!userClientId) {
-      const safeId = String(state.user.id || 'usr').replace(/[^a-zA-Z0-9]/g, '');
-      userClientId = `${safeId}_${Math.random().toString(36).substring(2, 9)}`;
-      localStorage.setItem(userScopedKey, userClientId);
+    // Resolve this browser's last-used chatbot for the logged-in user (prevents jumping to another colleague's bot!)
+    const embedList = Array.isArray(state.user.embed_list) ? state.user.embed_list : [];
+    const preferredBotId = getLastBotForUser(state.user.email);
+    const resolvedActiveBot = (preferredBotId && embedList.find(b => b.id === preferredBotId))
+      || (state.user.active_embed_id && embedList.find(b => b.id === state.user.active_embed_id))
+      || embedList.find(b => b.is_active)
+      || embedList[0]
+      || null;
+    if (resolvedActiveBot) {
+      state.user.active_embed_id = resolvedActiveBot.id;
+      if (resolvedActiveBot.page_id) state.user.page_id = String(resolvedActiveBot.page_id).trim();
+      if (resolvedActiveBot.embed_code) state.user.embed_code = resolvedActiveBot.embed_code;
+      embedList.forEach(b => { b.is_active = (b.id === resolvedActiveBot.id); });
     }
-    state.clientId = userClientId;
-    localStorage.setItem('bbh_last_client_id', userClientId);
-    if (el.clientIdDisplay) el.clientIdDisplay.textContent = userClientId;
+
+    // Restore real saved Botbanhang client_id for the active page (never overwrite with a fake random ID!)
+    const activePidForCid = (state.user && state.user.page_id) ? String(state.user.page_id).trim() : '';
+    let restoredCid = '';
+    if (activePidForCid) {
+      try {
+        const sdkRaw = localStorage.getItem('data_embed_chat_' + activePidForCid);
+        if (sdkRaw) {
+          const parsed = JSON.parse(sdkRaw);
+          restoredCid = String((parsed && (parsed.client_id || parsed['client-id'] || parsed.clientId)) || '').trim();
+        }
+        if (!restoredCid) {
+          restoredCid = String(localStorage.getItem('bbh_last_client_id_' + activePidForCid) || '').trim();
+        }
+      } catch (_) {}
+    }
+    if (restoredCid && !restoredCid.startsWith('usr_')) {
+      state.clientId = restoredCid;
+      localStorage.setItem('bbh_last_client_id', restoredCid);
+      if (el.clientIdDisplay) el.clientIdDisplay.textContent = restoredCid;
+    } else if (el.clientIdDisplay) {
+      el.clientIdDisplay.textContent = state.clientId || 'Chưa khởi tạo';
+    }
 
     const displayName = state.user.name || (state.user.email ? state.user.email.split('@')[0] : 'User');
     el.headerUserName.textContent = displayName;
@@ -1522,6 +1567,63 @@
           Object.defineProperty(container, 'clientHeight', { get: () => Math.max(window.innerHeight || 800, 800), configurable: true });
         }
         window.BBH.init({ page_id: pageId });
+
+        // Restore saved conversation client_id for this page across F5 / tab reopen (never wipe ongoing chat!)
+        if (!forceRebuild) {
+          let savedPayload = null;
+          try {
+            const raw = localStorage.getItem('data_embed_chat_' + pageId);
+            if (raw) {
+              const p = JSON.parse(raw);
+              const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || '').trim();
+              if (cid && !cid.startsWith('usr_')) {
+                savedPayload = { ...p, page_id: pageId, client_id: cid, 'client-id': cid };
+              }
+            }
+            if (!savedPayload) {
+              const scopedCid = String(localStorage.getItem('bbh_last_client_id_' + pageId) || '').trim();
+              if (scopedCid && !scopedCid.startsWith('usr_')) {
+                savedPayload = { page_id: pageId, client_id: scopedCid, 'client-id': scopedCid };
+              }
+            }
+          } catch (_) {}
+
+          if (savedPayload) {
+            state.clientId = savedPayload.client_id;
+            if (el.clientIdDisplay) el.clientIdDisplay.textContent = savedPayload.client_id;
+            const pushSaved = () => {
+              const iframe = getBbhIframe();
+              if (!iframe || !iframe.contentWindow) return;
+              try {
+                iframe.contentWindow.postMessage({
+                  from: 'RETION_EMBED',
+                  type: 'CLIENT_ID',
+                  data_embed_chat: savedPayload
+                }, '*');
+                iframe.contentWindow.postMessage({ data_embed_chat: savedPayload }, '*');
+                if (savedPayload.name) {
+                  iframe.contentWindow.postMessage({
+                    from: 'parent-app',
+                    user_name: savedPayload.name,
+                    client_id: savedPayload.client_id
+                  }, '*');
+                }
+              } catch (_) {}
+            };
+            const attachRestore = () => {
+              const iframe = getBbhIframe();
+              if (!iframe) return;
+              iframe.addEventListener('load', () => {
+                pushSaved();
+                setTimeout(pushSaved, 350);
+                setTimeout(pushSaved, 1000);
+              }, { once: true });
+              pushSaved();
+            };
+            setTimeout(attachRestore, 150);
+            setTimeout(pushSaved, 900);
+          }
+        }
       } else {
         setTimeout(() => mountUserChatbox(pageId, forceRebuild), 400);
       }
@@ -1640,6 +1742,8 @@
       state.user.page_id = targetLocal.page_id;
       state.user.embed_code = targetLocal.embed_code;
       state.user.embed_list.forEach(b => { b.is_active = (b.id === botId); });
+      saveLastBotForUser(state.user.email, targetLocal.id);
+      if (state.user.email) saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
       renderChatbotDropdown(state.user.embed_list, state.user.active_embed_id);
       mountUserChatbox(state.user.page_id);
       const localVault = getHistoryFromLocalVault(state.user.email);
@@ -1657,6 +1761,7 @@
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
         if (state.user.email && Array.isArray(state.user.embed_list)) {
+          if (state.user.active_embed_id) saveLastBotForUser(state.user.email, state.user.active_embed_id);
           saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
       }
@@ -1685,6 +1790,7 @@
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
         if (state.user.email && Array.isArray(state.user.embed_list)) {
+          if (state.user.active_embed_id) saveLastBotForUser(state.user.email, state.user.active_embed_id);
           saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
       }
@@ -1714,6 +1820,7 @@
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
         if (state.user.email && Array.isArray(state.user.embed_list)) {
+          if (state.user.active_embed_id) saveLastBotForUser(state.user.email, state.user.active_embed_id);
           saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
       }
@@ -1742,6 +1849,7 @@
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
         if (state.user.email && Array.isArray(state.user.embed_list)) {
+          if (state.user.active_embed_id) saveLastBotForUser(state.user.email, state.user.active_embed_id);
           saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
       }
@@ -2075,6 +2183,7 @@
         state.user = data.user;
         if (data.voucher) saveAccountToVault(state.user, data.voucher);
         if (state.user.email && Array.isArray(state.user.embed_list)) {
+          if (state.user.active_embed_id) saveLastBotForUser(state.user.email, state.user.active_embed_id);
           saveEmbedsToLocalVault(state.user.email, state.user.embed_list, state.user.active_embed_id);
         }
       }
@@ -2148,7 +2257,21 @@
           state.clientId = cid;
           localStorage.setItem('bbh_last_client_id', cid);
           const activePid = (state.user && state.user.page_id) || (state.config && state.config.page_id) || '';
-          if (activePid) localStorage.setItem('bbh_last_client_id_' + activePid, cid);
+          if (activePid) {
+            localStorage.setItem('bbh_last_client_id_' + activePid, cid);
+            try {
+              const existingRaw = localStorage.getItem('data_embed_chat_' + activePid);
+              const existingObj = existingRaw ? JSON.parse(existingRaw) : {};
+              const merged = {
+                ...(existingObj && typeof existingObj === 'object' ? existingObj : {}),
+                ...(typeof data.data_embed_chat === 'object' && data.data_embed_chat ? data.data_embed_chat : {}),
+                page_id: activePid,
+                client_id: cid,
+                'client-id': cid
+              };
+              localStorage.setItem('data_embed_chat_' + activePid, JSON.stringify(merged));
+            } catch (_) {}
+          }
           if (el.clientIdDisplay) el.clientIdDisplay.textContent = cid;
         }
       }
@@ -7486,11 +7609,16 @@
         const missingReports = (localHistVault.qaReports || []).filter(r =>
           r && r.id && !deletedSet.has(String(r.id)) && !state.qaReports.some(sr => sr.id === r.id)
         );
+        const preferredLastBot = getLastBotForUser(state.user.email) || localEmbedVault.active_embed_id || '';
         const needActiveEmbedRestore = Boolean(
-          localEmbedVault.active_embed_id &&
-          !deletedSet.has(String(localEmbedVault.active_embed_id)) &&
-          localEmbedVault.active_embed_id !== state.user.active_embed_id &&
-          (missingEmbeds.length > 0 || (localEmbedVault.updated_at && (!state.user.updated_at || new Date(localEmbedVault.updated_at) > new Date(state.user.updated_at))))
+          preferredLastBot &&
+          !deletedSet.has(String(preferredLastBot)) &&
+          preferredLastBot !== state.user.active_embed_id &&
+          (
+            getLastBotForUser(state.user.email) === preferredLastBot ||
+            missingEmbeds.length > 0 ||
+            (localEmbedVault.updated_at && (!state.user.updated_at || new Date(localEmbedVault.updated_at) > new Date(state.user.updated_at)))
+          )
         );
         const needQaPlanRestore = Boolean(Array.isArray(localHistVault.qaPlan) && localHistVault.qaPlan.length > 0);
         const needManualQRestore = Boolean(localHistVault.manualQuestions && localHistVault.manualQuestions.trim());
@@ -7509,7 +7637,7 @@
               promptRules: needFile2Restore ? localBotBucket.promptRules : null,
               qaDataset: needFile3Restore ? localBotBucket.qaDataset : null,
               embeds: localEmbedVault.embeds || [],
-              active_embed_id: needActiveEmbedRestore ? localEmbedVault.active_embed_id : state.user.active_embed_id,
+              active_embed_id: needActiveEmbedRestore ? preferredLastBot : state.user.active_embed_id,
               vault_updated_at: localEmbedVault.updated_at || null,
               evaluations: missingEvals,
               chat_sessions: missingSessions,
