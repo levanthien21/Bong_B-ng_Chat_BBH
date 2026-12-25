@@ -1566,64 +1566,20 @@
           Object.defineProperty(container, 'clientWidth', { get: () => Math.max(window.innerWidth || 1200, 1200), configurable: true });
           Object.defineProperty(container, 'clientHeight', { get: () => Math.max(window.innerHeight || 800, 800), configurable: true });
         }
-        window.BBH.init({ page_id: pageId });
-
-        // Restore saved conversation client_id for this page across F5 / tab reopen (never wipe ongoing chat!)
-        if (!forceRebuild) {
-          let savedPayload = null;
-          try {
-            const raw = localStorage.getItem('data_embed_chat_' + pageId);
-            if (raw) {
-              const p = JSON.parse(raw);
-              const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || '').trim();
-              if (cid && !cid.startsWith('usr_')) {
-                savedPayload = { ...p, page_id: pageId, client_id: cid, 'client-id': cid };
-              }
+        // Clean out any corrupted/fake client_id from data_embed_chat_<pageId> before SDK init,
+        // and let Botbanhang's native sdk.min.js restore the real saved conversation cleanly!
+        try {
+          const rawSaved = localStorage.getItem('data_embed_chat_' + pageId);
+          if (rawSaved) {
+            const p = JSON.parse(rawSaved);
+            const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || (typeof p === 'string' ? p : '')).trim();
+            if (cid && (cid.startsWith('usr_') || cid.startsWith('cid_'))) {
+              localStorage.removeItem('data_embed_chat_' + pageId);
             }
-            if (!savedPayload) {
-              const scopedCid = String(localStorage.getItem('bbh_last_client_id_' + pageId) || '').trim();
-              if (scopedCid && !scopedCid.startsWith('usr_')) {
-                savedPayload = { page_id: pageId, client_id: scopedCid, 'client-id': scopedCid };
-              }
-            }
-          } catch (_) {}
-
-          if (savedPayload) {
-            state.clientId = savedPayload.client_id;
-            if (el.clientIdDisplay) el.clientIdDisplay.textContent = savedPayload.client_id;
-            const pushSaved = () => {
-              const iframe = getBbhIframe();
-              if (!iframe || !iframe.contentWindow) return;
-              try {
-                iframe.contentWindow.postMessage({
-                  from: 'RETION_EMBED',
-                  type: 'CLIENT_ID',
-                  data_embed_chat: savedPayload
-                }, '*');
-                iframe.contentWindow.postMessage({ data_embed_chat: savedPayload }, '*');
-                if (savedPayload.name) {
-                  iframe.contentWindow.postMessage({
-                    from: 'parent-app',
-                    user_name: savedPayload.name,
-                    client_id: savedPayload.client_id
-                  }, '*');
-                }
-              } catch (_) {}
-            };
-            const attachRestore = () => {
-              const iframe = getBbhIframe();
-              if (!iframe) return;
-              iframe.addEventListener('load', () => {
-                pushSaved();
-                setTimeout(pushSaved, 350);
-                setTimeout(pushSaved, 1000);
-              }, { once: true });
-              pushSaved();
-            };
-            setTimeout(attachRestore, 150);
-            setTimeout(pushSaved, 900);
           }
-        }
+        } catch (_) {}
+
+        window.BBH.init({ page_id: pageId });
       } else {
         setTimeout(() => mountUserChatbox(pageId, forceRebuild), 400);
       }
@@ -2257,21 +2213,7 @@
           state.clientId = cid;
           localStorage.setItem('bbh_last_client_id', cid);
           const activePid = (state.user && state.user.page_id) || (state.config && state.config.page_id) || '';
-          if (activePid) {
-            localStorage.setItem('bbh_last_client_id_' + activePid, cid);
-            try {
-              const existingRaw = localStorage.getItem('data_embed_chat_' + activePid);
-              const existingObj = existingRaw ? JSON.parse(existingRaw) : {};
-              const merged = {
-                ...(existingObj && typeof existingObj === 'object' ? existingObj : {}),
-                ...(typeof data.data_embed_chat === 'object' && data.data_embed_chat ? data.data_embed_chat : {}),
-                page_id: activePid,
-                client_id: cid,
-                'client-id': cid
-              };
-              localStorage.setItem('data_embed_chat_' + activePid, JSON.stringify(merged));
-            } catch (_) {}
-          }
+          if (activePid) localStorage.setItem('bbh_last_client_id_' + activePid, cid);
           if (el.clientIdDisplay) el.clientIdDisplay.textContent = cid;
         }
       }
