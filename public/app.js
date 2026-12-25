@@ -1555,6 +1555,7 @@
 
     currentMountedPageId = pageId;
     state.config.page_id = pageId;
+    state.chatIsOpen = false;
 
     try {
       if (window.BBH) {
@@ -2249,7 +2250,9 @@
       if (typeof state.onIframeReadyCallback === 'function') {
         try { state.onIframeReadyCallback(); } catch (err) {}
       }
-      setTimeout(() => { toggleChatbox(true); }, 350);
+      if (!state.chatIsOpen) {
+        setTimeout(() => { if (!state.chatIsOpen) toggleChatbox(true); }, 350);
+      }
     }
   }
 
@@ -2267,6 +2270,8 @@
       return;
     }
 
+    // NEVER re-send action:'open' when chatbox is already open — Botbanhang iframe clears/re-inits visible messages!
+    if (forceOpen && state.chatIsOpen) return;
     const nextState = forceOpen ? true : !state.chatIsOpen;
     try {
       if (iframe.contentWindow) {
@@ -7759,7 +7764,7 @@
         applyAuthState();
         // IMPORTANT: Do NOT overwrite local embed vault here before loadWorkspace() reconciles!
         await loadWorkspace();
-        setTimeout(() => { if (getBbhIframe()) toggleChatbox(true); }, 450);
+        setTimeout(() => { if (getBbhIframe() && !state.chatIsOpen) toggleChatbox(true); }, 450);
       } else {
         loadMultiFlowChecklist();
         loadTestUsers();
