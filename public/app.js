@@ -1566,18 +1566,67 @@
           Object.defineProperty(container, 'clientWidth', { get: () => Math.max(window.innerWidth || 1200, 1200), configurable: true });
           Object.defineProperty(container, 'clientHeight', { get: () => Math.max(window.innerHeight || 800, 800), configurable: true });
         }
-        // Clean out any corrupted/fake client_id from data_embed_chat_<pageId> before SDK init,
-        // and let Botbanhang's native sdk.min.js restore the real saved conversation cleanly!
-        try {
-          const rawSaved = localStorage.getItem('data_embed_chat_' + pageId);
-          if (rawSaved) {
-            const p = JSON.parse(rawSaved);
-            const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || (typeof p === 'string' ? p : '')).trim();
-            if (cid && (cid.startsWith('usr_') || cid.startsWith('cid_'))) {
-              localStorage.removeItem('data_embed_chat_' + pageId);
+        // Ensure data_embed_chat_<pageId> is clean and seeded with the most recent valid Botbanhang client_id
+        // BEFORE window.BBH.init() so native sdk.min.js restores the latest chat history smoothly with zero lag!
+        if (!forceRebuild) {
+          try {
+            const isRealBbhCid = (c) => {
+              const s = String(c || '').trim();
+              return Boolean(s && s.length >= 12 && !s.startsWith('usr_') && !s.startsWith('cid_') && s !== 'Chưa khởi tạo');
+            };
+            let hasValidSdkEntry = false;
+            const rawSaved = localStorage.getItem('data_embed_chat_' + pageId);
+            if (rawSaved) {
+              try {
+                const p = JSON.parse(rawSaved);
+                const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || (typeof p === 'string' ? p : '')).trim();
+                if (isRealBbhCid(cid)) {
+                  hasValidSdkEntry = true;
+                  state.clientId = cid;
+                  if (el.clientIdDisplay) el.clientIdDisplay.textContent = cid;
+                } else {
+                  localStorage.removeItem('data_embed_chat_' + pageId);
+                }
+              } catch (_) {
+                localStorage.removeItem('data_embed_chat_' + pageId);
+              }
             }
-          }
-        } catch (_) {}
+            if (!hasValidSdkEntry) {
+              let bestCid = '';
+              const scopedCid = localStorage.getItem('bbh_last_client_id_' + pageId);
+              if (isRealBbhCid(scopedCid)) bestCid = String(scopedCid).trim();
+
+              if (!bestCid) {
+                try {
+                  const map = JSON.parse(localStorage.getItem('bbh_test_user_clients') || '{}') || {};
+                  const activeTu = state.activeTestUser;
+                  if (activeTu) {
+                    const activeKey = `${pageId}|${activeTu.id || activeTu.name}`;
+                    if (isRealBbhCid(map[activeKey])) bestCid = String(map[activeKey]).trim();
+                  }
+                  if (!bestCid) {
+                    const prefix = pageId + '|';
+                    const entries = Object.entries(map).filter(([k, v]) => k.startsWith(prefix) && isRealBbhCid(v));
+                    if (entries.length > 0) bestCid = String(entries[entries.length - 1][1]).trim();
+                  }
+                } catch (_) {}
+              }
+
+              if (!bestCid && Array.isArray(state.chatSessions)) {
+                const recentSess = state.chatSessions.find(s =>
+                  s && (!s.page_id || String(s.page_id) === String(pageId)) && isRealBbhCid(s.client_id)
+                );
+                if (recentSess) bestCid = String(recentSess.client_id).trim();
+              }
+
+              if (bestCid) {
+                localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify({ page_id: pageId, client_id: bestCid }));
+                state.clientId = bestCid;
+                if (el.clientIdDisplay) el.clientIdDisplay.textContent = bestCid;
+              }
+            }
+          } catch (_) {}
+        }
 
         window.BBH.init({ page_id: pageId });
       } else {
@@ -7738,9 +7787,11 @@
 
       if (boot.currentUser) {
         state.user = boot.currentUser;
+        // Unlock UI & mount the user's last-used chatbot IMMEDIATELY in parallel with workspace sync (eliminates 3-5s blank wait!)
+        applyAuthState();
         // IMPORTANT: Do NOT overwrite local embed vault here before loadWorkspace() reconciles!
         await loadWorkspace();
-        setTimeout(() => { if (getBbhIframe()) toggleChatbox(true); }, 750);
+        setTimeout(() => { if (getBbhIframe()) toggleChatbox(true); }, 450);
       } else {
         loadMultiFlowChecklist();
         loadTestUsers();

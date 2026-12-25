@@ -745,7 +745,17 @@
         syncGenderButtons();
         hideOnboardingCard();
         activeClientPayload = readSavedClientPayload();
-        // Let Botbanhang's native sdk.min.js restore data_embed_chat_<pageId> cleanly without spamming postMessages
+        // Ensure native sdk.min.js finds data_embed_chat_<pageId> before init so latest chat history loads cleanly
+        if (activeClientPayload && activeClientPayload.client_id) {
+          try {
+            if (!localStorage.getItem('data_embed_chat_' + pageId)) {
+              localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify({
+                page_id: pageId,
+                client_id: activeClientPayload.client_id
+              }));
+            }
+          } catch (_) {}
+        }
         mountClientChat();
       }
 
