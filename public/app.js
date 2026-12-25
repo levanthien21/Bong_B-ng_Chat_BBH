@@ -1566,67 +1566,35 @@
           Object.defineProperty(container, 'clientWidth', { get: () => Math.max(window.innerWidth || 1200, 1200), configurable: true });
           Object.defineProperty(container, 'clientHeight', { get: () => Math.max(window.innerHeight || 800, 800), configurable: true });
         }
-        // Ensure data_embed_chat_<pageId> is clean and seeded with the most recent valid Botbanhang client_id
-        // BEFORE window.BBH.init() so native sdk.min.js restores the latest chat history smoothly with zero lag!
-        if (!forceRebuild) {
-          try {
-            const isRealBbhCid = (c) => {
-              const s = String(c || '').trim();
-              return Boolean(s && s.length >= 12 && !s.startsWith('usr_') && !s.startsWith('cid_') && s !== 'Chưa khởi tạo');
-            };
-            let hasValidSdkEntry = false;
-            const rawSaved = localStorage.getItem('data_embed_chat_' + pageId);
-            if (rawSaved) {
-              try {
-                const p = JSON.parse(rawSaved);
-                const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || (typeof p === 'string' ? p : '')).trim();
-                if (isRealBbhCid(cid)) {
-                  hasValidSdkEntry = true;
-                  state.clientId = cid;
-                  if (el.clientIdDisplay) el.clientIdDisplay.textContent = cid;
-                } else {
-                  localStorage.removeItem('data_embed_chat_' + pageId);
-                }
-              } catch (_) {
-                localStorage.removeItem('data_embed_chat_' + pageId);
-              }
-            }
-            if (!hasValidSdkEntry) {
-              let bestCid = '';
-              const scopedCid = localStorage.getItem('bbh_last_client_id_' + pageId);
-              if (isRealBbhCid(scopedCid)) bestCid = String(scopedCid).trim();
-
-              if (!bestCid) {
+        // One-time cleanup of stale synthetic data_embed_chat_<pageId> written by v21.8-v22.0
+        // (which caused sdk.min.js's 2s timer to swap out the iframe's real conversation for an empty one!)
+        try {
+          if (!localStorage.getItem('bbh_clean_synthetic_embed_v1')) {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+              const k = localStorage.key(i);
+              if (k && k.startsWith('data_embed_chat_')) {
                 try {
-                  const map = JSON.parse(localStorage.getItem('bbh_test_user_clients') || '{}') || {};
-                  const activeTu = state.activeTestUser;
-                  if (activeTu) {
-                    const activeKey = `${pageId}|${activeTu.id || activeTu.name}`;
-                    if (isRealBbhCid(map[activeKey])) bestCid = String(map[activeKey]).trim();
-                  }
-                  if (!bestCid) {
-                    const prefix = pageId + '|';
-                    const entries = Object.entries(map).filter(([k, v]) => k.startsWith(prefix) && isRealBbhCid(v));
-                    if (entries.length > 0) bestCid = String(entries[entries.length - 1][1]).trim();
+                  const p = JSON.parse(localStorage.getItem(k) || 'null');
+                  if (p && typeof p === 'object') {
+                    const keys = Object.keys(p);
+                    if (keys.length <= 3 && keys.every(x => x === 'page_id' || x === 'client_id' || x === 'client-id')) {
+                      localStorage.removeItem(k);
+                    }
                   }
                 } catch (_) {}
               }
-
-              if (!bestCid && Array.isArray(state.chatSessions)) {
-                const recentSess = state.chatSessions.find(s =>
-                  s && (!s.page_id || String(s.page_id) === String(pageId)) && isRealBbhCid(s.client_id)
-                );
-                if (recentSess) bestCid = String(recentSess.client_id).trim();
-              }
-
-              if (bestCid) {
-                localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify({ page_id: pageId, client_id: bestCid }));
-                state.clientId = bestCid;
-                if (el.clientIdDisplay) el.clientIdDisplay.textContent = bestCid;
-              }
             }
-          } catch (_) {}
-        }
+            localStorage.setItem('bbh_clean_synthetic_embed_v1', '1');
+          }
+          const rawSaved = localStorage.getItem('data_embed_chat_' + pageId);
+          if (rawSaved) {
+            const p = JSON.parse(rawSaved);
+            const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || (typeof p === 'string' ? p : '')).trim();
+            if (cid && (cid.startsWith('usr_') || cid.startsWith('cid_'))) {
+              localStorage.removeItem('data_embed_chat_' + pageId);
+            }
+          }
+        } catch (_) {}
 
         window.BBH.init({ page_id: pageId });
       } else {
