@@ -408,11 +408,6 @@
       </div>
       <div class="client-actions">
         <span class="client-status"><span class="status-dot" aria-hidden="true"></span><span>Sẵn sàng trò chuyện</span></span>
-        <div class="client-gender-seg" id="client-gender-seg" role="radiogroup" aria-label="Vai khách test" title="Đổi vai khách Ẩn danh / Nam / Nữ để test AI xưng hô đúng Anh / Chị">
-          <button type="button" class="client-gender-btn active" data-gender="anonymous" aria-checked="true">Ẩn danh</button>
-          <button type="button" class="client-gender-btn" data-gender="male" aria-checked="false">Nam</button>
-          <button type="button" class="client-gender-btn" data-gender="female" aria-checked="false">Nữ</button>
-        </div>
         <button type="button" class="client-ghost-btn" id="btn-client-tips" aria-controls="client-aside" aria-expanded="false">Gợi ý</button>
         <button type="button" class="client-reset-btn" id="btn-client-reset" title="Gửi /reset để bắt đầu lại cuộc hội thoại">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -423,27 +418,6 @@
 
     <div class="client-body">
     <main class="client-stage">
-      <div class="onboard-card" id="client-onboard-card" aria-label="Thông tin bắt đầu trò chuyện">
-        <h2 class="onboard-title">Bắt đầu trò chuyện</h2>
-        <p class="onboard-desc">Chọn cách xưng hô (và nhập tên nếu muốn) để trợ lý AI tư vấn tự nhiên hơn.</p>
-        <div>
-          <label class="onboard-label" for="onboard-name-input">Tên của bạn (không bắt buộc)</label>
-          <input type="text" class="onboard-input" id="onboard-name-input" maxlength="60" placeholder="VD: Hùng, Thảo, Minh..." autocomplete="name">
-        </div>
-        <div>
-          <span class="onboard-label">Cách xưng hô</span>
-          <div class="onboard-gender-grid" id="onboard-gender-grid" role="radiogroup" aria-label="Chọn giới tính">
-            <button type="button" class="onboard-g-btn" data-og="male" aria-checked="false">Nam (Anh)</button>
-            <button type="button" class="onboard-g-btn" data-og="female" aria-checked="false">Nữ (Chị)</button>
-            <button type="button" class="onboard-g-btn active" data-og="anonymous" aria-checked="true">Ẩn danh</button>
-          </div>
-        </div>
-        <div class="onboard-actions">
-          <button type="button" class="onboard-start-btn" id="btn-onboard-start">Vào khung chat ngay</button>
-          <button type="button" class="onboard-skip-btn" id="btn-onboard-skip">Bỏ qua, trò chuyện ẩn danh</button>
-        </div>
-      </div>
-
       <div id="BBH-EMBED-CONTAINER">
         <div class="loading-overlay" id="client-loading">
           <div class="spinner"></div>
@@ -632,302 +606,25 @@
         });
       }
 
-      const genderSeg = document.getElementById('client-gender-seg');
-      const statusTextEl = document.querySelector('.client-status span:last-child');
-      const onboardCard = document.getElementById('client-onboard-card');
-      const onboardNameInput = document.getElementById('onboard-name-input');
-      const onboardGenderGrid = document.getElementById('onboard-gender-grid');
-      const btnOnboardStart = document.getElementById('btn-onboard-start');
-      const btnOnboardSkip = document.getElementById('btn-onboard-skip');
-
-      const profileKey = 'bbh_client_profile_' + pageId;
-      let savedProfile = null;
-      try {
-        const rawP = localStorage.getItem(profileKey);
-        if (rawP) savedProfile = JSON.parse(rawP);
-      } catch (_) {}
-
-      let activeGender = (savedProfile && ['anonymous', 'male', 'female'].includes(savedProfile.gender)) ? savedProfile.gender : 'anonymous';
-      let activeCustomName = (savedProfile && typeof savedProfile.name === 'string') ? savedProfile.name.trim() : '';
-      let activeClientPayload = null;
-
-      function buildDisplayName(rawName) {
-        return String(rawName || '').trim();
-      }
-
-      function syncGenderButtons() {
-        if (genderSeg) {
-          genderSeg.querySelectorAll('[data-gender]').forEach((b) => {
-            const on = b.getAttribute('data-gender') === activeGender;
-            b.classList.toggle('active', on);
-            b.setAttribute('aria-checked', on ? 'true' : 'false');
-          });
-        }
-        if (onboardGenderGrid) {
-          onboardGenderGrid.querySelectorAll('[data-og]').forEach((b) => {
-            const on = b.getAttribute('data-og') === activeGender;
-            b.classList.toggle('active', on);
-            b.setAttribute('aria-checked', on ? 'true' : 'false');
-          });
-        }
-        if (statusTextEl) {
-          const disp = buildDisplayName(activeCustomName);
-          const gLabel = activeGender === 'male' ? 'Nam' : (activeGender === 'female' ? 'Nữ' : '');
-          if (disp && gLabel) {
-            statusTextEl.textContent = `Khách: ${disp} · ${gLabel}`;
-          } else if (disp) {
-            statusTextEl.textContent = `Khách: ${disp}`;
-          } else if (gLabel) {
-            statusTextEl.textContent = `Giới tính: ${gLabel}`;
-          } else {
-            statusTextEl.textContent = 'Sẵn sàng trò chuyện';
-          }
-        }
-        if (typeof window.__renderClientSuggestions === 'function') {
-          window.__renderClientSuggestions(activeGender);
-        }
-      }
-
-      function pushActiveClientToIframe() {
-        if (!activeClientPayload || !activeClientPayload.client_id) return;
-        const iframe = getIframe();
-        if (!iframe || !iframe.contentWindow) return;
-        try {
-          iframe.contentWindow.postMessage({
-            from: 'RETION_EMBED',
-            type: 'CLIENT_ID',
-            data_embed_chat: activeClientPayload
-          }, '*');
-          iframe.contentWindow.postMessage({
-            data_embed_chat: activeClientPayload
-          }, '*');
-          if (activeClientPayload.name) {
-            iframe.contentWindow.postMessage({
-              from: 'parent-app',
-              user_name: activeClientPayload.name,
-              client_id: activeClientPayload.client_id
-            }, '*');
-          }
-        } catch (_) {}
-      }
-
-      function readSavedClientPayload() {
-        try {
-          const raw = localStorage.getItem('data_embed_chat_' + pageId);
-          if (raw) {
-            const p = JSON.parse(raw);
-            const cid = String((p && (p.client_id || p['client-id'] || p.clientId)) || '').trim();
-            if (cid) {
-              return {
-                page_id: pageId,
-                client_id: cid,
-                'client-id': cid,
-                name: String((p && p.name) || activeCustomName || '').trim(),
-                gender: String((p && p.gender) || (['male', 'female'].includes(activeGender) ? activeGender : '')).trim()
-              };
-            }
-          }
-          const cidOnly = String(localStorage.getItem('client_id_' + pageId) || '').trim();
-          if (cidOnly) {
-            return {
-              page_id: pageId,
-              client_id: cidOnly,
-              'client-id': cidOnly,
-              name: buildDisplayName(activeCustomName),
-              gender: ['male', 'female'].includes(activeGender) ? activeGender : ''
-            };
-          }
-        } catch (_) {}
-        return null;
-      }
-
-      function restoreExistingSession() {
-        syncGenderButtons();
-        hideOnboardingCard();
-        activeClientPayload = readSavedClientPayload();
-        // Let Botbanhang's native sdk.min.js & iframe preserve the real ongoing conversation without overwriting data_embed_chat_<pageId>
-        mountClientChat();
-      }
-
-      function showOnboardingCard() {
-        if (onboardNameInput) onboardNameInput.value = activeCustomName;
-        syncGenderButtons();
-        if (container) container.style.setProperty('display', 'none', 'important');
-        if (onboardCard) onboardCard.classList.add('visible');
-      }
-
-      function hideOnboardingCard() {
-        if (onboardCard) onboardCard.classList.remove('visible');
-        if (container) container.style.removeProperty('display');
-      }
-
-      async function applyClientProfile(nextGender, nextName, shouldRemount = true) {
-        activeGender = ['anonymous', 'male', 'female'].includes(nextGender) ? nextGender : 'anonymous';
-        activeCustomName = String(nextName !== undefined ? nextName : activeCustomName).trim();
-        try {
-          localStorage.setItem(profileKey, JSON.stringify({ gender: activeGender, name: activeCustomName, started: true }));
-        } catch (_) {}
-        syncGenderButtons();
-        hideOnboardingCard();
-        if (!shouldRemount) return;
-
-        // 1. Wipe old cross-origin iframe session & local keys
-        try {
-          const oldIframe = getIframe();
-          if (oldIframe && oldIframe.contentWindow) {
-            oldIframe.contentWindow.postMessage({
-              from: 'parent-app-preview',
-              reset_conversation: true,
-              reset_page_id: pageId
-            }, '*');
-          }
-          for (let i = localStorage.length - 1; i >= 0; i--) {
-            const k = localStorage.key(i);
-            if (k && (k.startsWith('data_embed_chat') || k.startsWith('client_id_'))) {
-              localStorage.removeItem(k);
-            }
-          }
-        } catch (_) {}
-
-        hasInitialOpened = false;
-        activeClientPayload = null;
-
-        // 2. Initialize Botbanhang visitor with customer's exact name (never prefix Anh/Chị onto name) + separate gender param
-        const displayName = buildDisplayName(activeCustomName);
-        const genderParam = ['male', 'female'].includes(activeGender) ? activeGender : '';
-        if (displayName || genderParam) {
-          try {
-            const q = new URLSearchParams({ page_id: pageId });
-            if (displayName) q.set('name', displayName);
-            if (genderParam) q.set('gender', genderParam);
-            const initRes = await fetch(`/api/bbh/init-client?${q.toString()}`);
-            const initData = await initRes.json().catch(() => ({}));
-            const cid = (initData && initData.ok && initData.client_id) ? String(initData.client_id) : '';
-            if (cid) {
-              activeClientPayload = {
-                page_id: pageId,
-                client_id: cid,
-                'client-id': cid,
-                name: displayName,
-                gender: genderParam
-              };
-              localStorage.setItem('data_embed_chat_' + pageId, JSON.stringify(activeClientPayload));
-              localStorage.setItem('client_id_' + pageId, cid);
-            }
-          } catch (_) {}
-        }
-
-        await new Promise((r) => setTimeout(r, 180));
-        mountClientChat();
-
-        if (activeClientPayload) {
-          const syncLoop = () => {
-            const f = getIframe();
-            if (!f) return;
-            f.addEventListener('load', () => {
-              pushActiveClientToIframe();
-              setTimeout(pushActiveClientToIframe, 300);
-              setTimeout(pushActiveClientToIframe, 900);
-            }, { once: true });
-            pushActiveClientToIframe();
-          };
-          setTimeout(syncLoop, 120);
-          setTimeout(pushActiveClientToIframe, 800);
-          setTimeout(pushActiveClientToIframe, 1600);
-        }
-      }
-
-      if (onboardGenderGrid) {
-        onboardGenderGrid.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-og]');
-          if (!btn) return;
-          activeGender = btn.getAttribute('data-og') || 'anonymous';
-          syncGenderButtons();
-        });
-      }
-      if (btnOnboardStart) {
-        btnOnboardStart.addEventListener('click', () => {
-          const typedName = onboardNameInput ? onboardNameInput.value.trim() : '';
-          applyClientProfile(activeGender, typedName, true);
-        });
-      }
-      if (onboardNameInput) {
-        onboardNameInput.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            applyClientProfile(activeGender, onboardNameInput.value.trim(), true);
-          }
-        });
-      }
-      if (btnOnboardSkip) {
-        btnOnboardSkip.addEventListener('click', () => {
-          applyClientProfile('anonymous', '', true);
-        });
-      }
-
-      if (genderSeg) {
-        syncGenderButtons();
-        genderSeg.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-gender]');
-          if (!btn) return;
-          const next = btn.getAttribute('data-gender');
-          if (!next) return;
-          applyClientProfile(next, activeCustomName, true);
-        });
-      }
-
-      if (!savedProfile || !savedProfile.started) {
-        showOnboardingCard();
-      } else if (readSavedClientPayload()) {
-        // Reload / reopen: ALWAYS preserve existing client_id & full message history!
-        restoreExistingSession();
-      } else if (buildDisplayName(activeCustomName) || ['male', 'female'].includes(activeGender)) {
-        applyClientProfile(activeGender, activeCustomName, true);
-      } else {
-        hideOnboardingCard();
-        mountClientChat();
-      }
+      // Mount chatbox directly without any onboarding form or gender selector
+      mountClientChat();
     })();
   </script>
   <script>
     (function () {
       var info = (window.__BOT_INFO && typeof window.__BOT_INFO === 'object') ? window.__BOT_INFO : {};
+      var defaults = [
+        'Shop đang có những sản phẩm nào bán chạy?',
+        'Giá sản phẩm này bao nhiêu, có khuyến mãi không?',
+        'Phí ship về Hà Nội bao nhiêu, mấy ngày nhận được hàng?',
+        'Nếu hàng lỗi thì đổi trả thế nào?',
+        'Cho mình xin địa chỉ cửa hàng và giờ mở cửa nhé.'
+      ];
+      var list = Array.isArray(info.suggestions) && info.suggestions.length ? info.suggestions.slice(0, 8) : defaults;
       var host = document.getElementById('client-prompt-list');
       function iframe() { return document.getElementById('BBH-EMBED-IFRAME') || document.querySelector('#BBH-EMBED-CONTAINER iframe'); }
-      function getSuggestionsForGender(g) {
-        if (Array.isArray(info.suggestions) && info.suggestions.length) {
-          return info.suggestions.slice(0, 8);
-        }
-        if (g === 'male') {
-          return [
-            'Tư vấn giúp anh sản phẩm bán chạy nhất bên shop nhé?',
-            'Giá sản phẩm này bao nhiêu, có khuyến mãi không em?',
-            'Phí ship về Hà Nội bao nhiêu, mấy ngày anh nhận được hàng?',
-            'Nếu hàng lỗi thì bên em đổi trả thế nào?',
-            'Cho anh xin địa chỉ cửa hàng và giờ mở cửa nhé.'
-          ];
-        }
-        if (g === 'female') {
-          return [
-            'Tư vấn giúp chị sản phẩm bán chạy nhất bên shop nhé?',
-            'Giá sản phẩm này bao nhiêu, có khuyến mãi không em?',
-            'Phí ship về Hà Nội bao nhiêu, mấy ngày chị nhận được hàng?',
-            'Nếu hàng lỗi thì bên em đổi trả thế nào?',
-            'Cho chị xin địa chỉ cửa hàng và giờ mở cửa nhé.'
-          ];
-        }
-        return [
-          'Shop đang có những sản phẩm nào bán chạy?',
-          'Giá sản phẩm này bao nhiêu, có khuyến mãi không?',
-          'Phí ship về Hà Nội bao nhiêu, mấy ngày nhận được hàng?',
-          'Nếu hàng lỗi thì đổi trả thế nào?',
-          'Cho mình xin địa chỉ cửa hàng và giờ mở cửa nhé.'
-        ];
-      }
-      window.__renderClientSuggestions = function (g) {
-        if (!host) return;
-        host.innerHTML = '';
-        getSuggestionsForGender(g).forEach(function (q) {
+      if (host) {
+        list.forEach(function (q) {
           var b = document.createElement('button');
           b.type = 'button';
           b.className = 'prompt-btn';
@@ -943,13 +640,7 @@
           });
           host.appendChild(b);
         });
-      };
-      var initialGender = 'anonymous';
-      try {
-        var activeBtn = document.querySelector('#client-gender-seg .active');
-        if (activeBtn) initialGender = activeBtn.getAttribute('data-gender') || 'anonymous';
-      } catch (_) {}
-      window.__renderClientSuggestions(initialGender);
+      }
       var tips = document.getElementById('btn-client-tips');
       if (tips) tips.addEventListener('click', function () {
         var open = document.body.classList.toggle('aside-open');
