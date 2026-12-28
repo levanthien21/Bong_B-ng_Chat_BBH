@@ -348,21 +348,141 @@ function httpsRequest(urlStr, options = {}, bodyData = null) {
   });
 }
 
+async function upstashGetKey(cfg, key) {
+  const res = await httpsRequest(`${cfg.url}/get/${encodeURIComponent(key)}`, {
+    method: 'GET',
+    headers: { 'Authorization': `Bearer ${cfg.token}` }
+  });
+  if (res.statusCode === 200 && res.data && res.data.result !== undefined && res.data.result !== null) {
+    return res.data.result;
+  }
+  return null;
+}
+
+async function upstashSetKey(cfg, key, valueStr) {
+  const str = typeof valueStr === 'string' ? valueStr : JSON.stringify(valueStr);
+  const res = await httpsRequest(`${cfg.url}/set/${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${cfg.token}`,
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Length': Buffer.byteLength(str, 'utf8')
+    }
+  }, str);
+  return { ok: res.statusCode === 200, statusCode: res.statusCode, raw: res.raw || '' };
+}
+
+function decodeCloudPayload(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    if (raw.startsWith('GZ1:')) {
+      const jsonStr = zlib.gunzipSync(Buffer.from(raw.slice(4), 'base64')).toString('utf8');
+      return JSON.parse(jsonStr);
+    }
+    return JSON.parse(raw);
+  }
+  return raw;
+}
+
+function buildCompactUsersCloudSnapshot(encryptedDb) {
+  const compactUsers = (Array.isArray(encryptedDb.users) ? encryptedDb.users : []).map(u => {
+    if (!u || typeof u !== 'object') return u;
+    const {
+      bot_training_files,
+      productKnowledge,
+      promptRules,
+      qaDataset,
+      qa_plan,
+      manual_questions,
+      workspace,
+      ...slim
+    } = u;
+    return slim;
+  });
+  return {
+    users: compactUsers,
+    deleted_ids: Array.isArray(encryptedDb.deleted_ids) ? encryptedDb.deleted_ids : [],
+    config: encryptedDb.config || {},
+    updated_at: new Date().toISOString()
+  };
+}
+
 async function fetchFromCloudDB() {
   const cfg = getCloudConfig();
   if (!cfg.isEnabled) return null;
 
   try {
     if (cfg.provider === 'upstash' || cfg.url.includes('upstash.io')) {
-      const getUrl = `${cfg.url}/get/${CLOUD_STORAGE_KEY}`;
-      const res = await httpsRequest(getUrl, {
-        method: 'GET',
-        headers: { 'Authorization': `Bearer ${cfg.token}` }
-      });
-      if (res.statusCode === 200 && res.data && res.data.result) {
-        const raw = res.data.result;
-        return decryptDbInPlace(typeof raw === 'string' ? JSON.parse(raw) : raw);
+      const [mainRaw, usersRaw] = await Promise.all([
+        upstashGetKey(cfg, CLOUD_STORAGE_KEY).catch(() => null),
+        upstashGetKey(cfg, `${CLOUD_STORAGE_KEY}:users_v1`).catch(() => null)
+      ]);
+
+      let mainData = null;
+      if (mainRaw) {
+        try {
+          const decoded = decodeCloudPayload(mainRaw);
+          if (decoded && decoded.__chunked_gz && decoded.count > 0) {
+            const chunkKeys = Array.from({ length: decoded.count }, (_, i) => `${CLOUD_STORAGE_KEY}:c${i}`);
+            const chunkVals = await Promise.all(chunkKeys.map(k => upstashGetKey(cfg, k).catch(() => null)));
+            if (chunkVals.every(v => typeof v === 'string' && v.length > 0)) {
+              const joined = chunkVals.join('');
+              const jsonStr = zlib.gunzipSync(Buffer.from(joined, 'base64')).toString('utf8');
+              mainData = decryptDbInPlace(JSON.parse(jsonStr));
+            }
+          } else if (decoded && typeof decoded === 'object') {
+            mainData = decryptDbInPlace(decoded);
+          }
+        } catch (decErr) {
+          console.warn('[CLOUD_DB] Decode main payload notice:', decErr.message);
+        }
       }
+
+      let usersData = null;
+      if (usersRaw) {
+        try {
+          const decodedUsers = decodeCloudPayload(usersRaw);
+          if (decodedUsers && typeof decodedUsers === 'object') {
+            usersData = decryptDbInPlace(decodedUsers);
+          }
+        } catch (uErr) {
+          console.warn('[CLOUD_DB] Decode users_v1 notice:', uErr.message);
+        }
+      }
+
+      if (mainData && usersData && Array.isArray(usersData.users)) {
+        const delSet = new Set([
+          ...(Array.isArray(mainData.deleted_ids) ? mainData.deleted_ids : []),
+          ...(Array.isArray(usersData.deleted_ids) ? usersData.deleted_ids : [])
+        ]);
+        mainData.deleted_ids = [...delSet];
+        mainData.users = Array.isArray(mainData.users) ? mainData.users : [];
+        for (const cu of usersData.users) {
+          if (!cu || !cu.email) continue;
+          const idx = mainData.users.findIndex(u =>
+            (u.email && u.email.toLowerCase() === cu.email.toLowerCase()) || (u.id && cu.id && u.id === cu.id)
+          );
+          if (idx === -1) {
+            mainData.users.push(cu);
+          } else {
+            const existing = mainData.users[idx];
+            const cuTs = cu.updated_at ? new Date(cu.updated_at).getTime() : 0;
+            const exTs = existing.updated_at ? new Date(existing.updated_at).getTime() : 0;
+            existing.embed_list = mergeEmbedLists(existing.embed_list || [], cu.embed_list || [], delSet);
+            if ((cuTs >= exTs || !existing.active_embed_id) && cu.active_embed_id && existing.embed_list.some(b => b.id === cu.active_embed_id)) {
+              existing.active_embed_id = cu.active_embed_id;
+            }
+            if (cuTs > exTs) {
+              if (cu.page_id) existing.page_id = cu.page_id;
+              if (cu.embed_code) existing.embed_code = cu.embed_code;
+              if (cu.ai_model) existing.ai_model = cu.ai_model;
+              if (cu.updated_at) existing.updated_at = cu.updated_at;
+            }
+          }
+        }
+        return mainData;
+      }
+      return mainData || usersData || null;
     } else {
       // Generic REST
       const res = await httpsRequest(cfg.url, {
@@ -380,6 +500,7 @@ async function fetchFromCloudDB() {
 }
 
 let cloudSyncChain = Promise.resolve(false);
+let lastCloudSyncError = '';
 
 function syncToCloudDB(dbData) {
   const cfg = getCloudConfig();
@@ -387,24 +508,58 @@ function syncToCloudDB(dbData) {
 
   cloudSyncChain = cloudSyncChain.catch(() => false).then(async () => {
     try {
-      const payload = JSON.stringify(encryptDbForStorage(dbData));
+      const encrypted = encryptDbForStorage(dbData);
       if (cfg.provider === 'upstash' || cfg.url.includes('upstash.io')) {
-        const setUrl = `${cfg.url}/set/${CLOUD_STORAGE_KEY}`;
-        const res = await httpsRequest(setUrl, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${cfg.token}`,
-            'Content-Type': 'application/json'
-          }
-        }, payload);
+        // 1. ALWAYS write compact users + embed_list key (~20KB) first so accounts & chatbots NEVER fail 1MB Upstash limit!
+        const compactPayload = 'GZ1:' + zlib.gzipSync(JSON.stringify(buildCompactUsersCloudSnapshot(encrypted))).toString('base64');
+        const usersRes = await upstashSetKey(cfg, `${CLOUD_STORAGE_KEY}:users_v1`, compactPayload);
 
-        if (res.statusCode === 200) {
+        // 2. Write full DB gzip-compressed (or chunked if > 850KB after gzip) so training files & QA reports also sync reliably!
+        const fullGzB64 = zlib.gzipSync(JSON.stringify(encrypted)).toString('base64');
+        const singleGz = 'GZ1:' + fullGzB64;
+        let fullOk = false;
+        if (Buffer.byteLength(singleGz, 'utf8') <= 850000) {
+          const fullRes = await upstashSetKey(cfg, CLOUD_STORAGE_KEY, singleGz);
+          fullOk = fullRes.ok;
+          if (!fullOk) {
+            lastCloudSyncError = `Upstash HTTP ${fullRes.statusCode}: ${String(fullRes.raw || '').slice(0, 180)}`;
+            console.warn('[CLOUD_DB] Full sync non-200:', lastCloudSyncError);
+          }
+        } else {
+          const CHUNK_SIZE = 700000;
+          const chunks = [];
+          for (let i = 0; i < fullGzB64.length; i += CHUNK_SIZE) {
+            chunks.push(fullGzB64.slice(i, i + CHUNK_SIZE));
+          }
+          const chunkResults = await Promise.all(
+            chunks.map((chunk, idx) => upstashSetKey(cfg, `${CLOUD_STORAGE_KEY}:c${idx}`, chunk))
+          );
+          if (chunkResults.every(r => r.ok)) {
+            const manifest = JSON.stringify({
+              __chunked_gz: true,
+              count: chunks.length,
+              updated_at: new Date().toISOString()
+            });
+            const mRes = await upstashSetKey(cfg, CLOUD_STORAGE_KEY, manifest);
+            fullOk = mRes.ok;
+          } else {
+            const failed = chunkResults.find(r => !r.ok);
+            lastCloudSyncError = `Upstash chunk HTTP ${failed?.statusCode}: ${String(failed?.raw || '').slice(0, 180)}`;
+            console.warn('[CLOUD_DB] Chunk sync failed:', lastCloudSyncError);
+          }
+        }
+
+        if (usersRes.ok || fullOk) {
+          if (usersRes.ok && fullOk) lastCloudSyncError = '';
           if (typeof db !== 'undefined' && db?.config) {
             db.config.cloud_db_last_synced = new Date().toISOString();
           }
           return true;
         }
+        lastCloudSyncError = `Upstash users_v1 HTTP ${usersRes.statusCode}: ${String(usersRes.raw || '').slice(0, 180)}`;
+        console.warn('[CLOUD_DB] Sync failed:', lastCloudSyncError);
       } else {
+        const payload = JSON.stringify(encrypted);
         const res = await httpsRequest(cfg.url, {
           method: 'POST',
           headers: {
@@ -414,6 +569,7 @@ function syncToCloudDB(dbData) {
           }
         }, payload);
         if (res.statusCode >= 200 && res.statusCode < 300) {
+          lastCloudSyncError = '';
           if (typeof db !== 'undefined' && db?.config) {
             db.config.cloud_db_last_synced = new Date().toISOString();
           }
@@ -421,6 +577,7 @@ function syncToCloudDB(dbData) {
         }
       }
     } catch (err) {
+      lastCloudSyncError = err.message;
       console.warn('[CLOUD_DB] Sync error:', err.message);
     }
     return false;
