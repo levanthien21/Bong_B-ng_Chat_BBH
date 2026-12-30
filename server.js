@@ -8868,6 +8868,187 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       }
     }
 
+    // Live Context-Reading AI Agent Turn (reads live chat context + 3 files, asks & responds sharply on-point)
+    if (pathname === '/api/qa-tester/agent-turn' && req.method === 'POST') {
+      const body = await parseBody(req);
+      const userFiles = getUserTrainingFiles(auth.user);
+      const aiConfig = getEffectiveAIConfig(auth.user, body.model, body.apiKey);
+      const pageId = String(body.pageId || auth.user.page_id || '').trim();
+      const clientId = String(body.clientId || '').trim();
+      const goal = String(body.goal || '').trim();
+      const persona = String(body.persona || 'Khách mua thật kỹ tính, hỏi thẳng trọng tâm').trim();
+      const turnIndex = Math.max(1, parseInt(body.turnIndex, 10) || 1);
+      const maxTurns = Math.min(15, Math.max(2, parseInt(body.maxTurns, 10) || 8));
+      const burstCount = Math.min(3, Math.max(1, parseInt(body.burstCount, 10) || 1));
+
+      let liveTranscript = Array.isArray(body.liveTranscript) ? body.liveTranscript : [];
+      let latestBotReplies = Array.isArray(body.latestBotReplies) ? body.latestBotReplies : [];
+
+      if (body.scanLive && pageId && clientId) {
+        try {
+          const scan = await fetchBbhEmbedMessages(pageId, clientId, 0, 40);
+          if (scan && scan.ok && Array.isArray(scan.activeConversation) && scan.activeConversation.length > 0) {
+            liveTranscript = scan.activeConversation;
+            if (latestBotReplies.length === 0) {
+              const lastBots = [];
+              for (let i = scan.activeConversation.length - 1; i >= 0; i--) {
+                if (scan.activeConversation[i].role === 'bot') lastBots.unshift(scan.activeConversation[i].text);
+                else break;
+              }
+              latestBotReplies = lastBots;
+            }
+          }
+        } catch (_) {}
+      }
+
+      const cleanTranscript = liveTranscript
+        .filter(m => m && String(m.text || m.content || '').trim())
+        .map(m => ({
+          role: (m.role === 'client' || m.role === 'user') ? 'Khách hàng' : 'AI Bot',
+          text: String(m.text || m.content || '').trim()
+        }));
+      const latestBotCombined = latestBotReplies.map(s => String(s || '').trim()).filter(Boolean).join('\n');
+
+      const splitBurst = (msg, cnt) => {
+        const c = String(msg || '').trim();
+        if (!c) return [];
+        if (cnt <= 1) return [c];
+        const parts = c.split(/(?<=[?!.])\s+|\n+/).map(s => s.trim()).filter(s => s.length >= 3);
+        if (parts.length >= cnt) return parts.slice(0, cnt);
+        return parts.length ? parts : [c];
+      };
+
+      try {
+        if (!aiConfig.hasKey || aiConfig.provider === 'local') {
+          const fallbackRes = await generateHumanFollowUpWithAI({
+            testCase: { persona, goal, case_title: goal || 'Agent Ngữ Cảnh' },
+            liveTranscript: cleanTranscript,
+            latestBotReplies,
+            turnIndex,
+            minTurns: Math.min(3, maxTurns),
+            maxTurns,
+            deepToClosing: true,
+            burstCount,
+            pkText: userFiles.pk.content,
+            prText: userFiles.pr.content,
+            qaText: userFiles.qa.content,
+            aiConfig
+          });
+          return sendJSON(res, 200, {
+            ok: true,
+            bot_last_intent: fallbackRes.bot_last_intent || 'Chế độ cục bộ (chưa gắn AI Key)',
+            agent_plan: fallbackRes.logical_bridge || 'Tiếp tục hỏi bám sát nội dung vừa trao đổi.',
+            funnel_stage: fallbackRes.funnel_stage || (turnIndex === 1 ? 'opening' : 'consultation'),
+            turn_check: fallbackRes.quick_turn_check || { verdict: 'pass', note: 'Đang chạy chế độ cơ bản.' },
+            next_message: fallbackRes.next_message || 'Chào shop, tư vấn giúp mình sản phẩm/dịch vụ phù hợp nhất nhé?',
+            next_messages: fallbackRes.next_messages || [fallbackRes.next_message || 'Chào shop, tư vấn giúp mình sản phẩm/dịch vụ phù hợp nhất nhé?'],
+            should_stop: Boolean(fallbackRes.should_stop),
+            stop_reason: fallbackRes.stop_reason || '',
+            live_transcript_count: cleanTranscript.length,
+            engine: fallbackRes.engine || 'Local Fallback'
+          });
+        }
+
+        const isOpeningEmpty = cleanTranscript.length === 0 && !latestBotCombined;
+        const burstRule = burstCount > 1
+          ? `Lượt này hãy đóng vai khách nhắn DỒN ${burstCount} tin nhắn ngắn liên tiếp trong mảng "next_messages" (mỗi tin 1 ý rõ ràng, tự nhiên, bám sát trọng tâm).`
+          : `Lượt này trả về mảng "next_messages" gồm đúng 1 tin nhắn ngắn gọn, đi thẳng trọng tâm.`;
+
+        const agentSysPrompt = `Bạn là một **AI Agent Kiểm Thử Ngữ Cảnh** đóng vai khách hàng thật để đối thoại trực tiếp với Chatbot của doanh nghiệp.
+
+NHIỆM VỤ CỐT LÕI:
+1. ĐỌC KỸ toàn bộ lịch sử hội thoại đang có + câu trả lời mới nhất của AI Bot + 3 File dữ liệu doanh nghiệp.
+2. ĐẶT CÂU HỎI & PHẢN HỒI ĐÚNG TRỌNG TÂM:
+   - Nếu là mở đầu (chưa có hội thoại): đi thẳng vào nhu cầu cụ thể dựa trên Mục tiêu cần test và File 1 Sản phẩm (KHÔNG hỏi chung chung sáo rỗng).
+   - Nếu Bot vừa hỏi thông tin (mẫu mã, số lượng, nhu cầu, khu vực, ngân sách, SĐT...): TRẢ LỜI TRỰC DIỆN, HỢP LÝ câu hỏi của Bot rồi mới hỏi sâu thêm 1 bước đúng trọng tâm.
+   - Nếu Bot trả lời vòng vo, né tránh, thiếu thông tin hoặc sai lệch so với 3 File: chỉ rõ trong "turn_check" và VẶN LẠI ĐÚNG ĐIỂM THIẾU/SAI một cách tự nhiên như khách hàng thật!
+   - CẤM lặp lại câu đã hỏi; CẤM lạc sang ngành hàng khác; nhắn tự nhiên 1–2 câu kiểu người Việt nhắn Messenger/Zalo.
+3. ${burstRule}
+4. Chỉ đặt "should_stop": true khi đã đạt đủ trọng tâm mục tiêu (sau tối thiểu 3 lượt) hoặc Bot bị kẹt/chuyển nhân viên.
+
+=== FILE 1: KIẾN THỨC SẢN PHẨM ===
+${(userFiles.pk.content || '(Trống)').slice(0, 4000)}
+
+=== FILE 2: QUY TẮC PROMPT ===
+${(userFiles.pr.content || '(Trống)').slice(0, 2200)}
+
+=== FILE 3: BỘ Q&A CHUẨN ===
+${(userFiles.qa.content || '(Trống)').slice(0, 3500)}
+
+CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
+{
+  "bot_last_intent": "1 câu tóm tắt ngắn: Bot vừa trả lời gì / đang hỏi gì (hoặc 'Mở đầu hội thoại mới')",
+  "agent_plan": "1 câu chiến lược ngắn: Agent sẽ đáp/hỏi xoáy trọng tâm gì ở lượt này",
+  "funnel_stage": "opening" | "discovery" | "consultation" | "objection" | "closing" | "completed",
+  "turn_check": {
+    "verdict": "pass" | "warning" | "fail",
+    "note": "Đánh giá nhanh 1 câu về phản hồi vừa rồi của Bot so với trọng tâm & 3 File"
+  },
+  "next_message": "Nội dung tin nhắn chính gửi cho Bot",
+  "next_messages": ["Tin nhắn 1", "Tin nhắn 2 (nếu gửi dồn)"],
+  "should_stop": false,
+  "stop_reason": ""
+}`;
+
+        const transcriptText = cleanTranscript.length > 0
+          ? cleanTranscript.slice(-18).map((m, i) => `[#${i + 1} ${m.role}]: ${m.text}`).join('\n')
+          : '(Chưa có tin nhắn nào — đây là lượt mở đầu)';
+
+        const agentUserPrompt = `CẤU HÌNH AGENT:
+- Vai khách hàng: ${persona}
+- Trọng tâm / Mục tiêu cần test: ${goal || '(Tự chọn trọng tâm thực tế nhất từ 3 File Sản phẩm & Q&A)'}
+- Lượt hiện tại: ${turnIndex} / ${maxTurns}
+- Trạng thái: ${isOpeningEmpty ? 'MỞ ĐẦU HỘI THOẠI MỚI' : 'ĐANG ĐỐI THOẠI TRỰC TIẾP'}
+
+PHẢN HỒI MỚI NHẤT CỦA AI BOT:
+"""
+${latestBotCombined || '(Chưa có)'}
+"""
+
+LỊCH SỬ HỘI THOẠI HIỆN TẠI:
+${transcriptText}
+
+Hãy phân tích ngữ cảnh và trả về JSON hành động lượt ${turnIndex} thật sắc bén, đúng trọng tâm!`;
+
+        const raw = await callUnifiedAI([
+          { role: 'system', content: agentSysPrompt },
+          { role: 'user', content: agentUserPrompt }
+        ], 0.35, aiConfig);
+
+        const parsed = extractJSON(raw) || {};
+        let msgs = Array.isArray(parsed.next_messages)
+          ? parsed.next_messages.map(s => String(s || '').trim()).filter(Boolean).slice(0, burstCount)
+          : [];
+        const singleMsg = String(parsed.next_message || msgs.join(' ') || '').trim();
+        let shouldStop = Boolean(parsed.should_stop) || (!singleMsg && msgs.length === 0);
+        if (shouldStop && turnIndex < Math.min(3, maxTurns)) {
+          shouldStop = false;
+        }
+        if (!shouldStop && msgs.length < burstCount) {
+          msgs = splitBurst(singleMsg || msgs.join(' '), burstCount);
+        }
+        if (!shouldStop && msgs.length === 0) {
+          msgs = ['Chào shop, bạn tư vấn chi tiết giúp mình gói/sản phẩm phù hợp nhất nhé?'];
+        }
+
+        return sendJSON(res, 200, {
+          ok: true,
+          bot_last_intent: String(parsed.bot_last_intent || (isOpeningEmpty ? 'Mở đầu hội thoại mới' : 'Đã đọc phản hồi của Bot')).trim(),
+          agent_plan: String(parsed.agent_plan || 'Hỏi bám sát trọng tâm đã đặt ra.').trim(),
+          funnel_stage: String(parsed.funnel_stage || (isOpeningEmpty ? 'opening' : 'consultation')).trim(),
+          turn_check: parsed.turn_check || { verdict: 'pass', note: 'Đang theo dõi sát ngữ cảnh.' },
+          next_message: singleMsg || msgs.join(' | '),
+          next_messages: shouldStop ? [] : msgs,
+          should_stop: shouldStop,
+          stop_reason: shouldStop ? String(parsed.stop_reason || 'Đã hoàn thành đủ trọng tâm kiểm thử').trim() : '',
+          live_transcript_count: cleanTranscript.length,
+          engine: aiConfig.displayName
+        });
+      } catch (err) {
+        return sendJSON(res, 500, { ok: false, message: 'Lỗi Agent Ngữ Cảnh: ' + err.message });
+      }
+    }
+
     // 2. Evaluate a Single OR Multi-Turn Conversation with Enterprise 7-Group QA Rubric
     if (pathname === '/api/qa-tester/evaluate-item' && req.method === 'POST') {
       const body = await parseBody(req);

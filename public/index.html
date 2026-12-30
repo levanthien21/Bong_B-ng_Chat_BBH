@@ -184,16 +184,77 @@
                 <span class="count-pill" id="qa-plan-count-badge" hidden>0 ca</span>
               </div>
 
-              <!-- 2-Mode Switcher Tabs -->
-              <div class="segmented-control" id="qa-auto-mode-switcher" role="radiogroup" aria-label="Chế độ test" style="width: 100%; margin-bottom: 7px; display: grid; grid-template-columns: 1fr 1fr;">
-                <button type="button" class="seg-btn active" data-qa-mode="checklist_22" id="btn-qa-mode-checklist" style="justify-content: center; font-size: 12px; font-weight: 800; padding: 5px 6px;">
-                  Checklist 22 tình huống
+              <!-- 3-Mode Switcher Tabs -->
+              <div class="segmented-control" id="qa-auto-mode-switcher" role="radiogroup" aria-label="Chế độ test" style="width: 100%; margin-bottom: 7px; display: grid; grid-template-columns: 1fr 1fr 1fr;">
+                <button type="button" class="seg-btn active" data-qa-mode="checklist_22" id="btn-qa-mode-checklist" style="justify-content: center; font-size: 11.5px; font-weight: 800; padding: 5px 4px;">
+                  Checklist 22
                 </button>
-                <button type="button" class="seg-btn" data-qa-mode="real_30" id="btn-qa-mode-real30" style="justify-content: center; font-size: 12px; font-weight: 800; padding: 5px 6px;">
-                  Hội thoại sâu 30 lượt
+                <button type="button" class="seg-btn" data-qa-mode="real_30" id="btn-qa-mode-real30" style="justify-content: center; font-size: 11.5px; font-weight: 800; padding: 5px 4px;">
+                  Hội thoại sâu
+                </button>
+                <button type="button" class="seg-btn" data-qa-mode="live_agent" id="btn-qa-mode-agent" style="justify-content: center; font-size: 11.5px; font-weight: 800; padding: 5px 4px;">
+                  Agent Ngữ Cảnh
                 </button>
               </div>
               <p class="mode-hint" id="qa-mode-hint">Chạy nhanh toàn bộ 5 nhóm nghiệp vụ từ I→V.</p>
+
+              <!-- Mode 3: Dedicated Live Context-Reading AI Agent Panel -->
+              <div id="qa-live-agent-panel" style="display: none; flex-direction: column; gap: 8px; margin-top: 6px;">
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <label style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary);" for="qa-agent-persona">Vai khách hàng của Agent</label>
+                  <select class="select select-xs" id="qa-agent-persona" style="width: 100%; font-weight: 600;">
+                    <option value="Khách mua thật kỹ tính, hỏi thẳng trọng tâm, phản hồi tự nhiên đến khi chốt">Khách mua thật kỹ tính (hỏi thẳng trọng tâm)</option>
+                    <option value="Khách bận rộn, nhắn ngắn gọn, hay nhắn dồn nhiều ý và cần trả lời nhanh đúng ý">Khách bận rộn (nhắn ngắn, dồn ý)</option>
+                    <option value="Khách so sánh giá với đối thủ, hỏi xoáy chi phí phát sinh, bảo hành và ưu đãi">Khách so sánh giá &amp; vặn chính sách</option>
+                    <option value="Khách khó tính, dễ bắt bẻ nếu Bot trả lời vòng vo hoặc sai thông tin sản phẩm">Khách khó tính (bắt lỗi vòng vo / bịa)</option>
+                  </select>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 4px;">
+                  <label style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary);" for="qa-agent-goal">Trọng tâm cần test (để trống = Agent tự đọc 3 File &amp; khung chat)</label>
+                  <textarea class="textarea" id="qa-agent-goal" rows="2" placeholder="VD: Hỏi sâu giá trọn gói, chính sách bảo hành, thời gian giao hàng và thử chốt đơn..." style="min-height: 54px; font-size: 12px; line-height: 1.45;"></textarea>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                  <div style="display: flex; flex-direction: column; gap: 3px;">
+                    <label style="font-size: 11px; color: var(--text-muted);" for="qa-agent-max-turns">Số lượt tối đa</label>
+                    <select class="select select-xs" id="qa-agent-max-turns" style="width: 100%; font-weight: 600;">
+                      <option value="6">6 lượt</option>
+                      <option value="8" selected>8 lượt</option>
+                      <option value="10">10 lượt</option>
+                      <option value="12">12 lượt</option>
+                    </select>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 3px;">
+                    <label style="font-size: 11px; color: var(--text-muted);" for="qa-agent-burst">Kiểu nhắn / lượt</label>
+                    <select class="select select-xs" id="qa-agent-burst" style="width: 100%; font-weight: 600;">
+                      <option value="varied" selected>Biến tấu 1–3 tin</option>
+                      <option value="single">1 câu / lượt</option>
+                      <option value="burst_2_3">Dồn 2–3 tin</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--text-secondary);">
+                  <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="qa-agent-read-existing" checked>
+                    <span>Đọc tiếp ngữ cảnh đang có trên khung chat</span>
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" id="qa-agent-reset-first">
+                    <span>Gửi <code>/reset</code> để mở hội thoại mới từ đầu</span>
+                  </label>
+                </div>
+
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-qa-agent-start" style="flex: 1; justify-content: center; font-weight: 700;">Chạy Agent ngay</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-agent-stop" style="display: none; color: var(--danger); border-color: rgba(220,38,38,0.35);">Dừng</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-agent-clear" title="Xóa nhật ký tư duy Agent">Xóa log</button>
+                </div>
+
+                <div id="qa-agent-status" style="font-size: 11.5px; color: var(--text-muted); min-height: 16px;"></div>
+                <div id="qa-agent-live-feed" style="display: flex; flex-direction: column; gap: 6px; max-height: 310px; overflow-y: auto;"></div>
+              </div>
               <div class="mode2-quick" id="qa-mode2-quick" hidden>
                 <div class="quick-row"><span class="quick-label">Số ca</span><div class="chip-group" data-bind="qa-sample-count-select"><button type="button" data-v="5">5</button><button type="button" data-v="10">10</button><button type="button" data-v="20">20</button><button type="button" data-v="custom">Tuỳ chỉnh</button></div></div>
                 <div class="quick-row"><span class="quick-label">Số lượt mỗi ca</span><div class="chip-group" data-bind="qa-turns-per-case"><button type="button" data-v="4">4</button><button type="button" data-v="6">6</button><button type="button" data-v="8">8</button><button type="button" data-v="10">10</button></div></div>
@@ -273,7 +334,7 @@
               </label>
 
               </div>
-              <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
+              <div id="qa-batch-actions-wrap" style="display: flex; flex-direction: column; gap: 5px; margin-top: 6px;">
                 <div style="display: flex; gap: 4px;">
                   <button type="button" class="btn btn-secondary btn-sm" id="btn-qa-generate-plan" style="flex: 1; justify-content: center;">
                     <span>Bước 1: Sinh kịch bản</span>
@@ -2384,6 +2445,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=22.6"></script>
+  <script src="/app.js?v=22.7"></script>
 </body>
 </html>

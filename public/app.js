@@ -8841,6 +8841,9 @@
     planCountBadge: document.getElementById('qa-plan-count-badge'),
     btnModeChecklist: document.getElementById('btn-qa-mode-checklist'),
     btnModeReal30: document.getElementById('btn-qa-mode-real30'),
+    btnModeAgent: document.getElementById('btn-qa-mode-agent'),
+    liveAgentPanel: document.getElementById('qa-live-agent-panel'),
+    batchActionsWrap: document.getElementById('qa-batch-actions-wrap'),
     modeDescBox: document.getElementById('qa-mode-desc-box'),
     mode2SettingsWrap: document.getElementById('qa-mode2-settings-wrap'),
     resetRuleLabel: document.getElementById('qa-reset-rule-label'),
@@ -9185,10 +9188,13 @@
   state.qaStudio.mode = state.qaStudio.mode || 'checklist_22';
 
   function setQaAutoMode(mode, persist = true) {
-    const cleanMode = (mode === 'real_30') ? 'real_30' : 'checklist_22';
+    const cleanMode = (mode === 'real_30' || mode === 'live_agent') ? mode : 'checklist_22';
     state.qaStudio.mode = cleanMode;
     if (qaEl.btnModeChecklist) qaEl.btnModeChecklist.classList.toggle('active', cleanMode === 'checklist_22');
     if (qaEl.btnModeReal30) qaEl.btnModeReal30.classList.toggle('active', cleanMode === 'real_30');
+    if (qaEl.btnModeAgent) qaEl.btnModeAgent.classList.toggle('active', cleanMode === 'live_agent');
+    if (qaEl.liveAgentPanel) qaEl.liveAgentPanel.style.display = cleanMode === 'live_agent' ? 'flex' : 'none';
+    if (qaEl.batchActionsWrap) qaEl.batchActionsWrap.style.display = cleanMode === 'live_agent' ? 'none' : 'flex';
     if (qaEl.mode2SettingsWrap) qaEl.mode2SettingsWrap.style.display = cleanMode === 'real_30' ? 'flex' : 'none';
     if (qaEl.btnAppendPlan) qaEl.btnAppendPlan.style.display = cleanMode === 'real_30' ? 'inline-flex' : 'none';
 
@@ -9197,6 +9203,10 @@
         qaEl.modeDescBox.style.background = 'rgba(79, 70, 229,0.08)';
         qaEl.modeDescBox.style.borderColor = 'rgba(79, 70, 229,0.32)';
         qaEl.modeDescBox.innerHTML = '<b>Chế độ 1 (Checklist 22 tình huống I→V):</b> Gemini đọc 3 File để tạo đúng <b>22 tình huống chuẩn</b> (Mở đầu, Hiểu nhu cầu, Tư vấn, Khách khó, Kiểm soát AI). Xong mỗi tình huống tự <b>/reset</b> sang tình huống kế tiếp.';
+      } else if (cleanMode === 'live_agent') {
+        qaEl.modeDescBox.style.background = 'rgba(16, 185, 129, 0.08)';
+        qaEl.modeDescBox.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+        qaEl.modeDescBox.innerHTML = '<b>Chế độ 3 (Agent Ngữ Cảnh Trực Tiếp):</b> 1 AI Agent tự đọc toàn bộ lịch sử đang chat + 3 File, tự đặt câu hỏi &amp; phản hồi sắc bén đúng trọng tâm theo từng lượt.';
       } else {
         qaEl.modeDescBox.style.background = 'rgba(79, 70, 229,0.08)';
         qaEl.modeDescBox.style.borderColor = 'rgba(79, 70, 229,0.36)';
@@ -9220,9 +9230,13 @@
     }
     if (persist) saveUiPrefs({ qaAutoMode: cleanMode });
     const hint = document.getElementById('qa-mode-hint');
-    if (hint) hint.textContent = cleanMode === 'checklist_22'
-      ? 'Chạy nhanh toàn bộ 5 nhóm nghiệp vụ từ I→V.'
-      : 'AI đóng vai khách, hỏi nối tiếp nhiều lượt như hội thoại thật.';
+    if (hint) {
+      hint.textContent = cleanMode === 'checklist_22'
+        ? 'Chạy nhanh toàn bộ 5 nhóm nghiệp vụ từ I→V.'
+        : (cleanMode === 'live_agent'
+          ? 'AI Agent đọc trực tiếp ngữ cảnh chat & 3 File, hỏi và phản hồi đúng trọng tâm.'
+          : 'AI đóng vai khách, hỏi nối tiếp nhiều lượt như hội thoại thật.');
+    }
     const quick = document.getElementById('qa-mode2-quick');
     if (quick) quick.hidden = cleanMode !== 'real_30';
     if (typeof renderQaPlanCases === 'function') renderQaPlanCases();
@@ -9230,6 +9244,215 @@
 
   if (qaEl.btnModeChecklist) qaEl.btnModeChecklist.addEventListener('click', () => setQaAutoMode('checklist_22'));
   if (qaEl.btnModeReal30) qaEl.btnModeReal30.addEventListener('click', () => setQaAutoMode('real_30'));
+  if (qaEl.btnModeAgent) qaEl.btnModeAgent.addEventListener('click', () => setQaAutoMode('live_agent'));
+
+  // ---- Mode 3: Live Context-Reading AI Agent Runner ----
+  let liveAgentRunning = false;
+  let liveAgentStopRequested = false;
+
+  const btnQaAgentStart = document.getElementById('btn-qa-agent-start');
+  const btnQaAgentStop = document.getElementById('btn-qa-agent-stop');
+  const btnQaAgentClear = document.getElementById('btn-qa-agent-clear');
+  const qaAgentStatusEl = document.getElementById('qa-agent-status');
+  const qaAgentFeedEl = document.getElementById('qa-agent-live-feed');
+
+  function appendAgentFeedCard(html) {
+    if (!qaAgentFeedEl) return;
+    const card = document.createElement('div');
+    card.style.cssText = 'padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-surface); font-size: 11.5px; line-height: 1.45;';
+    card.innerHTML = html;
+    qaAgentFeedEl.prepend(card);
+  }
+
+  if (btnQaAgentClear) {
+    btnQaAgentClear.addEventListener('click', () => {
+      if (qaAgentFeedEl) qaAgentFeedEl.innerHTML = '';
+      if (qaAgentStatusEl) qaAgentStatusEl.textContent = '';
+    });
+  }
+
+  if (btnQaAgentStop) {
+    btnQaAgentStop.addEventListener('click', () => {
+      liveAgentStopRequested = true;
+      state.qaStudio.stopRequested = true;
+      if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Đang dừng Agent sau lượt hiện tại...';
+    });
+  }
+
+  if (btnQaAgentStart) {
+    btnQaAgentStart.addEventListener('click', async () => {
+      if (liveAgentRunning) return;
+      const pageId = state.user?.page_id || state.config?.page_id || '';
+      if (!pageId) {
+        showToast('Vui lòng chọn hoặc thêm Chatbot trước khi chạy Agent.', 'error');
+        return;
+      }
+
+      const persona = document.getElementById('qa-agent-persona')?.value || 'Khách mua thật kỹ tính';
+      const goal = (document.getElementById('qa-agent-goal')?.value || '').trim();
+      const maxTurns = Math.min(12, Math.max(2, parseInt(document.getElementById('qa-agent-max-turns')?.value || '8', 10) || 8));
+      const burstMode = document.getElementById('qa-agent-burst')?.value || 'varied';
+      const readExisting = document.getElementById('qa-agent-read-existing')?.checked !== false;
+      const resetFirst = Boolean(document.getElementById('qa-agent-reset-first')?.checked);
+      const maxWait = Math.max(12, parseInt(qaEl.maxWaitSec?.value || '28', 10) || 28);
+
+      const pickAgentBurst = () => {
+        if (burstMode === 'single') return 1;
+        if (burstMode === 'burst_2_3') return Math.random() < 0.55 ? 2 : 3;
+        const r = Math.random();
+        return r < 0.45 ? 1 : (r < 0.85 ? 2 : 3);
+      };
+
+      liveAgentRunning = true;
+      liveAgentStopRequested = false;
+      state.qaStudio.stopRequested = false;
+      btnQaAgentStart.disabled = true;
+      btnQaAgentStart.textContent = 'Agent đang đối thoại...';
+      if (btnQaAgentStop) btnQaAgentStop.style.display = 'inline-flex';
+      if (qaAgentFeedEl) qaAgentFeedEl.innerHTML = '';
+
+      const conversationTurns = [];
+      const allBotReplies = [];
+      let latestBotReplies = [];
+      let lastStage = 'opening';
+
+      try {
+        if (resetFirst) {
+          if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Đang gửi /reset làm mới phiên chat...';
+          sendResetCommand(true);
+          await new Promise(r => setTimeout(r, 2400));
+        }
+
+        for (let turn = 1; turn <= maxTurns; turn++) {
+          if (liveAgentStopRequested) break;
+          const burstCount = pickAgentBurst();
+          if (qaAgentStatusEl) {
+            qaAgentStatusEl.textContent = `Lượt ${turn}/${maxTurns}: Agent đang đọc ngữ cảnh và suy nghĩ câu hỏi trọng tâm...`;
+          }
+
+          const res = await api('/api/qa-tester/agent-turn', 'POST', {
+            goal,
+            persona,
+            liveTranscript: conversationTurns,
+            latestBotReplies,
+            turnIndex: turn,
+            maxTurns,
+            burstCount,
+            pageId,
+            clientId: getActiveBbhClientId(pageId),
+            scanLive: turn === 1 && readExisting && !resetFirst
+          });
+
+          lastStage = res.funnel_stage || lastStage;
+          const msgs = Array.isArray(res.next_messages) && res.next_messages.length > 0
+            ? res.next_messages
+            : (res.next_message ? [res.next_message] : []);
+
+          const verdict = res.turn_check?.verdict || 'pass';
+          const vColor = verdict === 'fail' ? '#DC2626' : (verdict === 'warning' ? '#D97706' : '#059669');
+          const vText = verdict === 'fail' ? 'Nghi lỗi' : (verdict === 'warning' ? 'Cảnh báo' : 'Đạt');
+
+          if (res.should_stop || msgs.length === 0) {
+            appendAgentFeedCard(
+              `<div style="font-weight:700;color:var(--teal);">Agent hoàn tất sau ${turn - 1} lượt</div>` +
+              `<div style="margin-top:3px;color:var(--text-secondary);">${escapeHtml(res.stop_reason || 'Đã đạt đủ trọng tâm kiểm thử.')}</div>`
+            );
+            break;
+          }
+
+          appendAgentFeedCard(
+            `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">` +
+              `<span style="font-weight:700;color:var(--text-primary);">Lượt ${turn}/${maxTurns}${msgs.length > 1 ? ` · ${msgs.length} tin dồn` : ''}</span>` +
+              `<span style="font-size:11px;font-weight:700;color:${vColor};">${vText}</span>` +
+            `</div>` +
+            `<div style="color:var(--text-secondary);"><b>Đọc hiểu:</b> ${escapeHtml(res.bot_last_intent || '')}</div>` +
+            `<div style="color:var(--teal);margin-top:2px;"><b>Trọng tâm:</b> ${escapeHtml(res.agent_plan || '')}</div>` +
+            (res.turn_check?.note ? `<div style="color:var(--text-muted);margin-top:2px;"><b>Nhận xét:</b> ${escapeHtml(res.turn_check.note)}</div>` : '') +
+            `<div style="margin-top:5px;padding:5px 7px;border-radius:6px;background:var(--bg-subtle);color:var(--text-primary);"><b>Agent nhắn:</b> ${msgs.map(m => `"${escapeHtml(m)}"`).join(' ↵ ')}</div>`
+          );
+
+          const baselineBotIds = await captureBotMessageBaselineIds(pageId);
+          const sentAt = Date.now();
+          for (let bi = 0; bi < msgs.length; bi++) {
+            if (liveAgentStopRequested) break;
+            const mText = String(msgs[bi] || '').trim();
+            if (!mText) continue;
+            conversationTurns.push({ role: 'user', text: mText, turn, stage: lastStage });
+            if (qaAgentStatusEl) {
+              qaAgentStatusEl.textContent = `Lượt ${turn}/${maxTurns}: Agent đang gửi tin ${bi + 1}/${msgs.length}...`;
+            }
+            sendPromptToChat(mText);
+            if (bi < msgs.length - 1) {
+              await new Promise(r => setTimeout(r, 850 + Math.floor(Math.random() * 450)));
+            }
+          }
+
+          if (liveAgentStopRequested) break;
+          if (qaAgentStatusEl) qaAgentStatusEl.textContent = `Lượt ${turn}/${maxTurns}: Đang chờ Chatbot phản hồi...`;
+          const waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait, baselineBotIds);
+          latestBotReplies = waitRes.replies || [];
+
+          if (latestBotReplies.length === 0) {
+            conversationTurns.push({ role: 'bot', text: '(AI gốc không phản hồi trong thời gian chờ)', turn, stage: lastStage });
+            appendAgentFeedCard(`<div style="color:var(--danger);font-weight:700;">Lượt ${turn}: Chatbot không phản hồi sau ${maxWait}s — dừng Agent.</div>`);
+            break;
+          }
+
+          latestBotReplies.forEach(rText => {
+            allBotReplies.push(rText);
+            conversationTurns.push({ role: 'bot', text: rText, turn, stage: lastStage });
+          });
+
+          await new Promise(r => setTimeout(r, 900));
+        }
+
+        // Auto-evaluate the completed Agent conversation & save to Evaluations + History
+        if (allBotReplies.length > 0) {
+          if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Agent đã xong! Đang chấm điểm tổng thể hội thoại...';
+          try {
+            const evalRes = await api('/api/qa-tester/evaluate-item', 'POST', {
+              testCase: {
+                case_title: goal ? `Agent Ngữ Cảnh: ${goal.slice(0, 60)}` : `Agent Ngữ Cảnh (${persona.slice(0, 40)})`,
+                question: conversationTurns.find(t => t.role === 'user')?.text || goal || 'Agent Ngữ Cảnh',
+                expected_behavior: goal || 'Trả lời đúng trọng tâm, chính xác theo 3 File kiến thức và bám sát ngữ cảnh hội thoại.'
+              },
+              botReplies: allBotReplies,
+              conversationTurns,
+              funnelStage: lastStage,
+              pageId,
+              clientId: getActiveBbhClientId(pageId) || 'live_agent'
+            });
+            if (evalRes.record) {
+              state.evaluations.unshift(evalRes.record);
+              renderEvaluations();
+              updateMetrics();
+            }
+            if (evalRes.session) {
+              state.chatSessions.unshift(evalRes.session);
+              renderChatSessions();
+            }
+            const sc = evalRes.evaluation?.score ?? '';
+            const vd = evalRes.evaluation?.verdict === 'pass' ? 'Đạt' : 'Cần sửa';
+            if (qaAgentStatusEl) qaAgentStatusEl.textContent = `Hoàn tất! Điểm tổng thể: ${sc}/10 (${vd}) — đã lưu vào Đánh giá & Lịch sử.`;
+            showToast(`Agent Ngữ Cảnh hoàn tất (${sc}/10 — ${vd})!`, evalRes.evaluation?.verdict === 'pass' ? 'success' : 'warning');
+          } catch (evalErr) {
+            if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Agent đã kết thúc hội thoại.';
+          }
+        } else {
+          if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Agent đã dừng.';
+        }
+      } catch (err) {
+        if (qaAgentStatusEl) qaAgentStatusEl.textContent = 'Lỗi Agent: ' + err.message;
+        showToast('Lỗi Agent Ngữ Cảnh: ' + err.message, 'error');
+      } finally {
+        liveAgentRunning = false;
+        liveAgentStopRequested = false;
+        btnQaAgentStart.disabled = false;
+        btnQaAgentStart.textContent = 'Chạy Agent ngay';
+        if (btnQaAgentStop) btnQaAgentStop.style.display = 'none';
+      }
+    });
+  }
 
   // Auto-persist QA Studio settings & Sync preset <-> custom sample count (1..200)
   function getEffectiveQaSampleCount() {
