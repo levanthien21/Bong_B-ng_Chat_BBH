@@ -634,10 +634,12 @@ function mergeCloudDBIntoLocal(cloudData) {
         if (cloudIsNewer && cUser.password_hash) localUser.password_hash = cUser.password_hash;
         if (cUser.role && !isSuperAdmin(localUser)) localUser.role = cUser.role;
         if (cUser.status) localUser.status = cUser.status;
-        if (cUser.gemini_api_key && (cloudIsNewer || !localUser.gemini_api_key)) localUser.gemini_api_key = cUser.gemini_api_key;
-        if (cUser.deepseek_api_key && (cloudIsNewer || !localUser.deepseek_api_key)) localUser.deepseek_api_key = cUser.deepseek_api_key;
-        if (cUser.groq_api_key && (cloudIsNewer || !localUser.groq_api_key)) localUser.groq_api_key = cUser.groq_api_key;
-        if (cUser.ai_api_key && (cloudIsNewer || !localUser.ai_api_key)) localUser.ai_api_key = cUser.ai_api_key;
+        if (cUser.gemini_api_key !== undefined && (cloudIsNewer || !localUser.gemini_api_key)) localUser.gemini_api_key = cUser.gemini_api_key;
+        if (cUser.deepseek_api_key !== undefined && (cloudIsNewer || !localUser.deepseek_api_key)) localUser.deepseek_api_key = cUser.deepseek_api_key;
+        if (cUser.groq_api_key !== undefined && (cloudIsNewer || !localUser.groq_api_key)) localUser.groq_api_key = cUser.groq_api_key;
+        if (cUser.ai_api_key !== undefined && (cloudIsNewer || !localUser.ai_api_key)) localUser.ai_api_key = cUser.ai_api_key;
+        if (cUser.admin_granted_key !== undefined && (cloudIsNewer || localUser.admin_granted_key === undefined)) localUser.admin_granted_key = Boolean(cUser.admin_granted_key);
+        if (cUser.admin_granted_at !== undefined && (cloudIsNewer || !localUser.admin_granted_at)) localUser.admin_granted_at = cUser.admin_granted_at;
         if (cUser.ai_model && cloudIsNewer) localUser.ai_model = cUser.ai_model;
 
         const pickNewerFile = (locF, cldF) => {
@@ -2991,12 +2993,38 @@ async function generateHumanFollowUpWithAI({
   minTurns = 3,
   maxTurns = 8,
   deepToClosing = true,
+  burstCount = 1,
   pkText = '',
   prText = '',
   qaText = '',
   aiConfig = {}
 }) {
   const safeMinTurns = Math.min(maxTurns, Math.max(1, parseInt(minTurns, 10) || 3));
+  const safeBurstCount = Math.min(3, Math.max(1, parseInt(burstCount, 10) || 1));
+  const burstInstruction = safeBurstCount > 1
+    ? `\n- BIẾN TẤU NHẮN NHIỀU TIN LIÊN TIẾP (BẮT BUỘC): Lượt này khách thật nhắn DỒN ${safeBurstCount} bong bóng tin nhắn liên tiếp trong cùng 1 lượt (chưa đợi Bot trả lời xong). Hãy trả về mảng "next_messages" gồm đúng ${safeBurstCount} tin nhắn ngắn gọn, tự nhiên, mỗi tin hỏi/nói 1 ý nối tiếp nhau (tin 1 phản hồi trực tiếp câu Bot vừa nói, tin 2 hỏi thêm về giá/ship/màu/bảo hành/ưu đãi${safeBurstCount >= 3 ? ', tin 3 hỏi thêm 1 chi tiết phụ hoặc giục nhẹ tự nhiên' : ''}).`
+    : '';
+  const splitToBurstMessages = (singleMsg, targetCount) => {
+    const clean = String(singleMsg || '').trim();
+    if (!clean) return [];
+    if (targetCount <= 1) return [clean];
+    const parts = clean
+      .split(/(?<=[?!.])\s+|\n+/)
+      .map(s => s.trim())
+      .filter(s => s.length >= 3);
+    if (parts.length >= targetCount) return parts.slice(0, targetCount);
+    const extras = [
+      'Với cho mình hỏi thêm thời gian xử lý hoặc giao hàng mất bao lâu vậy shop?',
+      'Có ưu đãi hay chính sách bảo hành/đổi trả gì đi kèm không bạn?',
+      'Báo giúp mình rõ tổng chi phí luôn nhé.'
+    ];
+    const out = parts.length ? [...parts] : [clean];
+    let ei = 0;
+    while (out.length < targetCount && ei < extras.length) {
+      out.push(extras[ei++]);
+    }
+    return out;
+  };
   const cleanTranscript = Array.isArray(liveTranscript)
     ? liveTranscript.filter(m => m && String(m.text || m.content || '').trim()).map(m => ({
       role: (m.role === 'client' || m.role === 'user') ? 'Khách hàng' : 'AI Bot',
@@ -3062,6 +3090,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ DUY NHẤT:
     "note": "Nhận xét ngắn 1 câu về lượt trả lời vừa rồi của Bot"
   },
   "next_message": "Câu nhắn tự nhiên, ngắn gọn, ĐÚNG NGỮ CẢNH nối tiếp trực tiếp câu Bot vừa nói",
+  "next_messages": ["Tin nhắn 1", "Tin nhắn 2 (nếu lượt này nhắn dồn nhiều tin)"],
   "should_stop": false,
   "stop_reason": ""
 }`;
@@ -3083,9 +3112,9 @@ NGỮ CẢNH PHỤ TRỢ:
 - Lượt hiện tại: Lượt ${turnIndex} / ${maxTurns} (Tối thiểu ${safeMinTurns} lượt)
 - Vai khách hàng: ${testCase.persona || 'Khách hàng thật'} (${testCase.conversation_style || 'Nhắn tự nhiên, ngắn gọn'})
 - Định hướng chung (chỉ tham khảo, LUÔN ưu tiên trả lời đúng câu Bot vừa nói trước): ${testCase.goal || 'Hỏi sâu tự nhiên theo câu trả lời của Bot'}
-- Tín hiệu Mắt Thần: Bot đang hỏi thông tin=${signals.bot_asked_info}, Có lựa chọn=${signals.bot_offered_choices}, Tín hiệu chốt đơn=${signals.closing_signal}, Leo thang=${signals.escalation_signal}, Lặp=${signals.repeat_detected}
+- Tín hiệu Mắt Thần: Bot đang hỏi thông tin=${signals.bot_asked_info}, Có lựa chọn=${signals.bot_offered_choices}, Tín hiệu chốt đơn=${signals.closing_signal}, Leo thang=${signals.escalation_signal}, Lặp=${signals.repeat_detected}${burstInstruction}
 
-Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message" thật logic, tự nhiên và khớp 100% ngữ cảnh AI Bot vừa trả lời!`;
+Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message"${safeBurstCount > 1 ? ` và mảng "next_messages" (${safeBurstCount} tin nhắn rời liên tiếp)` : ''} thật logic, tự nhiên và khớp 100% ngữ cảnh AI Bot vừa trả lời!`;
 
     try {
       let raw = null;
@@ -3106,15 +3135,26 @@ Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message"
         }
       }
       const parsed = extractJSON(raw);
-      if (parsed && (parsed.next_message || parsed.should_stop === true)) {
+      if (parsed && (parsed.next_message || (Array.isArray(parsed.next_messages) && parsed.next_messages.length) || parsed.should_stop === true)) {
         // Enforce deep exploration: do NOT stop prematurely before safeMinTurns unless bot is stuck/escalated!
-        let nextMsg = String(parsed.next_message || '').trim();
-        let shouldStop = Boolean(parsed.should_stop) || !nextMsg;
+        let nextMsgs = Array.isArray(parsed.next_messages)
+          ? parsed.next_messages.map(s => String(s || '').trim()).filter(Boolean).slice(0, safeBurstCount)
+          : [];
+        let nextMsg = String(parsed.next_message || nextMsgs.join(' ') || '').trim();
+        let shouldStop = Boolean(parsed.should_stop) || (!nextMsg && nextMsgs.length === 0);
         if (shouldStop && turnIndex <= safeMinTurns && !signals.repeat_detected && !signals.escalation_signal) {
           shouldStop = false;
           if (!nextMsg) {
             nextMsg = 'Vậy còn về chi phí phát sinh, thời gian nhận hàng/thực hiện và chính sách bảo hành/đổi trả thì sao bạn?';
           }
+        }
+        if (!shouldStop) {
+          if (nextMsgs.length < safeBurstCount) {
+            nextMsgs = splitToBurstMessages(nextMsg || nextMsgs.join(' '), safeBurstCount);
+          }
+          if (!nextMsg && nextMsgs.length) nextMsg = nextMsgs.join(' | ');
+        } else {
+          nextMsgs = [];
         }
         return {
           bot_last_intent: String(parsed.bot_last_intent || '').trim(),
@@ -3123,6 +3163,7 @@ Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message"
           funnel_stage: parsed.funnel_stage || signals.stage || 'consultation',
           quick_turn_check: parsed.quick_turn_check || { verdict: 'pass', note: 'Đã ghi nhận phản hồi.' },
           next_message: nextMsg,
+          next_messages: nextMsgs,
           should_stop: shouldStop,
           stop_reason: shouldStop ? String(parsed.stop_reason || 'Đã khai thác đủ sâu hội thoại').trim() : '',
           engine: aiConfig.displayName
@@ -3192,6 +3233,7 @@ Hãy phân tích "bot_last_intent" -> "logical_bridge" -> sinh ra "next_message"
       note: 'Đã bám sát câu trả lời mới nhất của Bot.'
     },
     next_message: contextualNext,
+    next_messages: splitToBurstMessages(contextualNext, safeBurstCount),
     should_stop: Boolean(signals.escalation_signal || signals.repeat_detected || turnIndex > maxTurns),
     stop_reason: signals.escalation_signal ? 'Bot đã chuyển nhân viên hỗ trợ' : (signals.repeat_detected ? 'Phát hiện Bot lặp lại câu trả lời' : ''),
     engine: aiConfig.hasKey ? aiConfig.displayName : 'Smart Context-Aware Fallback',
@@ -8578,6 +8620,7 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
           minTurns: Math.max(1, parseInt(body.minTurns, 10) || 3),
           maxTurns: Math.min(Math.max(parseInt(body.maxTurns, 10) || 8, 1), 20),
           deepToClosing: body.deepToClosing !== false,
+          burstCount: Math.min(3, Math.max(1, parseInt(body.burstCount, 10) || 1)),
           pkText: userFiles.pk.content,
           prText: userFiles.pr.content,
           qaText: userFiles.qa.content,
@@ -9173,21 +9216,31 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       }
       return sendJSON(res, 200, {
         ok: true,
-        users: db.users.map(u => ({
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          username: u.username,
-          role: u.role,
-          status: u.status || 'active',
-          page_id: u.page_id || '',
-          embed_code: u.embed_code || '',
-          avatar_color: u.avatar_color || '#D97757',
-          created_at: u.created_at,
-          last_login: u.last_login,
-          tests_submitted: u.tests_submitted || 0,
-          is_super_admin: isSuperAdmin(u)
-        })),
+        users: db.users.map(u => {
+          const aiCfg = getEffectiveAIConfig(u);
+          const isGranted = Boolean(u.admin_granted_key && aiCfg.apiKey);
+          return {
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            username: u.username,
+            role: u.role,
+            status: u.status || 'active',
+            page_id: u.page_id || '',
+            embed_code: u.embed_code || '',
+            avatar_color: u.avatar_color || '#D97757',
+            created_at: u.created_at,
+            last_login: u.last_login,
+            tests_submitted: u.tests_submitted || 0,
+            is_super_admin: isSuperAdmin(u),
+            ai_model: aiCfg.model,
+            ai_provider: aiCfg.provider,
+            ai_display_name: aiCfg.displayName,
+            has_ai_key: aiCfg.hasKey,
+            admin_granted_key: isGranted,
+            admin_granted_at: isGranted ? (u.admin_granted_at || '') : ''
+          };
+        }),
         roles: db.roles
       });
     }

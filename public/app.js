@@ -8747,6 +8747,7 @@
     sampleCountSelect: document.getElementById('qa-sample-count-select'),
     customSampleCount: document.getElementById('qa-custom-sample-count'),
     turnsPerCase: document.getElementById('qa-turns-per-case'),
+    burstMode: document.getElementById('qa-burst-mode'),
     deepToClosing: document.getElementById('qa-deep-to-closing'),
     maxWaitSec: document.getElementById('qa-max-wait-sec'),
     autoResetCase: document.getElementById('qa-auto-reset-case'),
@@ -10035,27 +10036,66 @@
 
     const conversationTurns = [];
     const allBotReplies = [];
-    let currentMessage = item.question;
+    const burstMode = (qaEl.burstMode && qaEl.burstMode.value) || 'varied';
+    const pickBurstCount = (m) => {
+      if (m === 'single') return 1;
+      if (m === 'burst_2') return 2;
+      if (m === 'burst_2_3') return Math.random() < 0.55 ? 2 : 3;
+      // 'varied': natural mix of 1, 2, or 3 consecutive messages per turn
+      const r = Math.random();
+      return r < 0.4 ? 1 : (r < 0.8 ? 2 : 3);
+    };
+    const buildBurstList = (text, count) => {
+      const clean = String(text || '').trim();
+      if (!clean) return [];
+      if (count <= 1) return [clean];
+      const parts = clean.split(/(?<=[?!.])\s+|\n+/).map(s => s.trim()).filter(s => s.length >= 3);
+      if (parts.length >= count) return parts.slice(0, count);
+      const quickFollowups = [
+        'Shop còn sẵn không ạ?',
+        'Báo giá chi tiết giúp mình luôn nhé.',
+        'Ship về nội thành mất bao lâu vậy shop?'
+      ];
+      const out = parts.length ? [...parts] : [clean];
+      let fi = 0;
+      while (out.length < count && fi < quickFollowups.length) {
+        out.push(quickFollowups[fi++]);
+      }
+      return out;
+    };
+
+    const firstTurnBurst = pickBurstCount(burstMode);
+    let currentMessages = buildBurstList(item.question, firstTurnBurst);
     let lastFunnelStage = 'opening';
 
     for (let turn = 1; turn <= maxTurns; turn++) {
-      if (state.qaStudio.stopRequested || !currentMessage) break;
+      if (state.qaStudio.stopRequested || !currentMessages || currentMessages.length === 0) break;
 
-      item._currentTurn = `${turn}/${maxTurns}`;
+      const burstLen = currentMessages.length;
+      item._currentTurn = burstLen > 1 ? `${turn}/${maxTurns} (${burstLen} tin)` : `${turn}/${maxTurns}`;
       renderQaPlanCases();
 
       // Snapshot existing bot message IDs BEFORE sending (100% immune to clock skew!)
       const baselineBotIds = await captureBotMessageBaselineIds(pageId);
       const sentAt = Date.now();
-      conversationTurns.push({ role: 'user', text: currentMessage, turn, stage: lastFunnelStage });
-      item.conversation_turns = [...conversationTurns];
 
-      if (qaEl.runStatusText) {
-        qaEl.runStatusText.textContent = isChecklistMode
-          ? `Checklist #${idx + 1} [Lượt ${turn}/${maxTurns}]: Đang gửi câu hỏi kiểm thử...`
-          : `Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}]: Khách thật đang nhắn tin...`;
+      for (let bi = 0; bi < burstLen; bi++) {
+        if (state.qaStudio.stopRequested) break;
+        const msgText = String(currentMessages[bi] || '').trim();
+        if (!msgText) continue;
+        conversationTurns.push({ role: 'user', text: msgText, turn, stage: lastFunnelStage });
+        item.conversation_turns = [...conversationTurns];
+        if (qaEl.runStatusText) {
+          const burstTag = burstLen > 1 ? ` • Gửi dồn ${bi + 1}/${burstLen} tin` : '';
+          qaEl.runStatusText.textContent = isChecklistMode
+            ? `Checklist #${idx + 1} [Lượt ${turn}/${maxTurns}${burstTag}]: Đang gửi câu hỏi kiểm thử...`
+            : `Hội thoại #${idx + 1} [Lượt ${turn}/${maxTurns}${burstTag}]: Khách thật đang nhắn tin...`;
+        }
+        sendPromptToChat(msgText);
+        if (bi < burstLen - 1) {
+          await new Promise(r => setTimeout(r, 850 + Math.floor(Math.random() * 450)));
+        }
       }
-      sendPromptToChat(currentMessage);
 
       // Omni Context Eye reads real Botbanhang reply using baseline ID diff
       let waitRes = await waitForLiveBotReply(pageId, sentAt, maxWait, baselineBotIds);
@@ -10105,14 +10145,15 @@
 
       // Checklist Case #7 ("Đổi chủ đề giữa chừng"): send predetermined follow_up_question at Turn 2!
       if (isChecklistMode && item.follow_up_question) {
-        currentMessage = item.follow_up_question;
+        currentMessages = buildBurstList(item.follow_up_question, pickBurstCount(burstMode));
         await new Promise(r => setTimeout(r, 1200));
         continue;
       }
 
       // Mode 2: Omni-Eye sends full live conversation + latest AI gốc reply to Gemini Key to craft next deep human question!
+      const nextBurstCount = pickBurstCount(burstMode);
       if (qaEl.runStatusText) {
-        qaEl.runStatusText.textContent = `Mắt Thần gửi ngữ cảnh lượt ${turn} cho Gemini Key sinh câu hỏi tiếp theo...`;
+        qaEl.runStatusText.textContent = `Mắt Thần gửi ngữ cảnh lượt ${turn} cho AI sinh ${nextBurstCount > 1 ? `dồn ${nextBurstCount} tin nhắn` : 'câu hỏi'} tiếp theo...`;
       }
       try {
         // In no-reset Mode 2, pass the current dialogue's own conversationTurns so Gemini stays sharply focused on this customer!
@@ -10129,6 +10170,7 @@
           minTurns,
           maxTurns,
           deepToClosing,
+          burstCount: nextBurstCount,
           pageId,
           clientId: getActiveBbhClientId()
         });
@@ -10140,25 +10182,29 @@
           ? '<span style="color:#DC2626;font-weight:800;">Nghi lỗi</span>'
           : (nextRes.quick_turn_check?.verdict === 'warning' ? '<span style="color:#d97706;font-weight:800;">Cảnh báo</span>' : '<span style="color:#16A34A;font-weight:800;">Đạt lượt</span>');
 
+        const nextMsgsArr = Array.isArray(nextRes.next_messages) && nextRes.next_messages.length > 0
+          ? nextRes.next_messages.map(s => String(s || '').trim()).filter(Boolean)
+          : (nextRes.next_message ? buildBurstList(nextRes.next_message, nextBurstCount) : []);
+
         updateOmniEyePanel({
-          statusText: `Hỏi sâu lượt ${turn + 1}/${maxTurns}`,
+          statusText: `Hỏi sâu lượt ${turn + 1}/${maxTurns}${nextMsgsArr.length > 1 ? ` (${nextMsgsArr.length} tin)` : ''}`,
           stage: lastFunnelStage,
           msgCount: conversationTurns.length,
           thoughtHtml:
             `<div><b>Mắt Thần hiểu:</b> ${escapeHtml(nextRes.bot_last_intent || nextRes.context_understood || '')}</div>` +
             (nextRes.logical_bridge ? `<div style="margin-top:2px;color:var(--teal);"><b>Nối logic:</b> ${escapeHtml(nextRes.logical_bridge)}</div>` : '') +
             `<div style="margin-top:2px;">${checkBadge}: ${escapeHtml(nextRes.quick_turn_check?.note || '')}</div>` +
-            (nextRes.next_message ? `<div style="margin-top:3px;color:#4F46E5;"><b>Gemini sắp hỏi tiếp:</b> "${escapeHtml(nextRes.next_message.slice(0, 150))}"</div>` : '')
+            (nextMsgsArr.length ? `<div style="margin-top:3px;color:#4F46E5;"><b>AI sắp hỏi tiếp${nextMsgsArr.length > 1 ? ` (${nextMsgsArr.length} tin dồn)` : ''}:</b> "${escapeHtml(nextMsgsArr.join(' ↵ ').slice(0, 170))}"</div>` : '')
         });
 
-        if (nextRes.should_stop || !nextRes.next_message) {
+        if (nextRes.should_stop || nextMsgsArr.length === 0) {
           if (qaEl.runStatusText) {
             qaEl.runStatusText.textContent = `Hội thoại #${idx + 1} đã khai thác đủ sau ${turn} lượt (${nextRes.stop_reason || 'Hoàn tất luồng'}). Đang chấm điểm...`;
           }
           break;
         }
 
-        currentMessage = nextRes.next_message;
+        currentMessages = nextMsgsArr;
         await new Promise(r => setTimeout(r, 1400));
       } catch (eyeErr) {
         console.warn('[OMNI-EYE] Next turn error, ending scenario for evaluation:', eyeErr.message);
