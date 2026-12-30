@@ -5501,7 +5501,10 @@ html.theme-warm:not(.dark) #BBH-EMBED-CONTAINER {
    EXECUTIVE SUPER ADMIN CONSOLE MODAL
    ========================================================================== */
 #modal-admin-users .admin-modal-card {
-  max-width: 1020px;
+  max-width: 1060px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
@@ -5509,13 +5512,28 @@ html.theme-warm:not(.dark) #BBH-EMBED-CONTAINER {
 }
 
 #modal-admin-users .admin-modal-header {
-  padding: 18px 22px 14px;
+  flex-shrink: 0;
+  padding: 15px 22px 12px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+}
+
+.admin-modal-pinned {
+  flex-shrink: 0;
+  padding: 12px 22px 0;
+  background: var(--bg-panel, var(--bg-surface));
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+#modal-admin-users .admin-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 22px 20px;
 }
 
 .admin-header-icon {
@@ -5567,17 +5585,18 @@ html.theme-warm:not(.dark) .admin-header-icon {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .admin-kpi-card {
-  padding: 11px 14px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .admin-kpi-label {
@@ -5587,9 +5606,9 @@ html.theme-warm:not(.dark) .admin-header-icon {
 }
 
 .admin-kpi-val {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -5602,8 +5621,8 @@ html.theme-warm:not(.dark) .admin-header-icon {
   display: flex;
   align-items: center;
   gap: 4px;
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 14px;
+  border-bottom: none;
+  margin-bottom: 0;
   padding: 0;
   background: transparent;
   border-radius: 0;
@@ -5717,9 +5736,8 @@ html.theme-warm:not(.dark) .admin-header-icon {
 .admin-table-shell {
   border: 1px solid var(--border-subtle);
   border-radius: 11px;
-  overflow: auto;
+  overflow-x: auto;
   background: var(--bg-surface);
-  max-height: 330px;
 }
 
 .admin-table-shell table {
@@ -5727,7 +5745,16 @@ html.theme-warm:not(.dark) .admin-header-icon {
   border-collapse: collapse;
   font-size: 12.5px;
   text-align: left;
-  min-width: 660px;
+  min-width: 740px;
+}
+
+.admin-table-shell .admin-role-select,
+.admin-table-shell .admin-status-select {
+  min-width: 96px;
+}
+
+.admin-table-shell td:last-child {
+  white-space: nowrap;
 }
 
 .admin-table-shell thead th {
