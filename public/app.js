@@ -1469,8 +1469,13 @@
       const chip = el.deepseekBadgeStatus.closest('.model-status-chip');
       if (chip) chip.dataset.state = hasKey ? 'ready' : 'missing';
       if (hasKey) {
-        el.deepseekBadgeStatus.textContent = meta.needsKey === false ? `${meta.badge}` : `${meta.badge} · đã gắn key`;
-        el.deepseekBadgeStatus.title = `Model đang dùng: ${meta.name}. Bấm để xem hoặc đổi cấu hình`;
+        const isAdminGranted = Boolean(state.user && state.user.admin_granted_key);
+        el.deepseekBadgeStatus.textContent = meta.needsKey === false
+          ? `${meta.badge}`
+          : (isAdminGranted ? `${meta.badge} · Admin đã cấp key` : `${meta.badge} · đã gắn key`);
+        el.deepseekBadgeStatus.title = isAdminGranted
+          ? `Model đang dùng: ${meta.name} (Key do Quản trị viên cấp & mã hóa bảo mật)`
+          : `Model đang dùng: ${meta.name}. Bấm để xem hoặc đổi cấu hình`;
       } else {
         el.deepseekBadgeStatus.textContent = 'Chưa gắn key AI';
         el.deepseekBadgeStatus.title = `Bấm để cấu hình ${meta.name} hoặc chuyển sang Smart Local AI 0đ`;
@@ -2720,17 +2725,22 @@
 
       const targetTab = btn.getAttribute('data-admin-tab');
       const contentList = document.getElementById('tab-admin-users-content');
+      const contentKeys = document.getElementById('tab-admin-keys-content');
       const contentCreate = document.getElementById('tab-admin-create-content');
       const contentBackup = document.getElementById('tab-admin-backup-content');
       const contentCloud = document.getElementById('tab-admin-cloud-content');
 
       if (contentList) contentList.style.display = targetTab === 'tab-admin-users' ? 'block' : 'none';
+      if (contentKeys) contentKeys.style.display = targetTab === 'tab-admin-keys' ? 'block' : 'none';
       if (contentCreate) contentCreate.style.display = targetTab === 'tab-admin-create' ? 'block' : 'none';
       if (contentBackup) contentBackup.style.display = targetTab === 'tab-admin-backup' ? 'block' : 'none';
       if (contentCloud) contentCloud.style.display = targetTab === 'tab-admin-cloud' ? 'block' : 'none';
 
       if (targetTab === 'tab-admin-users') {
         loadAdminUsers();
+      } else if (targetTab === 'tab-admin-keys') {
+        if (!adminUsersList.length) loadAdminUsers().then(() => renderAdminKeysTable(adminUsersList));
+        else renderAdminKeysTable(adminUsersList);
       } else if (targetTab === 'tab-admin-cloud') {
         loadCloudDBStatus();
       }
@@ -2745,6 +2755,7 @@
       const res = await api('/api/users');
       adminUsersList = res.users || [];
       renderAdminUsersTable(adminUsersList);
+      renderAdminKeysTable(adminUsersList);
     } catch (err) {
       el.adminUsersTbody.innerHTML = `<tr><td colspan="6" style="padding: 20px; text-align: center; color: var(--danger);">Lỗi tải danh sách: ${escapeHtml(err.message)}</td></tr>`;
       showToast(err.message, 'error');
@@ -2798,6 +2809,11 @@
                   ${isSuper ? '<span class="auth-badge-pill" style="background: rgba(79, 70, 229, 0.2); color: var(--accent); font-size: 12px; padding: 1px 5px;">SUPER ADMIN</span>' : ''}
                 </div>
                 <div style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
+                ${!isSuper ? `<div style="margin-top: 2px; font-size: 11px;">${u.admin_granted_key
+                  ? '<span style="color: var(--success); font-weight: 600;">🔒 Key: Admin cấp (Mã hóa)</span>'
+                  : (u.has_ai_key && u.ai_provider !== 'local' && u.ai_provider !== 'ollama'
+                    ? '<span style="color: var(--teal);">Key: Tự gắn</span>'
+                    : '<span style="color: var(--text-muted);">Chưa có Key AI</span>')}</div>` : ''}
               </div>
             </div>
           </td>
@@ -2831,7 +2847,12 @@
             <div style="color: var(--text-muted); font-size: 12px;">Tạo: ${createdStr}</div>
           </td>
           <td style="padding: 10px 12px; text-align: right;">
-            <div style="display: flex; gap: 5px; justify-content: flex-end;">
+            <div style="display: flex; gap: 5px; justify-content: flex-end; flex-wrap: wrap;">
+              ${isSuper ? '' : `
+                <button type="button" class="btn btn-secondary btn-xs btn-admin-quick-grant-key" data-id="${escapeHtml(u.id)}" title="Cấp Key AI mã hóa cho tài khoản này" style="font-size: 12px; padding: 2px 7px; color: var(--accent);">
+                  🔑 Cấp Key
+                </button>
+              `}
               <button type="button" class="btn btn-secondary btn-xs btn-admin-reset-pwd" data-id="${escapeHtml(u.id)}" data-name="${escapeHtml(u.name || u.email)}" title="Đổi mật khẩu người dùng" style="font-size: 12px; padding: 2px 7px;">
                 Đổi MK
               </button>
@@ -2895,6 +2916,22 @@
       });
     });
 
+    el.adminUsersTbody.querySelectorAll('.btn-admin-quick-grant-key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.getAttribute('data-id');
+        const keysTabBtn = el.adminModalTabs?.querySelector('[data-admin-tab="tab-admin-keys"]');
+        if (keysTabBtn) keysTabBtn.click();
+        setTimeout(() => {
+          document.querySelectorAll('.admin-key-user-chk').forEach(cb => {
+            cb.checked = (cb.getAttribute('data-id') === uid);
+          });
+          updateAdminKeysSelectedCount();
+          const keyInput = document.getElementById('admin-grant-api-key');
+          if (keyInput && !keyInput.disabled) keyInput.focus();
+        }, 50);
+      });
+    });
+
     el.adminUsersTbody.querySelectorAll('.btn-admin-delete-user').forEach(btn => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
@@ -2915,6 +2952,183 @@
   if (el.adminSearchUsers) {
     el.adminSearchUsers.addEventListener('input', () => {
       renderAdminUsersTable(adminUsersList);
+    });
+  }
+
+  // ==========================================================================
+  // SUPER ADMIN: ENCRYPTED AI KEY PROVISIONING FOR COLLEAGUES
+  // ==========================================================================
+  function getSelectedAdminKeyUserIds() {
+    return Array.from(document.querySelectorAll('.admin-key-user-chk:checked'))
+      .map(cb => cb.getAttribute('data-id'))
+      .filter(Boolean);
+  }
+
+  function updateAdminKeysSelectedCount() {
+    const countEl = document.getElementById('admin-keys-selected-count');
+    const selected = getSelectedAdminKeyUserIds();
+    if (countEl) countEl.textContent = `Đã chọn: ${selected.length} tài khoản`;
+  }
+
+  function renderAdminKeysTable(users = []) {
+    const tbody = document.getElementById('admin-keys-tbody');
+    if (!tbody) return;
+    const colleagues = (Array.isArray(users) ? users : []).filter(u =>
+      u && !u.is_super_admin && u.email !== 'thienlv.bbh@gmail.com' && !u.is_test_user
+    );
+    if (colleagues.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">Chưa có tài khoản đồng nghiệp nào.</td></tr>';
+      updateAdminKeysSelectedCount();
+      return;
+    }
+
+    const prevChecked = new Set(getSelectedAdminKeyUserIds());
+    tbody.innerHTML = colleagues.map(u => {
+      const hasRealKey = Boolean(u.has_ai_key && u.ai_provider !== 'local' && u.ai_provider !== 'ollama');
+      const isGranted = Boolean(u.admin_granted_key);
+      const statusBadge = isGranted
+        ? '<span class="mono-badge" style="background: rgba(22, 163, 74, 0.14); color: var(--success); font-weight: 600;">🔒 Admin cấp (Mã hóa)</span>'
+        : (hasRealKey
+          ? '<span class="mono-badge" style="background: rgba(13, 148, 136, 0.12); color: var(--teal);">Tự gắn Key</span>'
+          : '<span class="mono-badge" style="background: rgba(220, 38, 38, 0.1); color: var(--danger);">Chưa có Key</span>');
+      const modelLabel = u.ai_display_name || u.ai_model || 'Chưa cấu hình';
+      return `
+        <tr style="border-bottom: 1px solid var(--border-subtle);">
+          <td style="padding: 8px 10px;">
+            <input type="checkbox" class="admin-key-user-chk" data-id="${escapeHtml(u.id)}" data-has-key="${hasRealKey ? '1' : '0'}" ${prevChecked.has(u.id) ? 'checked' : ''}>
+          </td>
+          <td style="padding: 8px 10px;">
+            <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(u.name || 'Đồng nghiệp')}</div>
+            <div style="font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
+          </td>
+          <td style="padding: 8px 10px; font-size: 12px; color: var(--text-secondary);">${escapeHtml(modelLabel)}</td>
+          <td style="padding: 8px 10px;">${statusBadge}</td>
+          <td style="padding: 8px 10px; text-align: right;">
+            ${isGranted ? `<button type="button" class="btn btn-secondary btn-xs btn-admin-revoke-one" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" style="color: var(--danger); border-color: rgba(220,38,38,0.3); font-size: 11.5px; padding: 2px 7px;">Thu hồi</button>` : '<span style="color: var(--text-muted); font-size: 11.5px;">—</span>'}
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('.admin-key-user-chk').forEach(cb => {
+      cb.addEventListener('change', updateAdminKeysSelectedCount);
+    });
+    tbody.querySelectorAll('.btn-admin-revoke-one').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.getAttribute('data-id');
+        const email = btn.getAttribute('data-email');
+        if (!await window.uiConfirm(`Thu hồi API Key đã cấp cho "${email}"?`)) return;
+        try {
+          const res = await api('/api/admin/users/grant-key', 'POST', { action: 'revoke', userIds: [uid] });
+          showToast(res.message || 'Đã thu hồi Key!', 'success');
+          await loadAdminUsers();
+        } catch (err) {
+          showToast('Lỗi thu hồi Key: ' + err.message, 'error');
+        }
+      });
+    });
+    updateAdminKeysSelectedCount();
+  }
+
+  const adminGrantUseMineChk = document.getElementById('admin-grant-use-mine');
+  const adminGrantKeyInput = document.getElementById('admin-grant-api-key');
+  if (adminGrantUseMineChk && adminGrantKeyInput) {
+    adminGrantUseMineChk.addEventListener('change', () => {
+      adminGrantKeyInput.disabled = adminGrantUseMineChk.checked;
+      if (adminGrantUseMineChk.checked) {
+        adminGrantKeyInput.value = '';
+        adminGrantKeyInput.placeholder = 'Sẽ tự động sao chép & mã hóa Key hiện tại của Admin';
+      } else {
+        adminGrantKeyInput.placeholder = 'Dán API Key (AIzaSy... / gsk_... / sk-...)';
+      }
+    });
+  }
+
+  const adminKeysCheckAll = document.getElementById('admin-keys-check-all');
+  if (adminKeysCheckAll) {
+    adminKeysCheckAll.addEventListener('change', () => {
+      document.querySelectorAll('.admin-key-user-chk').forEach(cb => { cb.checked = adminKeysCheckAll.checked; });
+      updateAdminKeysSelectedCount();
+    });
+  }
+  const btnKeysSelMissing = document.getElementById('btn-admin-keys-select-missing');
+  if (btnKeysSelMissing) {
+    btnKeysSelMissing.addEventListener('click', () => {
+      document.querySelectorAll('.admin-key-user-chk').forEach(cb => { cb.checked = cb.getAttribute('data-has-key') !== '1'; });
+      updateAdminKeysSelectedCount();
+    });
+  }
+  const btnKeysSelAll = document.getElementById('btn-admin-keys-select-all');
+  if (btnKeysSelAll) {
+    btnKeysSelAll.addEventListener('click', () => {
+      document.querySelectorAll('.admin-key-user-chk').forEach(cb => { cb.checked = true; });
+      updateAdminKeysSelectedCount();
+    });
+  }
+  const btnKeysClear = document.getElementById('btn-admin-keys-clear');
+  if (btnKeysClear) {
+    btnKeysClear.addEventListener('click', () => {
+      document.querySelectorAll('.admin-key-user-chk').forEach(cb => { cb.checked = false; });
+      if (adminKeysCheckAll) adminKeysCheckAll.checked = false;
+      updateAdminKeysSelectedCount();
+    });
+  }
+
+  const btnAdminGrantSubmit = document.getElementById('btn-admin-grant-submit');
+  if (btnAdminGrantSubmit) {
+    btnAdminGrantSubmit.addEventListener('click', async () => {
+      const userIds = getSelectedAdminKeyUserIds();
+      if (userIds.length === 0) {
+        showToast('Vui lòng tick chọn ít nhất 1 đồng nghiệp để cấp Key.', 'warning');
+        return;
+      }
+      const model = document.getElementById('admin-grant-model')?.value || 'gemini-2.5-flash';
+      const useAdminKey = Boolean(adminGrantUseMineChk && adminGrantUseMineChk.checked);
+      const apiKey = adminGrantKeyInput ? adminGrantKeyInput.value.trim() : '';
+      if (!useAdminKey && !apiKey) {
+        showToast('Vui lòng dán API Key hoặc tick "Dùng ngay API Key hiện tại của Admin".', 'warning');
+        if (adminGrantKeyInput) adminGrantKeyInput.focus();
+        return;
+      }
+      btnAdminGrantSubmit.disabled = true;
+      const origText = btnAdminGrantSubmit.textContent;
+      btnAdminGrantSubmit.textContent = 'Đang mã hóa & cấp Key...';
+      try {
+        const res = await api('/api/admin/users/grant-key', 'POST', {
+          action: 'grant',
+          userIds,
+          model,
+          apiKey,
+          useAdminKey
+        });
+        if (adminGrantKeyInput) adminGrantKeyInput.value = '';
+        showToast(res.message || `Đã cấp Key mã hóa cho ${userIds.length} đồng nghiệp!`, 'success');
+        await loadAdminUsers();
+      } catch (err) {
+        showToast('Lỗi cấp Key: ' + err.message, 'error');
+      } finally {
+        btnAdminGrantSubmit.disabled = false;
+        btnAdminGrantSubmit.textContent = origText;
+      }
+    });
+  }
+
+  const btnAdminRevokeSubmit = document.getElementById('btn-admin-revoke-submit');
+  if (btnAdminRevokeSubmit) {
+    btnAdminRevokeSubmit.addEventListener('click', async () => {
+      const userIds = getSelectedAdminKeyUserIds();
+      if (userIds.length === 0) {
+        showToast('Vui lòng tick chọn ít nhất 1 tài khoản để thu hồi Key.', 'warning');
+        return;
+      }
+      if (!await window.uiConfirm(`Bạn có chắc chắn muốn thu hồi API Key đã cấp cho ${userIds.length} tài khoản đã chọn?`)) return;
+      try {
+        const res = await api('/api/admin/users/grant-key', 'POST', { action: 'revoke', userIds });
+        showToast(res.message || 'Đã thu hồi Key!', 'success');
+        await loadAdminUsers();
+      } catch (err) {
+        showToast('Lỗi thu hồi Key: ' + err.message, 'error');
+      }
     });
   }
 

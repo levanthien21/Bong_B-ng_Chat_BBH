@@ -1474,8 +1474,9 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
 
       <div class="modal-body">
         <!-- Tabbed Navigation inside Admin Modal -->
-        <div class="segmented-control" id="admin-modal-tabs" style="width: fit-content; margin-bottom: 4px;">
+        <div class="segmented-control" id="admin-modal-tabs" style="width: fit-content; margin-bottom: 4px; flex-wrap: wrap;">
           <button class="seg-btn active" data-admin-tab="tab-admin-users">Danh sách tài khoản (<span id="admin-user-total-badge">0</span>)</button>
+          <button class="seg-btn" data-admin-tab="tab-admin-keys">🔑 Cấp Key AI (Mã hóa)</button>
           <button class="seg-btn" data-admin-tab="tab-admin-create">Thêm tài khoản mới</button>
           <button class="seg-btn" data-admin-tab="tab-admin-backup">Sao lưu & Khôi phục CSDL</button>
           <button class="seg-btn" data-admin-tab="tab-admin-cloud">CSDL Đám Mây (Cloud DB)</button>
@@ -1515,6 +1516,69 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- 1B. TAB: CẤP KEY AI MÃ HÓA CHO ĐỒNG NGHIỆP -->
+        <div id="tab-admin-keys-content" style="display: none;">
+          <div style="display: flex; flex-direction: column; gap: 12px; padding-top: 4px;">
+            <div style="padding: 10px 14px; background: rgba(79, 70, 229, 0.08); border: 1px solid rgba(79, 70, 229, 0.22); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--text-secondary);">
+              <b>🔒 Cơ chế bảo mật Key mã hóa AES-256-GCM:</b> Key do Quản trị viên cấp sẽ được mã hóa lưu trữ trên máy chủ & Cloud DB. Tài khoản đồng nghiệp có thể sử dụng AI (Checklist 22, Chấm điểm, Prompt Studio, Dịch) ngay lập tức nhưng <b>tuyệt đối không thấy được bất kỳ ký tự nào của Key</b>.
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-surface);">
+              <div class="form-group" style="margin: 0;">
+                <label class="form-label" for="admin-grant-model">Model AI cấp cho đồng nghiệp</label>
+                <select class="select" id="admin-grant-model">
+                  <option value="gemini-2.5-flash">Google Gemini 2.5 Flash (Khuyên dùng)</option>
+                  <option value="gemini-2.0-flash">Google Gemini 2.0 Flash</option>
+                  <option value="gemini-1.5-flash">Google Gemini 1.5 Flash</option>
+                  <option value="gemini-2.5-pro">Google Gemini 2.5 Pro</option>
+                  <option value="llama-3.3-70b-versatile">Groq Llama 3.3 70B</option>
+                  <option value="deepseek-chat">DeepSeek-V3</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label class="form-label" for="admin-grant-api-key">API Key muốn cấp (được mã hóa ngay khi lưu)</label>
+                <input type="password" class="input" id="admin-grant-api-key" placeholder="Dán API Key (AIzaSy... / gsk_... / sk-...)" autocomplete="off">
+              </div>
+              <div style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: center; gap: 7px; font-size: 12px; cursor: pointer; color: var(--text-primary); font-weight: 500;">
+                  <input type="checkbox" id="admin-grant-use-mine">
+                  <span>Dùng ngay API Key hiện tại của Admin (không cần dán lại)</span>
+                </label>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-admin-grant-submit">🔒 Cấp Key cho tài khoản đã chọn</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-admin-revoke-submit" style="color: var(--danger); border-color: rgba(220, 38, 38, 0.3);">Thu hồi Key đã chọn</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-admin-keys-select-missing">Chọn tất cả chưa có Key</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-admin-keys-select-all">Chọn tất cả</button>
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-admin-keys-clear">Bỏ chọn</button>
+              </div>
+              <span id="admin-keys-selected-count" style="font-size: 12px; color: var(--text-muted); font-weight: 600;">Đã chọn: 0 tài khoản</span>
+            </div>
+
+            <div class="admin-table-wrapper" style="border: 1px solid var(--border-subtle); border-radius: 8px; overflow-x: auto; background: var(--bg-surface); max-height: 300px; overflow-y: auto;">
+              <table class="admin-users-table" style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; min-width: 640px;">
+                <thead>
+                  <tr style="background: var(--bg-subtle); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary);">
+                    <th style="padding: 8px 10px; width: 34px;"><input type="checkbox" id="admin-keys-check-all" title="Chọn tất cả"></th>
+                    <th style="padding: 8px 10px;">Đồng nghiệp</th>
+                    <th style="padding: 8px 10px;">Model hiện tại</th>
+                    <th style="padding: 8px 10px;">Trạng thái Key AI</th>
+                    <th style="padding: 8px 10px; text-align: right;">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-keys-tbody">
+                  <tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">Đang tải danh sách tài khoản...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -2242,6 +2306,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=22.2"></script>
+  <script src="/app.js?v=22.3"></script>
 </body>
 </html>

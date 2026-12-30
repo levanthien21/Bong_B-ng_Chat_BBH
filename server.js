@@ -472,10 +472,16 @@ async function fetchFromCloudDB() {
             if ((cuTs >= exTs || !existing.active_embed_id) && cu.active_embed_id && existing.embed_list.some(b => b.id === cu.active_embed_id)) {
               existing.active_embed_id = cu.active_embed_id;
             }
-            if (cuTs > exTs) {
+            if (cuTs >= exTs) {
               if (cu.page_id) existing.page_id = cu.page_id;
               if (cu.embed_code) existing.embed_code = cu.embed_code;
               if (cu.ai_model) existing.ai_model = cu.ai_model;
+              if (cu.gemini_api_key !== undefined) existing.gemini_api_key = cu.gemini_api_key;
+              if (cu.groq_api_key !== undefined) existing.groq_api_key = cu.groq_api_key;
+              if (cu.deepseek_api_key !== undefined) existing.deepseek_api_key = cu.deepseek_api_key;
+              if (cu.ai_api_key !== undefined) existing.ai_api_key = cu.ai_api_key;
+              if (cu.admin_granted_key !== undefined) existing.admin_granted_key = cu.admin_granted_key;
+              if (cu.admin_granted_at !== undefined) existing.admin_granted_at = cu.admin_granted_at;
               if (cu.updated_at) existing.updated_at = cu.updated_at;
             }
           }
@@ -4604,6 +4610,13 @@ function sanitizeUser(user) {
     || (user.role === 'admin' ? db.config.gemini_api_key : '')
     || process.env.GEMINI_API_KEY
     || '';
+  const isAdminGranted = Boolean(user.admin_granted_key && aiCfg.apiKey);
+  const maskedDisplay = isAdminGranted
+    ? '🔒 Admin đã cấp (Đã mã hóa)'
+    : (aiCfg.apiKey ? '••••••••' + aiCfg.apiKey.slice(-4) : '');
+  const maskedGeminiDisplay = isAdminGranted && rawGeminiKey
+    ? '🔒 Admin đã cấp (Đã mã hóa)'
+    : (rawGeminiKey ? '••••••••' + String(rawGeminiKey).slice(-4) : '');
   return {
     ...safe,
     page_id: pageId,
@@ -4615,11 +4628,13 @@ function sanitizeUser(user) {
     ai_provider: aiCfg.provider,
     ai_display_name: aiCfg.displayName,
     has_ai_key: aiCfg.hasKey,
-    masked_ai_key: aiCfg.apiKey ? '••••••••' + aiCfg.apiKey.slice(-4) : '',
+    admin_granted_key: isAdminGranted,
+    admin_granted_at: isAdminGranted ? (user.admin_granted_at || '') : '',
+    masked_ai_key: maskedDisplay,
     has_gemini_key: Boolean(rawGeminiKey),
-    masked_gemini_key: rawGeminiKey ? '••••••••' + String(rawGeminiKey).slice(-4) : '',
+    masked_gemini_key: maskedGeminiDisplay,
     has_deepseek_key: aiCfg.hasKey,
-    masked_deepseek_key: aiCfg.apiKey ? '••••••••' + aiCfg.apiKey.slice(-4) : '',
+    masked_deepseek_key: maskedDisplay,
     ollama_base_url: user.ollama_base_url || db.config.ollama_base_url || 'http://localhost:11434',
     ollama_model: user.ollama_model || db.config.ollama_model || 'qwen2.5:latest',
     role_info: roleObj,
@@ -9363,6 +9378,107 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
       saveDB(db);
       addAuditLog(auth.user.name, auth.user.role, `Tạo tài khoản mới cho: ${email} (${role})`);
       return sendJSON(res, 201, { ok: true, user: sanitizeUser(newUser), message: `Đã tạo tài khoản cho ${email} thành công!` });
+    }
+
+    // Super Admin: Grant or revoke encrypted AI API Key for colleague accounts (colleagues NEVER see the key)
+    if (pathname === '/api/admin/users/grant-key' && req.method === 'POST') {
+      if (!isSuperAdmin(auth.user)) {
+        return sendJSON(res, 403, { ok: false, message: 'Chỉ riêng Super Admin mới có quyền cấp/thu hồi API Key cho đồng nghiệp!' });
+      }
+      const body = await parseBody(req);
+      const action = String(body.action || 'grant').trim().toLowerCase();
+      const rawIds = Array.isArray(body.userIds) ? body.userIds : (body.userId ? [body.userId] : []);
+      const targetIds = rawIds.map(x => String(x || '').trim()).filter(Boolean);
+      if (targetIds.length === 0) {
+        return sendJSON(res, 400, { ok: false, message: 'Vui lòng chọn ít nhất 1 tài khoản đồng nghiệp.' });
+      }
+
+      const targets = db.users.filter(u => targetIds.includes(u.id) && !isSuperAdmin(u) && !u.is_test_user);
+      if (targets.length === 0) {
+        return sendJSON(res, 404, { ok: false, message: 'Không tìm thấy tài khoản đồng nghiệp hợp lệ.' });
+      }
+
+      if (action === 'revoke') {
+        const nowIso = new Date().toISOString();
+        for (const t of targets) {
+          t.gemini_api_key = '';
+          t.groq_api_key = '';
+          t.deepseek_api_key = '';
+          t.ai_api_key = '';
+          t.admin_granted_key = false;
+          t.admin_granted_at = '';
+          t.updated_at = nowIso;
+        }
+        await saveDB(db);
+        addAuditLog(auth.user.name, auth.user.role, `Thu hồi API Key đã cấp cho ${targets.length} tài khoản`);
+        return sendJSON(res, 200, {
+          ok: true,
+          count: targets.length,
+          users: targets.map(sanitizeUser),
+          message: `Đã thu hồi API Key của ${targets.length} tài khoản thành công!`
+        });
+      }
+
+      // Grant mode
+      let requestedModel = String(body.model || '').trim();
+      let cleanKey = String(body.apiKey || '').trim().replace(/^["']|["']$/g, '');
+      if (cleanKey.startsWith('••••') || cleanKey.includes('•')) cleanKey = '';
+
+      if (body.useAdminKey && !cleanKey) {
+        const adminCfg = getEffectiveAIConfig(auth.user, requestedModel || auth.user.ai_model || 'gemini-2.5-flash');
+        cleanKey = String(adminCfg.apiKey || '').trim();
+        if (!requestedModel && adminCfg.model) requestedModel = adminCfg.model;
+      }
+
+      if (!cleanKey) {
+        return sendJSON(res, 400, {
+          ok: false,
+          message: body.useAdminKey
+            ? 'Tài khoản Admin hiện chưa gắn API Key cho model này. Vui lòng dán Key trực tiếp hoặc gắn Key cho Admin trước.'
+            : 'Vui lòng nhập API Key hợp lệ để cấp cho đồng nghiệp.'
+        });
+      }
+
+      // Detect provider cleanly from key prefix or requested model
+      let provider = 'gemini';
+      if (cleanKey.startsWith('AIzaSy')) {
+        provider = 'gemini';
+        if (!requestedModel || !requestedModel.startsWith('gemini')) requestedModel = 'gemini-2.5-flash';
+      } else if (cleanKey.startsWith('gsk_')) {
+        provider = 'groq';
+        if (!requestedModel || !requestedModel.startsWith('llama')) requestedModel = 'llama-3.3-70b-versatile';
+      } else if (cleanKey.startsWith('sk-')) {
+        provider = 'deepseek';
+        if (!requestedModel || !requestedModel.startsWith('deepseek')) requestedModel = 'deepseek-chat';
+      } else if (requestedModel.startsWith('llama')) {
+        provider = 'groq';
+      } else if (requestedModel.startsWith('deepseek')) {
+        provider = 'deepseek';
+      } else {
+        if (!requestedModel) requestedModel = 'gemini-2.5-flash';
+      }
+
+      const nowIso = new Date().toISOString();
+      for (const t of targets) {
+        t.ai_model = requestedModel;
+        t.ai_api_key = cleanKey;
+        if (provider === 'gemini') t.gemini_api_key = cleanKey;
+        else if (provider === 'groq') t.groq_api_key = cleanKey;
+        else if (provider === 'deepseek') t.deepseek_api_key = cleanKey;
+        t.admin_granted_key = true;
+        t.admin_granted_at = nowIso;
+        t.updated_at = nowIso;
+      }
+
+      await saveDB(db);
+      addAuditLog(auth.user.name, auth.user.role, `Cấp API Key mã hóa (${requestedModel}) cho ${targets.length} đồng nghiệp`);
+      return sendJSON(res, 200, {
+        ok: true,
+        count: targets.length,
+        model: requestedModel,
+        users: targets.map(sanitizeUser),
+        message: `Đã cấp Key (mã hóa AES-256-GCM) cho ${targets.length} tài khoản đồng nghiệp! Đồng nghiệp dùng được ngay và không thể xem key.`
+      });
     }
 
     if (pathname.startsWith('/api/users/') && req.method === 'PATCH') {
