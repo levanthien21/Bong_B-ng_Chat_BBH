@@ -526,6 +526,23 @@
               </div>
               <input type="file" id="manual-image-picker" accept="image/*" style="display: none;">
 
+              <div class="manual-link-import-box" style="display: flex; flex-direction: column; gap: 6px; padding: 8px 9px; margin-bottom: 8px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-subtle);">
+                <div style="display: flex; gap: 5px; align-items: center;">
+                  <input type="url" class="input input-xs" id="manual-import-link-input" placeholder="Dán link Retion (retion.ai/chat/?page_id=...&user_id=...) hoặc Google Sheet..." style="flex: 1; min-width: 0; font-size: 11.5px;">
+                  <button type="button" class="btn btn-primary btn-xs" id="btn-manual-import-link" style="white-space: nowrap; font-weight: 600; padding: 4px 9px;">Đọc link</button>
+                </div>
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted);">
+                  <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                    <input type="checkbox" id="manual-import-dedupe" checked>
+                    <span>Lọc câu trùng</span>
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                    <input type="checkbox" id="manual-import-append">
+                    <span>Nối thêm vào cuối</span>
+                  </label>
+                </div>
+              </div>
+
               <textarea class="textarea" id="manual-questions-input" placeholder="Nhập mỗi dòng 1 câu hỏi (hoặc bấm '🖼️ Thêm ảnh' để chèn [IMG:...] kèm câu hỏi)..." style="min-height: 140px; font-size: 12px; line-height: 1.5;"></textarea>
 
               <div id="manual-attached-images-bar" class="manual-img-strip" style="display: none;"></div>
@@ -2367,6 +2384,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
   <script src="https://chatbox-embed-sdk.botbanhang.vn/dist/sdk.min.js"></script>
 
   <!-- Client Application Logic (Dynamic Per-User Chatbox Initialization) -->
-  <script src="/app.js?v=22.5"></script>
+  <script src="/app.js?v=22.6"></script>
 </body>
 </html>

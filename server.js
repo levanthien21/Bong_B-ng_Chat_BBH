@@ -5239,6 +5239,234 @@ async function handleRequest(req, res) {
       return sendJSON(res, 200, { ok: Boolean(clientId), client_id: clientId || '' });
     }
 
+    // Import customer questions directly from a Retion/Botbanhang chat URL, Google Sheet URL, or public text URL
+    if (pathname === '/api/manual-questions/import-link' && req.method === 'POST') {
+      try {
+        const body = await parseBody(req);
+        const rawUrl = String(body.url || '').trim();
+        const dedupe = body.dedupe !== false;
+        if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+          return sendJSON(res, 400, { ok: false, message: 'Vui lòng dán đường link hợp lệ (bắt đầu bằng https://...).' });
+        }
+
+        let parsedTarget;
+        try {
+          parsedTarget = new URL(rawUrl);
+        } catch (_) {
+          return sendJSON(res, 400, { ok: false, message: 'Đường link không đúng định dạng URL.' });
+        }
+
+        // Case 1: Retion / Botbanhang conversation link (?page_id=...&user_id=... or client_id=...)
+        const linkPageId = String(parsedTarget.searchParams.get('page_id') || parsedTarget.searchParams.get('fb_page_id') || '').trim();
+        const linkClientId = String(
+          parsedTarget.searchParams.get('user_id')
+          || parsedTarget.searchParams.get('client_id')
+          || parsedTarget.searchParams.get('client-id')
+          || ''
+        ).trim();
+
+        if (linkPageId && linkClientId) {
+          const collected = [];
+          const seenMsgIds = new Set();
+          for (let skip = 0; skip < 150; skip += 50) {
+            const payload = JSON.stringify({
+              page_id: linkPageId,
+              client_id: linkClientId,
+              limit: 50,
+              skip
+            });
+            const resp = await httpsRequest('https://chatbox-public-v2.botbanhang.vn/embed/message/read_message', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload, 'utf8'),
+                'Origin': 'https://chatbox-embed-ui.botbanhang.vn',
+                'Referer': 'https://chatbox-embed-ui.botbanhang.vn/'
+              }
+            }, payload);
+            const batch = Array.isArray(resp?.data?.data) ? resp.data.data : [];
+            if (batch.length === 0) break;
+            for (const m of batch) {
+              const mid = String(m._id || m.id || `${m.createdAt || ''}_${m.message_text || ''}`);
+              if (seenMsgIds.has(mid)) continue;
+              seenMsgIds.add(mid);
+              collected.push(m);
+            }
+            if (batch.length < 50) break;
+          }
+
+          // Sort oldest -> newest
+          collected.sort((a, b) => {
+            const ta = new Date(a.createdAt || a.created_at || a.time || 0).getTime() || 0;
+            const tb = new Date(b.createdAt || b.created_at || b.time || 0).getTime() || 0;
+            return ta - tb;
+          });
+
+          const rawQuestions = [];
+          for (const m of collected) {
+            if (m.message_type !== 'client') continue;
+            const txt = String(m.message_text || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+            if (!txt) continue;
+            if (/^\/(reset|start|clear)$/i.test(txt)) continue;
+            rawQuestions.push(txt);
+          }
+
+          let finalQuestions = rawQuestions;
+          if (dedupe) {
+            const seenQ = new Set();
+            finalQuestions = rawQuestions.filter(q => {
+              const norm = q.toLowerCase();
+              if (seenQ.has(norm)) return false;
+              seenQ.add(norm);
+              return true;
+            });
+          }
+
+          if (finalQuestions.length === 0) {
+            return sendJSON(res, 404, {
+              ok: false,
+              message: 'Không tìm thấy tin nhắn câu hỏi nào của khách trong hội thoại Retion này.'
+            });
+          }
+
+          return sendJSON(res, 200, {
+            ok: true,
+            source: 'retion_chat',
+            page_id: linkPageId,
+            client_id: linkClientId,
+            total_raw: rawQuestions.length,
+            deduped_removed: Math.max(0, rawQuestions.length - finalQuestions.length),
+            questions: finalQuestions
+          });
+        }
+
+        const fetchTextWithRedirects = (targetUrl, depth = 0) => new Promise((resolve, reject) => {
+          if (depth > 5) return reject(new Error('Quá nhiều chuyển hướng URL.'));
+          const u = new URL(targetUrl);
+          const mod = u.protocol === 'https:' ? https : http;
+          const r = mod.get(targetUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BBH-QA-Studio/1.0)' }
+          }, (resp) => {
+            if ([301, 302, 303, 307, 308].includes(resp.statusCode) && resp.headers.location) {
+              const nextUrl = new URL(resp.headers.location, targetUrl).toString();
+              resp.resume();
+              return resolve(fetchTextWithRedirects(nextUrl, depth + 1));
+            }
+            const chunks = [];
+            resp.on('data', c => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+            resp.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+          });
+          r.on('error', reject);
+          r.setTimeout(12000, () => { r.destroy(); reject(new Error('Quá thời gian tải đường link.')); });
+        });
+
+        const parseCsvRowsSimple = (csv) => {
+          const rows = [];
+          let row = [];
+          let cell = '';
+          let inQuotes = false;
+          const str = String(csv || '').replace(/^\uFEFF/, '');
+          for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            if (inQuotes) {
+              if (ch === '"' && str[i + 1] === '"') { cell += '"'; i++; }
+              else if (ch === '"') inQuotes = false;
+              else cell += ch;
+            } else {
+              if (ch === '"') inQuotes = true;
+              else if (ch === ',') { row.push(cell); cell = ''; }
+              else if (ch === '\r') continue;
+              else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+              else cell += ch;
+            }
+          }
+          if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+          return rows;
+        };
+
+        // Case 2: Google Sheets link -> fetch CSV for that specific gid
+        const sheetMatch = rawUrl.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/i);
+        if (sheetMatch) {
+          const sheetId = sheetMatch[1];
+          const gidMatch = rawUrl.match(/[?&#]gid=(\d+)/i);
+          const gid = gidMatch ? gidMatch[1] : '0';
+          const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+          const csvText = await fetchTextWithRedirects(csvUrl);
+          const rows = parseCsvRowsSimple(csvText);
+          const rawQuestions = [];
+          for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+            const row = rows[rIdx];
+            if (!Array.isArray(row) || row.length === 0) continue;
+            // Skip obvious header row
+            const joinedHead = row.join(' ').toLowerCase();
+            if (rIdx === 0 && /(câu hỏi|question|stt|nội dung|tình huống)/i.test(joinedHead)) continue;
+            // Pick first meaningful non-numeric cell (skip STT column)
+            const candidate = row.find(c => {
+              const s = String(c || '').trim();
+              return s.length >= 4 && !/^\d+$/.test(s);
+            });
+            if (candidate) {
+              const clean = String(candidate).replace(/\s+/g, ' ').trim();
+              if (clean && !/^\/(reset|start)$/i.test(clean)) rawQuestions.push(clean);
+            }
+          }
+          let finalQuestions = rawQuestions;
+          if (dedupe) {
+            const seenQ = new Set();
+            finalQuestions = rawQuestions.filter(q => {
+              const norm = q.toLowerCase();
+              if (seenQ.has(norm)) return false;
+              seenQ.add(norm);
+              return true;
+            });
+          }
+          if (finalQuestions.length === 0) {
+            return sendJSON(res, 404, { ok: false, message: 'Không tìm thấy câu hỏi nào trong Google Sheet (kiểm tra quyền chia sẻ Công khai).' });
+          }
+          return sendJSON(res, 200, {
+            ok: true,
+            source: 'google_sheet',
+            total_raw: rawQuestions.length,
+            deduped_removed: Math.max(0, rawQuestions.length - finalQuestions.length),
+            questions: finalQuestions.slice(0, 200)
+          });
+        }
+
+        // Case 3: Generic public text/CSV URL
+        const textBody = await fetchTextWithRedirects(rawUrl);
+        const plain = String(textBody || '')
+          .replace(/<script[\s\S]*?<\/script>/gi, '\n')
+          .replace(/<style[\s\S]*?<\/style>/gi, '\n')
+          .replace(/<[^>]+>/g, '\n');
+        const rawQuestions = plain
+          .split(/\r?\n/)
+          .map(l => l.replace(/^\s*[-•*\d.)]+\s*/, '').trim())
+          .filter(l => l.length >= 5 && l.length <= 500 && !/^\/(reset|start)$/i.test(l));
+        let finalQuestions = rawQuestions;
+        if (dedupe) {
+          const seenQ = new Set();
+          finalQuestions = rawQuestions.filter(q => {
+            const norm = q.toLowerCase();
+            if (seenQ.has(norm)) return false;
+            seenQ.add(norm);
+            return true;
+          });
+        }
+        if (finalQuestions.length === 0) {
+          return sendJSON(res, 404, { ok: false, message: 'Không trích xuất được câu hỏi nào từ đường link này.' });
+        }
+        return sendJSON(res, 200, {
+          ok: true,
+          source: 'web_link',
+          total_raw: rawQuestions.length,
+          deduped_removed: Math.max(0, rawQuestions.length - finalQuestions.length),
+          questions: finalQuestions.slice(0, 150)
+        });
+      } catch (err) {
+        return sendJSON(res, 500, { ok: false, message: 'Lỗi đọc câu hỏi từ link: ' + err.message });
+      }
+    }
+
     // Send an image directly into an active Botbanhang embed conversation (for Vision / Context QA testing)
     if (pathname === '/api/bbh/send-image' && req.method === 'POST') {
       try {

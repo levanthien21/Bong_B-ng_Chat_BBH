@@ -4618,6 +4618,63 @@
     el.manualQuestionsInput.addEventListener('input', updateManualQuestionCount);
   }
 
+  // Import manual questions directly from a Retion chat URL / Google Sheet URL / public text URL
+  const manualImportLinkInput = document.getElementById('manual-import-link-input');
+  const btnManualImportLink = document.getElementById('btn-manual-import-link');
+  const manualImportDedupeChk = document.getElementById('manual-import-dedupe');
+  const manualImportAppendChk = document.getElementById('manual-import-append');
+
+  async function runManualImportFromLink() {
+    if (!manualImportLinkInput || !btnManualImportLink || !el.manualQuestionsInput) return;
+    const url = manualImportLinkInput.value.trim();
+    if (!url) {
+      showToast('Vui lòng dán đường link hội thoại Retion hoặc Google Sheet trước.', 'warning');
+      manualImportLinkInput.focus();
+      return;
+    }
+    const origText = btnManualImportLink.textContent;
+    btnManualImportLink.disabled = true;
+    btnManualImportLink.textContent = 'Đang đọc...';
+    try {
+      const res = await api('/api/manual-questions/import-link', 'POST', {
+        url,
+        dedupe: manualImportDedupeChk ? manualImportDedupeChk.checked : true
+      });
+      const qs = Array.isArray(res.questions) ? res.questions : [];
+      if (qs.length === 0) {
+        showToast('Không tìm thấy câu hỏi nào từ đường link này.', 'warning');
+        return;
+      }
+      const shouldAppend = Boolean(manualImportAppendChk && manualImportAppendChk.checked);
+      const existing = el.manualQuestionsInput.value.trim();
+      el.manualQuestionsInput.value = (shouldAppend && existing)
+        ? (existing + '\n' + qs.join('\n'))
+        : qs.join('\n');
+      updateManualQuestionCount();
+      if (typeof saveHistoryToLocalVault === 'function') saveHistoryToLocalVault();
+      const srcLabel = res.source === 'retion_chat' ? 'hội thoại Retion' : (res.source === 'google_sheet' ? 'Google Sheet' : 'đường link');
+      const dedupeNote = res.deduped_removed > 0 ? ` (đã lọc ${res.deduped_removed} câu trùng)` : '';
+      showToast(`Đã nạp ${qs.length} câu hỏi từ ${srcLabel}${dedupeNote} vào mục Tự soạn!`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Không thể đọc câu hỏi từ link này.', 'error');
+    } finally {
+      btnManualImportLink.disabled = false;
+      btnManualImportLink.textContent = origText;
+    }
+  }
+
+  if (btnManualImportLink) {
+    btnManualImportLink.addEventListener('click', runManualImportFromLink);
+  }
+  if (manualImportLinkInput) {
+    manualImportLinkInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        runManualImportFromLink();
+      }
+    });
+  }
+
   if (el.btnLoadSampleQuestions) {
     el.btnLoadSampleQuestions.addEventListener('click', () => {
       el.manualQuestionsInput.value = SAMPLE_QUESTIONS.join('\n');
