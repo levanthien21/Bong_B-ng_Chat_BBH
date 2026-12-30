@@ -2774,10 +2774,22 @@
       return name.includes(query) || email.includes(query);
     });
 
-    // Update stats
+    // Update KPI cards & stats
     const totalCount = users.length;
     const testersCount = users.filter(u => u.role === 'tester').length;
     const activeCount = users.filter(u => u.status === 'active').length;
+    const colleaguesOnly = users.filter(u => u && !u.is_super_admin && u.email !== 'thienlv.bbh@gmail.com' && !u.is_test_user);
+    const hasKeyCount = colleaguesOnly.filter(u => Boolean(u.admin_granted_key || (u.has_ai_key && u.ai_provider !== 'local' && u.ai_provider !== 'ollama'))).length;
+    const noKeyCount = Math.max(0, colleaguesOnly.length - hasKeyCount);
+
+    const kpiTotal = document.getElementById('admin-kpi-total');
+    const kpiHasKey = document.getElementById('admin-kpi-has-key');
+    const kpiNoKey = document.getElementById('admin-kpi-no-key');
+    const kpiActive = document.getElementById('admin-kpi-active');
+    if (kpiTotal) kpiTotal.textContent = totalCount;
+    if (kpiHasKey) kpiHasKey.textContent = hasKeyCount;
+    if (kpiNoKey) kpiNoKey.textContent = noKeyCount;
+    if (kpiActive) kpiActive.textContent = activeCount;
 
     if (el.adminUserTotalBadge) el.adminUserTotalBadge.textContent = totalCount;
     if (el.statBadgeTotal) el.statBadgeTotal.textContent = `Tổng: ${totalCount}`;
@@ -2970,6 +2982,14 @@
     if (countEl) countEl.textContent = `Đã chọn: ${selected.length} tài khoản`;
   }
 
+  function applyUpdatedAdminUsers(updatedList = []) {
+    if (!Array.isArray(updatedList) || updatedList.length === 0) return;
+    const byId = new Map(updatedList.map(u => [u.id, u]));
+    adminUsersList = (adminUsersList || []).map(u => byId.has(u.id) ? { ...u, ...byId.get(u.id) } : u);
+    renderAdminUsersTable(adminUsersList);
+    renderAdminKeysTable(adminUsersList);
+  }
+
   function renderAdminKeysTable(users = []) {
     const tbody = document.getElementById('admin-keys-tbody');
     if (!tbody) return;
@@ -2977,34 +2997,40 @@
       u && !u.is_super_admin && u.email !== 'thienlv.bbh@gmail.com' && !u.is_test_user
     );
     if (colleagues.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">Chưa có tài khoản đồng nghiệp nào.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" style="padding: 24px; text-align: center; color: var(--text-muted);">Chưa có tài khoản đồng nghiệp nào.</td></tr>';
       updateAdminKeysSelectedCount();
       return;
     }
 
     const prevChecked = new Set(getSelectedAdminKeyUserIds());
     tbody.innerHTML = colleagues.map(u => {
-      const hasRealKey = Boolean(u.has_ai_key && u.ai_provider !== 'local' && u.ai_provider !== 'ollama');
       const isGranted = Boolean(u.admin_granted_key);
+      const hasRealKey = isGranted || Boolean(u.has_ai_key && u.ai_provider !== 'local' && u.ai_provider !== 'ollama');
+      const initial = (u.name || u.email || 'U').charAt(0).toUpperCase();
       const statusBadge = isGranted
-        ? '<span class="mono-badge" style="background: rgba(22, 163, 74, 0.14); color: var(--success); font-weight: 600;">🔒 Admin cấp (Mã hóa)</span>'
+        ? '<span class="admin-pill is-granted">Đã cấp · Mã hóa</span>'
         : (hasRealKey
-          ? '<span class="mono-badge" style="background: rgba(13, 148, 136, 0.12); color: var(--teal);">Tự gắn Key</span>'
-          : '<span class="mono-badge" style="background: rgba(220, 38, 38, 0.1); color: var(--danger);">Chưa có Key</span>');
+          ? '<span class="admin-pill is-self">Tự gắn Key</span>'
+          : '<span class="admin-pill is-missing">Chưa có Key</span>');
       const modelLabel = u.ai_display_name || u.ai_model || 'Chưa cấu hình';
       return `
-        <tr style="border-bottom: 1px solid var(--border-subtle);">
-          <td style="padding: 8px 10px;">
+        <tr>
+          <td style="padding: 10px 12px;">
             <input type="checkbox" class="admin-key-user-chk" data-id="${escapeHtml(u.id)}" data-has-key="${hasRealKey ? '1' : '0'}" ${prevChecked.has(u.id) ? 'checked' : ''}>
           </td>
-          <td style="padding: 8px 10px;">
-            <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(u.name || 'Đồng nghiệp')}</div>
-            <div style="font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
+          <td style="padding: 10px 12px;">
+            <div style="display: flex; align-items: center; gap: 9px;">
+              <div style="width: 28px; height: 28px; border-radius: 8px; background: ${escapeHtml(u.avatar_color || '#4F46E5')}; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex-shrink: 0;">${escapeHtml(initial)}</div>
+              <div>
+                <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(u.name || 'Đồng nghiệp')}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono);">${escapeHtml(u.email)}</div>
+              </div>
+            </div>
           </td>
-          <td style="padding: 8px 10px; font-size: 12px; color: var(--text-secondary);">${escapeHtml(modelLabel)}</td>
-          <td style="padding: 8px 10px;">${statusBadge}</td>
-          <td style="padding: 8px 10px; text-align: right;">
-            ${isGranted ? `<button type="button" class="btn btn-secondary btn-xs btn-admin-revoke-one" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" style="color: var(--danger); border-color: rgba(220,38,38,0.3); font-size: 11.5px; padding: 2px 7px;">Thu hồi</button>` : '<span style="color: var(--text-muted); font-size: 11.5px;">—</span>'}
+          <td style="padding: 10px 12px; font-size: 12px; color: var(--text-secondary);">${escapeHtml(modelLabel)}</td>
+          <td style="padding: 10px 12px;">${statusBadge}</td>
+          <td style="padding: 10px 12px; text-align: right;">
+            ${isGranted ? `<button type="button" class="btn btn-secondary btn-xs btn-admin-revoke-one" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" style="color: var(--danger); border-color: rgba(220,38,38,0.3); font-size: 11.5px; padding: 3px 9px;">Thu hồi</button>` : '<span style="color: var(--text-muted); font-size: 12px;">—</span>'}
           </td>
         </tr>
       `;
@@ -3021,7 +3047,8 @@
         try {
           const res = await api('/api/admin/users/grant-key', 'POST', { action: 'revoke', userIds: [uid] });
           showToast(res.message || 'Đã thu hồi Key!', 'success');
-          await loadAdminUsers();
+          if (Array.isArray(res.users) && res.users.length) applyUpdatedAdminUsers(res.users);
+          else await loadAdminUsers();
         } catch (err) {
           showToast('Lỗi thu hồi Key: ' + err.message, 'error');
         }
@@ -3032,6 +3059,20 @@
 
   const adminGrantUseMineChk = document.getElementById('admin-grant-use-mine');
   const adminGrantKeyInput = document.getElementById('admin-grant-api-key');
+  const btnToggleAdminKeyVis = document.getElementById('btn-toggle-admin-key-vis');
+  if (btnToggleAdminKeyVis && adminGrantKeyInput) {
+    btnToggleAdminKeyVis.addEventListener('click', () => {
+      const isPwd = adminGrantKeyInput.type === 'password';
+      adminGrantKeyInput.type = isPwd ? 'text' : 'password';
+      btnToggleAdminKeyVis.title = isPwd ? 'Ẩn Key' : 'Hiện Key (chỉ Admin thấy)';
+    });
+  }
+  if (adminGrantKeyInput) {
+    // Clear any browser password autofill on initial load
+    setTimeout(() => {
+      if (adminGrantKeyInput.value && adminGrantKeyInput.value.length < 15) adminGrantKeyInput.value = '';
+    }, 300);
+  }
   if (adminGrantUseMineChk && adminGrantKeyInput) {
     adminGrantUseMineChk.addEventListener('change', () => {
       adminGrantKeyInput.disabled = adminGrantUseMineChk.checked;
@@ -3103,7 +3144,8 @@
         });
         if (adminGrantKeyInput) adminGrantKeyInput.value = '';
         showToast(res.message || `Đã cấp Key mã hóa cho ${userIds.length} đồng nghiệp!`, 'success');
-        await loadAdminUsers();
+        if (Array.isArray(res.users) && res.users.length) applyUpdatedAdminUsers(res.users);
+        else await loadAdminUsers();
       } catch (err) {
         showToast('Lỗi cấp Key: ' + err.message, 'error');
       } finally {
@@ -3125,7 +3167,8 @@
       try {
         const res = await api('/api/admin/users/grant-key', 'POST', { action: 'revoke', userIds });
         showToast(res.message || 'Đã thu hồi Key!', 'success');
-        await loadAdminUsers();
+        if (Array.isArray(res.users) && res.users.length) applyUpdatedAdminUsers(res.users);
+        else await loadAdminUsers();
       } catch (err) {
         showToast('Lỗi thu hồi Key: ' + err.message, 'error');
       }

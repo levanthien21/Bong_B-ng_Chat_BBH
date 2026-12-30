@@ -514,6 +514,9 @@ function syncToCloudDB(dbData) {
 
   cloudSyncChain = cloudSyncChain.catch(() => false).then(async () => {
     try {
+      if (dbData && dbData.config) {
+        dbData.config.cloud_db_last_synced = new Date().toISOString();
+      }
       const encrypted = encryptDbForStorage(dbData);
       if (cfg.provider === 'upstash' || cfg.url.includes('upstash.io')) {
         // 1. ALWAYS write compact users + embed_list key (~20KB) first so accounts & chatbots NEVER fail 1MB Upstash limit!
@@ -9213,6 +9216,9 @@ CHỈ TRẢ VỀ JSON HỢP LỆ:
     if (pathname === '/api/users' && req.method === 'GET') {
       if (!isSuperAdmin(auth.user)) {
         return sendJSON(res, 403, { ok: false, message: 'Chỉ riêng Super Admin (thienlv.bbh@gmail.com) mới có quyền truy cập quản lý người dùng!' });
+      }
+      if (IS_VERCEL) {
+        await ensureCloudDBLoaded(true);
       }
       return sendJSON(res, 200, {
         ok: true,
