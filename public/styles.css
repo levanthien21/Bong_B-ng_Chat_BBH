@@ -5837,3 +5837,314 @@ html.theme-warm:not(.dark) .admin-header-icon {
   .admin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-grant-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   COMPREHENSIVE RESPONSIVE SYSTEM (TABLET <= 1100px • MOBILE <= 768px • SMALL <= 480px)
+   ========================================================================== */
+
+/* Mobile Bottom Nav Bar — hidden on desktop, shown on <= 768px */
+.mobile-bottom-nav {
+  display: none;
+}
+
+/* --- 1. Tablet & Small Laptop (<= 1100px) --- */
+@media (max-width: 1100px) {
+  .top-header {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+
+  .header-right.emil-header-right {
+    gap: 5px !important;
+    min-width: 0;
+  }
+
+  #btn-palette-toggle span:not(.palette-dot),
+  .header-center #display-menu > summary > span,
+  #btn-admin-manage span {
+    display: none;
+  }
+
+  .stage-embed-bar {
+    padding: 6px 10px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .stage-embed-bar::-webkit-scrollbar { display: none; }
+  .stage-embed-bar > * { flex-shrink: 0; }
+
+  /* Prompt Studio stacks cleanly on tablet/mobile */
+  .ps-body,
+  .ps-workspace,
+  .ps-grid {
+    flex-direction: column !important;
+    grid-template-columns: 1fr !important;
+    overflow-y: auto !important;
+  }
+  .ps-left,
+  .ps-right {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-right: none !important;
+    border-left: none !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    max-height: none !important;
+  }
+}
+
+/* --- 2. Mobile & Large Phones (<= 768px) --- */
+@media (max-width: 768px) {
+  :root {
+    --hdr-h: 52px;
+  }
+
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top-header {
+    height: 52px !important;
+    min-height: 52px !important;
+    padding: 0 10px !important;
+    gap: 6px !important;
+  }
+
+  .brand-title {
+    font-size: 14px !important;
+  }
+
+  .brand-logo-frame {
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  /* Hide header drawer buttons on mobile because Mobile Bottom Nav handles them cleanly */
+  body.is-narrow .drawer-triggers,
+  .emil-header-divider,
+  #btn-palette-toggle,
+  #btn-open-training-hub .emil-model-chip {
+    display: none !important;
+  }
+
+  #btn-open-training-hub {
+    padding: 0 8px !important;
+    min-width: 32px;
+    justify-content: center;
+  }
+
+  .emil-header-btn,
+  .emil-header-icon-btn {
+    height: 32px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+  }
+
+  .emil-user-pill {
+    padding: 2px 4px !important;
+    gap: 4px !important;
+  }
+
+  /* Reserve space at bottom for mobile bottom navigation bar */
+  .workspace-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: calc(100dvh - 52px - 58px) !important;
+    padding-bottom: 0 !important;
+  }
+
+  /* Side panels become full-width slide-up/slide-over sheets above bottom nav */
+  body.is-narrow .side-panel {
+    top: 52px !important;
+    bottom: 58px !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    border: none !important;
+    z-index: 1200;
+  }
+
+  body.is-narrow .drawer-backdrop {
+    inset: 52px 0 58px 0 !important;
+  }
+
+  /* Center stage & Chatbox fill mobile viewport cleanly without awkward scale shrink */
+  .center-stage {
+    padding: 0 !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .stage-canvas-area {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 8px !important;
+    gap: 8px !important;
+    overflow: hidden !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+  }
+
+  #BBH-EMBED-CONTAINER {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 12px !important;
+    transform: none !important;
+    margin: 0 !important;
+  }
+
+  /* When Pancake Bilingual Translator is open on mobile, give it full width */
+  .stage-canvas-area.pancake-open #BBH-EMBED-CONTAINER {
+    display: none !important;
+  }
+  .stage-canvas-area.pancake-open .pancake-translator-panel {
+    display: flex !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    transform: none !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+  }
+
+  /* Mobile Bottom Navigation Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 58px;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    z-index: 1250;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+    gap: 4px;
+  }
+
+  .mobile-nav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-nav-btn.active {
+    background: var(--accent-soft, rgba(79, 70, 229, 0.1));
+    color: var(--accent);
+  }
+
+  .mobile-nav-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Modals become clean full-width bottom sheets on mobile */
+  .modal-backdrop {
+    padding: 0 !important;
+    align-items: flex-end !important;
+  }
+
+  .modal-card,
+  #modal-admin-users .admin-modal-card {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    max-height: 94dvh !important;
+    border-radius: 16px 16px 0 0 !important;
+    margin: 0 !important;
+  }
+
+  #modal-admin-users .admin-modal-header,
+  .admin-modal-pinned,
+  #modal-admin-users .admin-modal-body {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  .modal-header {
+    padding: 12px 14px !important;
+  }
+
+  .modal-body {
+    padding: 12px 14px 18px !important;
+  }
+
+  /* Auth Login/Register screen on mobile */
+  .auth-overlay {
+    padding: 14px !important;
+    overflow-y: auto !important;
+  }
+
+  .auth-card,
+  .auth-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 14px !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form input focus */
+  input, select, textarea {
+    font-size: 16px;
+  }
+  .input-xs, .select-xs, .cl22v-input {
+    font-size: 14px;
+  }
+
+  /* Toast notifications sit above mobile bottom nav */
+  #toast-container,
+  .toast-container {
+    bottom: 68px !important;
+    right: 10px !important;
+    left: 10px !important;
+    max-width: none !important;
+  }
+}
+
+/* --- 3. Compact Small Phones (<= 480px) --- */
+@media (max-width: 480px) {
+  .brand-title {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-center {
+    display: none !important;
+  }
+
+  .admin-kpi-val {
+    font-size: 16px;
+  }
+
+  .admin-kpi-label {
+    font-size: 11px;
+  }
+}

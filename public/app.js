@@ -16740,3 +16740,46 @@
     upd();
   }
 })();
+
+/* ==========================================================================
+   MOBILE BOTTOM NAVIGATION BAR (<= 768px) — SYNCED WITH NARROW DRAWERS
+   ========================================================================== */
+(function setupMobileBottomNav() {
+  const nav = document.getElementById('mobile-bottom-nav');
+  if (!nav) return;
+  const body = document.body;
+
+  const sync = () => {
+    const active = body.classList.contains('drawer-left')
+      ? 'left'
+      : (body.classList.contains('drawer-right') ? 'right' : 'chat');
+    nav.querySelectorAll('[data-mobile-nav]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-mobile-nav') === active);
+    });
+  };
+
+  nav.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mobile-nav]');
+    if (!btn) return;
+    const target = btn.getAttribute('data-mobile-nav');
+    if (target === 'chat') {
+      body.classList.remove('drawer-left', 'drawer-right');
+      sync();
+      return;
+    }
+    if (target === 'left' || target === 'right') {
+      const trigger = document.querySelector(`.drawer-trigger[data-side="${target}"]`);
+      if (trigger) {
+        trigger.click();
+      } else {
+        const wasOpen = body.classList.contains(`drawer-${target}`);
+        body.classList.remove('drawer-left', 'drawer-right');
+        if (!wasOpen) body.classList.add(`drawer-${target}`);
+      }
+      sync();
+    }
+  });
+
+  new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
+  sync();
+})();
