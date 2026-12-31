@@ -16783,3 +16783,34 @@
   new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
   sync();
 })();
+
+/* Prompt Studio mobile/tablet 3-tab switcher (<= 1100px) */
+(function setupPromptStudioMobileTabs() {
+  const shell = document.querySelector('#modal-prompt-builder .ps-shell');
+  const tabs = document.getElementById('ps-mobile-tabs');
+  if (!shell || !tabs) return;
+
+  const setTab = (tabName) => {
+    shell.setAttribute('data-ps-tab', tabName);
+    tabs.querySelectorAll('[data-ps-go]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-ps-go') === tabName);
+    });
+  };
+
+  tabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ps-go]');
+    if (!btn) return;
+    setTab(btn.getAttribute('data-ps-go') || 'center');
+  });
+
+  // When tapping any TOC item on the left panel in narrow mode, jump straight to "2. Sửa nội dung"
+  const leftPanel = shell.querySelector('.ps-left');
+  if (leftPanel) {
+    leftPanel.addEventListener('click', (e) => {
+      if (window.innerWidth > 1100) return;
+      if (e.target.closest('.ps-toc-item, [data-sec-id], a[href^="#pb-sec"]')) {
+        setTab('center');
+      }
+    });
+  }
+})();

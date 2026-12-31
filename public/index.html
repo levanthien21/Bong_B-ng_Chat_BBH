@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="/logo.png">
   <script>try{if(localStorage.getItem('bbh_auth_token'))document.documentElement.classList.add('auth-pending');if(localStorage.getItem('bbh_theme_palette')==='warm')document.documentElement.classList.add('theme-warm')}catch(e){}</script>
   <style>html.auth-pending #auth-overlay{display:none!important}</style>
-  <link rel="stylesheet" href="/styles.css?v=21.7">
+  <link rel="stylesheet" href="/styles.css?v=21.8">
   <!-- SheetJS (deferred so it never blocks initial page render) -->
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
@@ -2273,7 +2273,7 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
        FULL-SCREEN WORKSPACE TAB: PROMPT STUDIO (ĐỌC SHEET & TẠO/ĐỌC/COPY PROMPT)
        ==================================================================== -->
   <div class="modal-backdrop" id="modal-prompt-builder" style="padding: 0; align-items: stretch; justify-content: stretch;">
-    <div class="modal-card ps-shell">
+    <div class="modal-card ps-shell" data-ps-tab="center">
       <!-- Header 56px -->
       <header class="ps-header">
         <div class="ps-header-left">
@@ -2292,6 +2292,12 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
           <span id="pb-prog-text" class="ps-chip ps-chip-count">0/34 trường</span>
         </div>
       </header>
+
+      <div class="ps-mobile-tabs" id="ps-mobile-tabs" role="tablist" aria-label="Chuyển vùng Prompt Studio">
+        <button type="button" class="ps-mobile-tab" data-ps-go="left">1. Nguồn dữ liệu</button>
+        <button type="button" class="ps-mobile-tab active" data-ps-go="center">2. Sửa nội dung</button>
+        <button type="button" class="ps-mobile-tab" data-ps-go="right">3. Prompt</button>
+      </div>
 
       <div class="ps-cols">
         <!-- 1. Trái 320px: Nguồn dữ liệu -->
@@ -2461,6 +2467,6 @@ Bên mình có cho mang theo một bé cún Poodle nhỏ không?
     </button>
   </nav>
 
-  <script src="/app.js?v=22.8"></script>
+  <script src="/app.js?v=22.9"></script>
 </body>
 </html>
