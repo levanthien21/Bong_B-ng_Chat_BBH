@@ -5261,6 +5261,7 @@ async function handleRequest(req, res) {
         const linkClientId = String(
           parsedTarget.searchParams.get('user_id')
           || parsedTarget.searchParams.get('client_id')
+          || parsedTarget.searchParams.get('fb_client_id')
           || parsedTarget.searchParams.get('client-id')
           || ''
         ).trim();
@@ -5323,9 +5324,12 @@ async function handleRequest(req, res) {
           }
 
           if (finalQuestions.length === 0) {
+            const looksLikePrivateChannel = /^\d{10,25}$/.test(linkClientId);
             return sendJSON(res, 404, {
               ok: false,
-              message: 'Không tìm thấy tin nhắn câu hỏi nào của khách trong hội thoại Retion này.'
+              message: looksLikePrivateChannel
+                ? 'Link Retion này là hội thoại Facebook/Zalo riêng tư (cần đăng nhập Retion) nên không đọc trực tiếp qua API công khai được. Chỉ link hội thoại Webchat Embed (user_id dạng 32 ký tự hex) mới đọc trực tiếp — với Facebook/Zalo, bạn copy nội dung chat dán vào ô Tự soạn là chạy test được ngay.'
+                : 'Không tìm thấy tin nhắn câu hỏi nào của khách trong hội thoại Retion này (hội thoại có thể chưa có tin khách nhắn, chỉ có /reset, hoặc thuộc kênh Facebook/Zalo riêng tư).'
             });
           }
 
